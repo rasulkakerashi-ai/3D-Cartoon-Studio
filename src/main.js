@@ -63,6 +63,8 @@ let importedModel = false;
 let importedClips = [];
 let activeClipAction = null;
 let importedObject = null;
+let actorBasePosition = new THREE.Vector3();
+let actorBaseYaw = 0;
 let skeletonHelper = null;
 let selectedJoint = null;
 let currentAction = 'idle';
@@ -279,13 +281,13 @@ const rootOutputs = {
 function actorRoot() { return importedObject || characterRoot; }
 function readRootTransform() {
   const root = actorRoot();
-  return { position: [root.position.x, root.position.y, root.position.z], yaw: root.rotation.y };
+  return { position: [root.position.x - actorBasePosition.x, root.position.y - actorBasePosition.y, root.position.z - actorBasePosition.z], yaw: root.rotation.y - actorBaseYaw };
 }
 function syncRootControls() {
   const root = actorRoot();
-  rootControls.x.value = String(Math.round(root.position.x * 100) / 100);
-  rootControls.z.value = String(Math.round(root.position.z * 100) / 100);
-  rootControls.yaw.value = String(Math.round(THREE.MathUtils.radToDeg(root.rotation.y)));
+  rootControls.x.value = String(Math.round((root.position.x - actorBasePosition.x) * 100) / 100);
+  rootControls.z.value = String(Math.round((root.position.z - actorBasePosition.z) * 100) / 100);
+  rootControls.yaw.value = String(Math.round(THREE.MathUtils.radToDeg(root.rotation.y - actorBaseYaw)));
   rootOutputs.x.textContent = Number(rootControls.x.value).toFixed(2);
   rootOutputs.z.textContent = Number(rootControls.z.value).toFixed(2);
   rootOutputs.yaw.textContent = rootControls.yaw.value + '°';
@@ -294,16 +296,15 @@ Object.entries(rootControls).forEach(([axis, input]) => {
   input.addEventListener('input', () => {
     isPlaying = false;
     document.querySelector('#play-toggle').textContent = '▶';
-    if (axis === 'x' || axis === 'z') actorRoot().position[axis] = Number(input.value);
-    else actorRoot().rotation.y = THREE.MathUtils.degToRad(Number(input.value));
+    if (axis === 'x' || axis === 'z') actorRoot().position[axis] = actorBasePosition[axis] + Number(input.value);
+    else actorRoot().rotation.y = actorBaseYaw + THREE.MathUtils.degToRad(Number(input.value));
     syncRootControls();
     if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   });
 });
 document.querySelector('#reset-root').addEventListener('click', () => {
-  actorRoot().position.x = 0;
-  actorRoot().position.z = 0;
-  actorRoot().rotation.y = 0;
+  actorRoot().position.copy(actorBasePosition);
+  actorRoot().rotation.y = actorBaseYaw;
   syncRootControls();
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   setStatus('Character root transform reset');
@@ -563,11 +564,11 @@ function applyPoseAt(time) {
     const start = before.root;
     const end = after.root;
     const root = actorRoot();
-    root.position.x = THREE.MathUtils.lerp(start.position[0], end.position[0], alpha);
-    root.position.y = THREE.MathUtils.lerp(start.position[1], end.position[1], alpha);
-    root.position.z = THREE.MathUtils.lerp(start.position[2], end.position[2], alpha);
+    root.position.x = actorBasePosition.x + THREE.MathUtils.lerp(start.position[0], end.position[0], alpha);
+    root.position.y = actorBasePosition.y + THREE.MathUtils.lerp(start.position[1], end.position[1], alpha);
+    root.position.z = actorBasePosition.z + THREE.MathUtils.lerp(start.position[2], end.position[2], alpha);
     const yawDelta = THREE.MathUtils.euclideanModulo(end.yaw - start.yaw + Math.PI, Math.PI * 2) - Math.PI;
-    root.rotation.y = start.yaw + yawDelta * alpha;
+    root.rotation.y = actorBaseYaw + start.yaw + yawDelta * alpha;
     syncRootControls();
   }
   if (selectedJoint) showJoint(selectedJoint);
@@ -734,11 +735,14 @@ document.querySelector('#model-file').addEventListener('change', async event => 
       const maxAxis = Math.max(size.x, size.y, size.z) || 1;
       model.scale.setScalar(2.45 / maxAxis);
       model.position.set(-center.x * model.scale.x, -floorY * model.scale.y, -center.z * model.scale.z);
+      actorBasePosition.copy(model.position);
+      actorBaseYaw = model.rotation.y;
       if (importedObject) scene.remove(importedObject);
       if (skeletonHelper) { scene.remove(skeletonHelper); skeletonHelper = null; }
       characterRoot.visible = false;
       scene.add(model);
       importedObject = model;
+      syncRootControls();
       skeletonHelper = new THREE.SkeletonHelper(model);
       skeletonHelper.visible = document.querySelector('#show-skeleton').checked;
       skeletonHelper.material.depthTest = false;
