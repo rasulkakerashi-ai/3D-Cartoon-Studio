@@ -16,6 +16,10 @@ test('records a real browser preview GIF of Milo and the new controls', async ({
     if (frame === 7) await page.locator('[data-expression="happy"]').click();
     if (frame === 13) await page.locator('[data-expression="curious"]').click();
     if (frame === 17) await page.locator('[data-expression="sad"]').click();
+    if (frame === 18) {
+      await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+      await page.locator('#joint-z').fill('28');
+    }
     await page.waitForTimeout(100);
     const shot = await page.screenshot({ type: 'png' });
     fs.writeFileSync(path.join(outputDir, `frame-${String(frame).padStart(2, '0')}.png`), shot);
