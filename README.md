@@ -10,7 +10,8 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Perspective, front, side and back camera views.
 - Procedural demo character (Milo) with editable pivot hierarchy.
 - GLB / glTF character import, including companion texture and buffer files.
-- Photo-assisted local character builder for human and animal styles: applies the uploaded photo as a face texture and creates a stylized articulated procedural body with editable pivots.
+- Photo-assisted local character builder for human and animal styles, with editable pivots and reusable character packages.
+- Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
 - Idle / walk preview and facial-expression presets for the demo character.
@@ -63,6 +64,7 @@ Open the local address printed by Vite.
 
 ```bash
 npm run build
+npm run test:server
 npm run test:e2e
 ```
 
