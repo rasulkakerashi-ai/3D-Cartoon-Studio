@@ -184,3 +184,20 @@ test('viewport snapshot control produces a PNG download', async ({ page }) => {
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('cartoon-studio-render.png');
 });
+
+test('timeline can be recorded and exported as a WebM video', async ({ page }) => {
+  await page.goto('/');
+  const supported = await page.evaluate(() => Boolean(HTMLCanvasElement.prototype.captureStream && window.MediaRecorder));
+  test.skip(!supported, 'Browser does not support canvas MediaRecorder');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '9.5'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  const downloadPromise = page.waitForEvent('download', { timeout: 10000 });
+  await page.locator('#record-video').click();
+  await expect(page.locator('#record-video')).toHaveText('Stop recording');
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('cartoon-studio-animation.webm');
+  const filePath = await download.path();
+  const fs = await import('node:fs/promises');
+  const stat = await fs.stat(filePath);
+  expect(stat.size).toBeGreaterThan(1000);
+  await expect(page.locator('#record-video')).toHaveText('Record video');
+});
