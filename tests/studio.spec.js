@@ -91,3 +91,16 @@ test('walk preview runs without browser runtime errors', async ({ page }) => {
   expect(pageErrors).toEqual([]);
   await expect(page.locator('[data-action="walk"]')).toHaveClass(/active/);
 });
+
+test('facial expression presets update Milo in the live viewport', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-expression="happy"]').click();
+  await expect(page.locator('[data-expression="happy"]')).toHaveClass(/active/);
+  await expect(page.locator('#status-message')).toContainText('Milo expression: happy');
+  await page.locator('[data-expression="curious"]').click();
+  await expect(page.locator('[data-expression="curious"]')).toHaveClass(/active/);
+  await page.locator('[data-expression="sad"]').click();
+  await expect(page.locator('[data-expression="sad"]')).toHaveClass(/active/);
+  await page.locator('[data-expression="neutral"]').click();
+  await expect(page.locator('[data-expression="neutral"]')).toHaveClass(/active/);
+});
