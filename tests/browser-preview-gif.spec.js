@@ -1,15 +1,16 @@
 import { test, expect } from '@playwright/test';
-import { GIFEncoder, quantize, applyPalette } from 'gifenc';
-import { PNG } from 'pngjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 test('records a real browser preview GIF of Milo and the new controls', async ({ page }) => {
+  test.setTimeout(90000);
   await page.setViewportSize({ width: 1100, height: 720 });
   await page.goto('/');
   await expect(page.locator('#viewport canvas')).toBeVisible();
 
-  const frames = [];
+  const outputDir = path.resolve('artifacts');
+  fs.mkdirSync(outputDir, { recursive: true });
   for (let frame = 0; frame < 20; frame += 1) {
     if (frame === 0) await page.locator('[data-action="walk"]').click();
     if (frame === 7) await page.locator('[data-expression="happy"]').click();
@@ -17,18 +18,13 @@ test('records a real browser preview GIF of Milo and the new controls', async ({
     if (frame === 17) await page.locator('[data-expression="sad"]').click();
     await page.waitForTimeout(100);
     const shot = await page.screenshot({ type: 'png' });
-    frames.push(PNG.sync.read(shot));
+    fs.writeFileSync(path.join(outputDir, `frame-${String(frame).padStart(2, '0')}.png`), shot);
   }
 
-  const { width, height } = frames[0];
-  const palette = quantize(frames[0].data, 256);
-  const gif = GIFEncoder();
-  for (const frame of frames) {
-    const indexed = applyPalette(frame.data, palette);
-    gif.writeFrame(indexed, width, height, { palette, delay: 100, repeat: 0 });
-  }
-  gif.finish();
-  fs.mkdirSync(path.resolve('artifacts'), { recursive: true });
-  fs.writeFileSync(path.resolve('artifacts/studio-preview.gif'), gif.bytes());
-  expect(fs.statSync(path.resolve('artifacts/studio-preview.gif')).size).toBeGreaterThan(10000);
+  const frames = path.join(outputDir, 'frame-%02d.png');
+  const palette = path.join(outputDir, 'palette.png');
+  const gif = path.join(outputDir, 'studio-preview.gif');
+  execFileSync('ffmpeg', ['-y', '-framerate', '10', '-i', frames, '-vf', 'palettegen=stats_mode=diff', palette]);
+  execFileSync('ffmpeg', ['-y', '-framerate', '10', '-i', frames, '-i', palette, '-lavfi', 'paletteuse=dither=bayer:bayer_scale=3', '-loop', '0', gif]);
+  expect(fs.statSync(gif).size).toBeGreaterThan(10000);
 });
