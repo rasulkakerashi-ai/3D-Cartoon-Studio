@@ -7,7 +7,9 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "photo-ai": "node tools/photo-ai-server.mjs",
+    "test:server": "node --test tests/photo-ai-server.test.js"
   },
   "dependencies": {
     "three": "^0.182.0"
