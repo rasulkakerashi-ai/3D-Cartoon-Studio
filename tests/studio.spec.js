@@ -130,6 +130,7 @@ test('skeleton overlay control is available and reports its state', async ({ pag
 test('pose keyframes capture joint rotations and interpolate between poses', async ({ page }) => {
   await page.goto('/');
   await page.locator('#play-toggle').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
   await page.locator('#joint-x').evaluate(input => { input.value = '20'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#add-keyframe').click();
