@@ -248,6 +248,77 @@ let photoCharacter = null;
 const photoInput = document.querySelector('#character-photo');
 const photoPreview = document.querySelector('#photo-source-preview');
 const buildPhotoButton = document.querySelector('#build-photo-character');
+const photoAiBridgeUrl = 'http://127.0.0.1:4174';
+const photoAiGenerateButton = document.querySelector('#ai3d-generate');
+const photoAiDownloadButton = document.querySelector('#ai3d-download');
+const photoAiBridgeStatus = document.querySelector('#ai3d-bridge-status');
+let photoAiBridgeReady = false;
+let aiGeneratedBlob = null;
+async function checkPhotoAiBridge() {
+  try {
+    const response = await fetch(photoAiBridgeUrl + '/api/health', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Local bridge is not responding');
+    const health = await response.json();
+    photoAiBridgeReady = Boolean(health.configured);
+    photoAiBridgeStatus.textContent = photoAiBridgeReady
+      ? 'AI bridge connected · Tripo API key ready'
+      : 'Bridge is running, but TRIPO_API_KEY is missing';
+    photoAiBridgeStatus.classList.toggle('ready', photoAiBridgeReady);
+  } catch {
+    photoAiBridgeReady = false;
+    photoAiBridgeStatus.textContent = 'AI bridge offline · run start-photo-ai.bat on this PC';
+    photoAiBridgeStatus.classList.remove('ready');
+  }
+  photoAiGenerateButton.disabled = !photoAiBridgeReady || !photoInput.files?.length;
+}
+checkPhotoAiBridge();
+setInterval(checkPhotoAiBridge, 8000);
+photoAiDownloadButton.addEventListener('click', () => {
+  if (!aiGeneratedBlob) return;
+  downloadFile(aiGeneratedBlob, 'photo-ai-character.glb');
+});
+photoAiGenerateButton.addEventListener('click', async () => {
+  const file = photoInput.files?.[0];
+  if (!file || !photoAiBridgeReady) return;
+  photoAiGenerateButton.disabled = true;
+  photoAiGenerateButton.textContent = 'Generating 3D model…';
+  photoAiBridgeStatus.textContent = 'Uploading photo · generating geometry · checking and building rig…';
+  try {
+    const form = new FormData();
+    form.append('image', file, file.name);
+    form.append('kind', document.querySelector('#photo-character-kind').value);
+    const response = await fetch(photoAiBridgeUrl + '/api/generate-character', { method: 'POST', body: form });
+    if (!response.ok) {
+      let message = 'AI 3D generation failed (' + response.status + ')';
+      try { message = (await response.json()).error || message; } catch {}
+      throw new Error(message);
+    }
+    aiGeneratedBlob = await response.blob();
+    const rigged = response.headers.get('x-character-rigged') === 'true';
+    const rigType = response.headers.get('x-character-rig-type') || 'none';
+    const credits = response.headers.get('x-character-credits') || 'provider account';
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    const modelFile = new File([aiGeneratedBlob], baseName + '-ai.glb', { type: 'model/gltf-binary' });
+    await characterManager.loadFiles([modelFile]);
+    document.querySelector('.inspector-title small').textContent = rigged
+      ? 'AI 3D character · auto-rigged ' + rigType
+      : 'AI 3D character · unrigged mesh';
+    photoAiDownloadButton.disabled = false;
+    photoAiBridgeStatus.textContent = rigged
+      ? '3D model and ' + rigType + ' rig ready · provider credits: ' + credits
+      : '3D mesh ready · auto-rig was unavailable for this image';
+    photoAiBridgeStatus.classList.add('ready');
+    setStatus(rigged ? 'AI character imported · automatic rig ready' : 'AI character imported · mesh has no automatic rig');
+  } catch (error) {
+    photoAiBridgeStatus.textContent = error.message;
+    photoAiBridgeStatus.classList.remove('ready');
+    setStatus('AI 3D generation failed: ' + error.message);
+  } finally {
+    photoAiGenerateButton.textContent = '✧ Generate real 3D + auto-rig';
+    photoAiGenerateButton.disabled = !photoAiBridgeReady || !photoInput.files?.length;
+  }
+});
+
 photoInput.addEventListener('change', () => {
   const file = photoInput.files?.[0];
   if (!file) return;
@@ -264,6 +335,7 @@ photoInput.addEventListener('change', () => {
   photoPreview.src = URL.createObjectURL(file);
   photoPreview.hidden = false;
   buildPhotoButton.disabled = false;
+  photoAiGenerateButton.disabled = !photoAiBridgeReady;
   setStatus('Photo ready · choose Human or Animal and build');
 });
 function applyPhotoCharacter(next, file) {
