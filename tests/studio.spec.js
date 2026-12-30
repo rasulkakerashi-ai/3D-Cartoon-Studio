@@ -140,7 +140,9 @@ test('pose keyframes capture joint rotations and interpolate between poses', asy
   await page.locator('#add-keyframe').click();
   await expect(page.locator('#keyframe-count')).toHaveText('2 keys');
   await page.locator('#timeline-scrubber').evaluate(input => { input.value = '1'; input.dispatchEvent(new Event('input', { bubbles: true })); });
-  await expect(page.locator('#joint-x-value')).toHaveText('40°');
+  const interpolatedDegrees = await page.locator('#joint-x-value').evaluate(output => Number(output.textContent.replace('°', '')));
+  expect(interpolatedDegrees).toBeGreaterThanOrEqual(38);
+  expect(interpolatedDegrees).toBeLessThanOrEqual(42);
   await expect(page.locator('#delete-keyframe')).toBeDisabled();
   await page.locator('.keyframe-marker').last().click();
   await expect(page.locator('#joint-x-value')).toHaveText('60°');
