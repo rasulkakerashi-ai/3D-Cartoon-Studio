@@ -365,3 +365,32 @@ test('photo builder supports an animal character and rejects unsupported image t
   await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
   await expect(page.locator('#status-message')).toContainText('built from photo');
 });
+
+
+test('photo character can replace an imported model and restores the procedural rig', async ({ page }) => {
+  await page.goto('/');
+  const positions = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0]);
+  const encoded = Buffer.from(positions.buffer).toString('base64');
+  const gltf = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: 'TemporaryImportedMesh', mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ uri: 'data:application/octet-stream;base64,' + encoded, byteLength: positions.byteLength }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.byteLength }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.5, 0, 0], max: [0.5, 1, 0] }]
+  };
+  await page.locator('#model-file').setInputFiles({
+    name: 'temporary.gltf',
+    mimeType: 'model/gltf+json',
+    buffer: Buffer.from(JSON.stringify(gltf))
+  });
+  await expect(page.locator('#model-source')).toHaveText('temporary.gltf');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
+  await page.locator('#character-photo').setInputFiles({ name: 'new-portrait.png', mimeType: 'image/png', buffer: png });
+  await page.locator('#build-photo-character').click();
+  await expect(page.locator('#model-source')).toHaveText('Photo character');
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#clip-select')).toBeDisabled();
+});
