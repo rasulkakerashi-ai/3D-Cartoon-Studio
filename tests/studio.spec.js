@@ -242,3 +242,20 @@ test('keyframe interpolation modes change motion curves and persist', async ({ p
   await expect(page.locator('#interpolation-mode')).toHaveValue('hold');
   await expect(page.locator('.keyframe-marker').first()).toHaveClass(/key-hold/);
 });
+
+test('character root motion is editable, keyframed and interpolated', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#play-toggle').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#root-x').evaluate(input => { input.value = '2'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#add-keyframe').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '2'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#root-x').evaluate(input => { input.value = '4'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#root-yaw').evaluate(input => { input.value = '90'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#add-keyframe').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '1'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#root-x-value')).toHaveText('3.00');
+  await expect(page.locator('#root-yaw-value')).toHaveText('45°');
+  await page.locator('#reset-root').click();
+  await expect(page.locator('#root-x-value')).toHaveText('0.00');
+});
