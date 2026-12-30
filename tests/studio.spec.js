@@ -4,6 +4,7 @@ test('studio opens with a live 3D viewport', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/3D Cartoon Studio/);
   await expect(page.locator('#viewport canvas')).toBeVisible();
+  await expect(page.locator('#timeline-scrubber')).toBeVisible();
   await expect(page.locator('#status-message')).toContainText('Milo ready');
 });
 
