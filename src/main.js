@@ -606,7 +606,7 @@ function animate() {
       arm.elbow.rotation.x = walking ? Math.max(0, -swing) * 0.3 : 0.04;
     });
   }
-  if (keyframes.length) applyPoseAt(timelineTime);
+  if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
   controls.update();
   renderer.render(scene, camera);
   updateTimelineUI();
