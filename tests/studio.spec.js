@@ -259,3 +259,37 @@ test('character root motion is editable, keyframed and interpolated', async ({ p
   await page.locator('#reset-root').click();
   await expect(page.locator('#root-x-value')).toHaveText('0.00');
 });
+
+
+test('studio stage controls update environment, lighting, camera and character materials', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#environment-preset').selectOption('sunset');
+  await expect(page.locator('#status-message')).toHaveText('Environment: sunset');
+  await page.locator('#key-intensity').evaluate(input => { input.value = '4.2'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#key-intensity-value')).toHaveText('4.2');
+  await page.locator('#exposure').evaluate(input => { input.value = '1.4'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#exposure-value')).toHaveText('1.40');
+  await page.locator('#camera-fov').evaluate(input => { input.value = '48'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#camera-fov-value')).toHaveText('48°');
+  await page.locator('#grid-visible').uncheck();
+  await expect(page.locator('#status-message')).toHaveText('Composition grid hidden');
+  await page.locator('#fur-palette').selectOption('cocoa');
+  await expect(page.locator('#status-message')).toHaveText('Character fur palette: cocoa');
+  await page.locator('#fur-roughness').evaluate(input => { input.value = '0.45'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#fur-roughness-value')).toHaveText('0.45');
+});
+
+test('studio stage settings are included in saved project data', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#environment-preset').selectOption('night');
+  await page.locator('#fur-palette').selectOption('lavender');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const fs = await import('node:fs/promises');
+  const project = JSON.parse(await fs.readFile(path, 'utf8'));
+  expect(project.stage.environment).toBe('night');
+  expect(project.stage.furPalette).toBe('lavender');
+  expect(project.stage.shadows).toBe(true);
+});
