@@ -157,6 +157,13 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
 
   return {
     loadFiles,
+    clearImported: () => {
+      clearImportedCharacter();
+      proceduralRoot.visible = true;
+      const clipSelect = document.querySelector('#clip-select');
+      clipSelect.replaceChildren(new Option('No imported clips', ''));
+      clipSelect.disabled = true;
+    },
     playClip,
     restart,
     update: delta => mixer?.update(delta),
