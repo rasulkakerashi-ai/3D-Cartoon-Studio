@@ -63,6 +63,8 @@ let importedModel = false;
 let importedClips = [];
 let activeClipAction = null;
 let importedObject = null;
+let skeletonHelper = null;
+let selectedJoint = null;
 let currentAction = 'idle';
 let isPlaying = true;
 let elapsed = 0;
@@ -169,6 +171,88 @@ function makeMilo() {
 }
 
 makeMilo();
+
+const jointControls = {
+  x: document.querySelector('#joint-x'),
+  y: document.querySelector('#joint-y'),
+  z: document.querySelector('#joint-z')
+};
+const jointOutputs = {
+  x: document.querySelector('#joint-x-value'),
+  y: document.querySelector('#joint-y-value'),
+  z: document.querySelector('#joint-z-value')
+};
+function rigNodes() {
+  const nodes = [];
+  if (importedModel && importedObject) {
+    importedObject.traverse(node => { if (node.isBone) nodes.push(node); });
+    return nodes;
+  }
+  characterRoot.traverse(node => {
+    if (node.isGroup && /Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle/.test(node.name)) nodes.push(node);
+  });
+  return nodes;
+}
+function showJoint(node) {
+  selectedJoint = node;
+  document.querySelector('#joint-name').textContent = node.name || 'Unnamed joint';
+  ['x', 'y', 'z'].forEach(axis => {
+    const degrees = THREE.MathUtils.radToDeg(node.rotation[axis]);
+    jointControls[axis].value = String(Math.round(degrees));
+    jointOutputs[axis].textContent = `${Math.round(degrees)}°`;
+  });
+  document.querySelectorAll('[data-joint]').forEach(button => button.classList.toggle('selected', button.dataset.joint === node.uuid));
+}
+function refreshRigTree() {
+  const tree = document.querySelector('#rig-tree');
+  const nodes = rigNodes();
+  tree.replaceChildren();
+  document.querySelector('#rig-kind').textContent = importedModel ? 'SKELETAL BONES' : 'PROCEDURAL PIVOTS';
+  nodes.forEach((node, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'rig-node';
+    button.dataset.joint = node.uuid;
+    button.setAttribute('role', 'treeitem');
+    button.style.setProperty('--depth', String(Math.min(nodeDepth(node), 4)));
+    const glyph = document.createElement('span');
+    glyph.className = 'rig-node-glyph';
+    glyph.textContent = importedModel ? '◇' : '⌁';
+    const name = document.createElement('span');
+    name.textContent = node.name || `Joint ${index + 1}`;
+    button.append(glyph, name);
+    button.addEventListener('click', () => showJoint(node));
+    tree.append(button);
+  });
+  if (nodes.length) showJoint(nodes[0]);
+  else {
+    document.querySelector('#joint-name').textContent = 'No joints found';
+    selectedJoint = null;
+  }
+}
+function nodeDepth(node) {
+  let depth = 0;
+  for (let parent = node.parent; parent && parent !== characterRoot && parent !== importedObject; parent = parent.parent) depth += 1;
+  return depth;
+}
+function resetSelectedJoint() {
+  if (!selectedJoint) return;
+  selectedJoint.rotation.set(0, 0, 0);
+  showJoint(selectedJoint);
+}
+Object.entries(jointControls).forEach(([axis, input]) => {
+  input.addEventListener('input', () => {
+    if (!selectedJoint) return;
+    selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(Number(input.value));
+    jointOutputs[axis].textContent = `${input.value}°`;
+  });
+});
+document.querySelector('#reset-joint').addEventListener('click', resetSelectedJoint);
+document.querySelector('#show-skeleton').addEventListener('change', event => {
+  if (skeletonHelper) skeletonHelper.visible = event.target.checked;
+  setStatus(event.target.checked ? 'Skeleton overlay enabled' : 'Skeleton overlay hidden');
+});
+refreshRigTree();
 
 const expressions = {
   neutral: { mouth: [0.09, 0.035, 0.025], eyeY: 1, browY: 0, ear: 0 },
@@ -300,9 +384,15 @@ document.querySelector('#model-file').addEventListener('change', async event => 
       model.scale.setScalar(2.45 / maxAxis);
       model.position.set(-center.x * model.scale.x, -floorY * model.scale.y, -center.z * model.scale.z);
       if (importedObject) scene.remove(importedObject);
+      if (skeletonHelper) { scene.remove(skeletonHelper); skeletonHelper = null; }
       characterRoot.visible = false;
       scene.add(model);
       importedObject = model;
+      skeletonHelper = new THREE.SkeletonHelper(model);
+      skeletonHelper.visible = document.querySelector('#show-skeleton').checked;
+      skeletonHelper.material.depthTest = false;
+      skeletonHelper.renderOrder = 2;
+      scene.add(skeletonHelper);
       if (mixer) mixer.stopAllAction();
       mixer = gltf.animations.length ? new THREE.AnimationMixer(model) : null;
       importedClips = gltf.animations;
@@ -327,6 +417,7 @@ document.querySelector('#model-file').addEventListener('change', async event => 
       model.traverse(object => { if (object.isBone) boneCount += 1; });
       document.querySelector('#rig-info').textContent = boneCount ? `${boneCount} bones` : 'No skeletal bones';
       importedModel = true;
+      refreshRigTree();
       document.querySelector('#model-source').textContent = file.name.length > 18 ? file.name.slice(0, 15) + '…' : file.name;
       document.querySelector('#clip-count').textContent = String(gltf.animations.length);
       document.querySelector('.inspector-title b').textContent = file.name.replace(/\.(glb|gltf)$/i, '');
