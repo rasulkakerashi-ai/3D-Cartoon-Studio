@@ -83,7 +83,30 @@
             <label class="root-axis">TURN <input id="root-yaw" type="range" min="-180" max="180" value="0" step="1"><output id="root-yaw-value">0°</output></label>
             <button id="reset-root" type="button">Reset character position</button>
           </div>
-                    <div class="section-title">RIG HIERARCHY</div>
+                    <div class="section-title">STAGE & LIGHTING</div>
+          <div class="studio-controls">
+            <label class="studio-field">ENVIRONMENT
+              <select id="environment-preset"><option value="studio">Studio</option><option value="sunset">Sunset</option><option value="night">Night</option></select>
+            </label>
+            <label class="studio-toggle"><input id="ground-visible" type="checkbox" checked> Ground</label>
+            <label class="studio-toggle"><input id="grid-visible" type="checkbox" checked> Composition grid</label>
+            <label class="studio-toggle"><input id="shadows-enabled" type="checkbox" checked> Cast shadows</label>
+            <label class="studio-slider">KEY LIGHT <input id="key-intensity" type="range" min="0" max="5" step="0.1" value="3.1"><output id="key-intensity-value">3.1</output></label>
+            <label class="studio-slider">FILL LIGHT <input id="fill-intensity" type="range" min="0" max="4" step="0.1" value="2"><output id="fill-intensity-value">2.0</output></label>
+            <label class="studio-slider">EXPOSURE <input id="exposure" type="range" min="0.6" max="1.8" step="0.05" value="1.15"><output id="exposure-value">1.15</output></label>
+          </div>
+          <div class="section-title">CAMERA LENS</div>
+          <div class="studio-controls">
+            <label class="studio-slider">FIELD OF VIEW <input id="camera-fov" type="range" min="24" max="60" step="1" value="34"><output id="camera-fov-value">34°</output></label>
+          </div>
+          <div class="section-title">CHARACTER MATERIAL</div>
+          <div class="studio-controls">
+            <label class="studio-field">FUR PALETTE
+              <select id="fur-palette"><option value="honey">Honey</option><option value="cocoa">Cocoa</option><option value="snow">Snow</option><option value="lavender">Lavender</option></select>
+            </label>
+            <label class="studio-slider">ROUGHNESS <input id="fur-roughness" type="range" min="0.2" max="1" step="0.05" value="0.78"><output id="fur-roughness-value">0.78</output></label>
+          </div>
+          <div class="section-title">RIG HIERARCHY</div>
           <div class="rig-toolbar"><span id="rig-kind">PROCEDURAL PIVOTS</span><button id="reset-joint" type="button">Reset joint</button></div>
           <div id="rig-tree" class="rig-tree" role="tree" aria-label="Character rig hierarchy"></div>
           <div class="joint-editor" id="joint-editor">
