@@ -81,3 +81,13 @@ test('the editor keeps its viewport usable on a phone-sized screen', async ({ pa
   await expect(page.locator('.right-panel')).toBeHidden();
   await expect(page.locator('.left-panel')).toBeHidden();
 });
+
+test('walk preview runs without browser runtime errors', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  await page.locator('[data-action="walk"]').click();
+  await page.waitForTimeout(900);
+  expect(pageErrors).toEqual([]);
+  await expect(page.locator('[data-action="walk"]')).toHaveClass(/active/);
+});
