@@ -30,7 +30,6 @@ controls.minDistance = 3;
 controls.maxDistance = 11;
 controls.maxPolarAngle = Math.PI * 0.49;
 
-scene.add(new THREE.HemisphereLight(0xc9d8ff, 0x59465b, 2.0));
 const keyLight = new THREE.DirectionalLight(0xffe1c2, 3.1);
 keyLight.position.set(-4, 7, 5);
 keyLight.castShadow = true;
@@ -883,6 +882,8 @@ document.querySelector('#model-file').addEventListener('change', async event => 
       model.traverse(object => { if (object.isBone) boneCount += 1; });
       document.querySelector('#rig-info').textContent = boneCount ? `${boneCount} bones` : 'No skeletal bones';
       importedModel = true;
+      document.querySelector('#fur-palette').disabled = true;
+      document.querySelector('#fur-roughness').disabled = true;
       keyframes = [];
       renderKeyframeMarkers();
       timelineTime = 0;
