@@ -284,8 +284,21 @@ photoAiGenerateButton.addEventListener('click', async () => {
   photoAiGenerateButton.textContent = 'Generating 3D model…';
   photoAiBridgeStatus.textContent = 'Uploading photo · generating geometry · checking and building rig…';
   try {
+    let providerFile = file;
+    if (file.type === 'image/webp') {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(bitmap, 0, 0);
+      bitmap.close?.();
+      const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (!pngBlob) throw new Error('Could not convert WebP to PNG for the 3D provider.');
+      providerFile = new File([pngBlob], file.name.replace(/\\.webp$/i, '.png'), { type: 'image/png' });
+    }
     const form = new FormData();
-    form.append('image', file, file.name);
+    form.append('image', providerFile, providerFile.name);
     form.append('kind', document.querySelector('#photo-character-kind').value);
     const response = await fetch(photoAiBridgeUrl + '/api/generate-character', { method: 'POST', body: form });
     if (!response.ok) {
