@@ -23,7 +23,7 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 
 ## Photo character builder scope
 
-The photo builder runs locally in the browser. It uses a square crop of the uploaded image as a face/reference texture and generates a stylized body plus editable pivot hierarchy. It does **not** infer a photorealistic full 3D identity, clothing, or unseen back/side anatomy from one image. For accurate reconstruction, multi-view input and a dedicated image-to-3D inference provider would be required. The generated photo character is currently session-based; export it as GLB is a future milestone.
+The photo builder runs locally in the browser. It uses a square crop of the uploaded image as a face/reference texture and generates a stylized body plus editable pivot hierarchy. It does **not** infer a photorealistic full 3D identity, clothing, or unseen back/side anatomy from one image. For accurate reconstruction, multi-view input and a dedicated image-to-3D inference provider would be required. Generated characters can be saved as a compact `.3dcs-character.json` package containing the cropped photo texture and build settings, then reopened with the editable pivot rig rebuilt locally. The package is Studio-specific, not a rigged GLB interchange file.
 
 ## Important project-file note
 
