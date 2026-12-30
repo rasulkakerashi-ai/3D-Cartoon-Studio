@@ -126,3 +126,24 @@ test('skeleton overlay control is available and reports its state', async ({ pag
   await page.locator('#show-skeleton').check();
   await expect(page.locator('#status-message')).toHaveText('Skeleton overlay enabled');
 });
+
+test('pose keyframes capture joint rotations and interpolate between poses', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#play-toggle').click();
+  await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+  await page.locator('#joint-x').evaluate(input => { input.value = '20'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#add-keyframe').click();
+  await expect(page.locator('#keyframe-count')).toHaveText('1 key');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '2'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#joint-x').evaluate(input => { input.value = '60'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#add-keyframe').click();
+  await expect(page.locator('#keyframe-count')).toHaveText('2 keys');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '1'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#joint-x-value')).toHaveText('40°');
+  await expect(page.locator('#delete-keyframe')).toBeDisabled();
+  await page.locator('.keyframe-marker').last().click();
+  await expect(page.locator('#joint-x-value')).toHaveText('60°');
+  await expect(page.locator('#delete-keyframe')).toBeEnabled();
+  await page.locator('#delete-keyframe').click();
+  await expect(page.locator('#keyframe-count')).toHaveText('1 key');
+});
