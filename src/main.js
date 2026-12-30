@@ -334,6 +334,7 @@ function applyPoseAt(time) {
     qStart.slerp(qEnd, alpha);
     node.rotation.setFromQuaternion(qStart);
   });
+  if (selectedJoint) showJoint(selectedJoint);
 }
 addKeyframeButton.addEventListener('click', addKeyframe);
 deleteKeyframeButton.addEventListener('click', deleteKeyframe);
