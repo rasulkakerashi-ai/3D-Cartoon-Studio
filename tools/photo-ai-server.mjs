@@ -1,4 +1,6 @@
 import http from 'node:http';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const DEFAULT_API_BASE = 'https://openapi.tripo3d.ai/v3';
 const ALLOWED_ORIGINS = new Set([
@@ -29,7 +31,7 @@ export function createPhotoAiServer({
   let active = false;
 
   async function apiJson(path, { method = 'GET', body, headers = {} } = {}) {
-    const response = await fetchImpl(new URL(path, apiBase), {
+    const response = await fetchImpl(new URL(path.replace(/^\\//, ''), apiBase.endsWith('/') ? apiBase : apiBase + '/'), {
       method,
       headers: { Authorization: 'Bearer ' + apiKey, ...headers },
       ...(body ? { body } : {})
@@ -203,7 +205,7 @@ export function createPhotoAiServer({
   return server;
 }
 
-if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const apiKey = process.env.TRIPO_API_KEY || '';
   const port = Number(process.env.PHOTO_AI_PORT || 4174);
   const server = createPhotoAiServer({ apiKey });
