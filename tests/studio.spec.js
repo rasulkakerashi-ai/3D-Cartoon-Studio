@@ -111,7 +111,7 @@ test('rig hierarchy exposes selectable joints and editable rotation controls', a
   await expect(tree.locator('[role="treeitem"]')).toHaveCount(11);
   await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
   await expect(page.locator('#joint-name')).toHaveText('Left_Elbow');
-  await page.locator('#joint-x').fill('32');
+  await page.locator('#joint-x').evaluate(input => { input.value = '32'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await expect(page.locator('#joint-x-value')).toHaveText('32°');
   await expect(page.locator('#play-toggle')).toHaveText('▶');
   await page.locator('#reset-joint').click();
