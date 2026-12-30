@@ -43,7 +43,6 @@ const stageController = createStageController({
 let selectedJoint = null;
 let currentAction = 'idle';
 let isPlaying = true;
-let importedModel = false;
 let elapsed = 0;
 let quality = 'balanced';
 let timelineTime = 0;
@@ -216,7 +215,7 @@ function refreshRigTree() {
 }
 function nodeDepth(node) {
   let depth = 0;
-  for (let parent = node.parent; parent && parent !== characterRoot && parent !== importedObject; parent = parent.parent) depth += 1;
+  for (let parent = node.parent; parent && parent !== characterRoot && parent !== characterManager.object; parent = parent.parent) depth += 1;
   return depth;
 }
 function resetSelectedJoint() {
@@ -256,13 +255,13 @@ const rootOutputs = {
 function actorRoot() { return characterManager.root; }
 function readRootTransform() {
   const root = actorRoot();
-  return { position: [root.position.x - characterManager.basePosition.x, root.position.y - actorBasePosition.y, root.position.z - actorBasePosition.z], yaw: root.rotation.y - characterManager.baseYaw };
+  return { position: [root.position.x - characterManager.basePosition.x, root.position.y - characterManager.basePosition.y, root.position.z - characterManager.basePosition.z], yaw: root.rotation.y - characterManager.baseYaw };
 }
 function syncRootControls() {
   const root = actorRoot();
-  rootControls.x.value = String(Math.round((root.position.x - actorBasePosition.x) * 100) / 100);
-  rootControls.z.value = String(Math.round((root.position.z - actorBasePosition.z) * 100) / 100);
-  rootControls.yaw.value = String(Math.round(THREE.MathUtils.radToDeg(root.rotation.y - actorBaseYaw)));
+  rootControls.x.value = String(Math.round((root.position.x - characterManager.basePosition.x) * 100) / 100);
+  rootControls.z.value = String(Math.round((root.position.z - characterManager.basePosition.z) * 100) / 100);
+  rootControls.yaw.value = String(Math.round(THREE.MathUtils.radToDeg(root.rotation.y - characterManager.baseYaw)));
   rootOutputs.x.textContent = Number(rootControls.x.value).toFixed(2);
   rootOutputs.z.textContent = Number(rootControls.z.value).toFixed(2);
   rootOutputs.yaw.textContent = rootControls.yaw.value + '°';
@@ -271,15 +270,15 @@ Object.entries(rootControls).forEach(([axis, input]) => {
   input.addEventListener('input', () => {
     isPlaying = false;
     document.querySelector('#play-toggle').textContent = '▶';
-    if (axis === 'x' || axis === 'z') actorRoot().position[axis] = actorBasePosition[axis] + Number(input.value);
-    else actorRoot().rotation.y = actorBaseYaw + THREE.MathUtils.degToRad(Number(input.value));
+    if (axis === 'x' || axis === 'z') actorRoot().position[axis] = characterManager.basePosition[axis] + Number(input.value);
+    else actorRoot().rotation.y = characterManager.baseYaw + THREE.MathUtils.degToRad(Number(input.value));
     syncRootControls();
     if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   });
 });
 document.querySelector('#reset-root').addEventListener('click', () => {
-  actorRoot().position.copy(actorBasePosition);
-  actorRoot().rotation.y = actorBaseYaw;
+  actorRoot().position.copy(characterManager.basePosition);
+  actorRoot().rotation.y = characterManager.baseYaw;
   syncRootControls();
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   setStatus('Character root transform reset');
@@ -541,11 +540,11 @@ function applyPoseAt(time) {
     const start = before.root;
     const end = after.root;
     const root = actorRoot();
-    root.position.x = actorBasePosition.x + THREE.MathUtils.lerp(start.position[0], end.position[0], alpha);
-    root.position.y = actorBasePosition.y + THREE.MathUtils.lerp(start.position[1], end.position[1], alpha);
-    root.position.z = actorBasePosition.z + THREE.MathUtils.lerp(start.position[2], end.position[2], alpha);
+    root.position.x = characterManager.basePosition.x + THREE.MathUtils.lerp(start.position[0], end.position[0], alpha);
+    root.position.y = characterManager.basePosition.y + THREE.MathUtils.lerp(start.position[1], end.position[1], alpha);
+    root.position.z = characterManager.basePosition.z + THREE.MathUtils.lerp(start.position[2], end.position[2], alpha);
     const yawDelta = THREE.MathUtils.euclideanModulo(end.yaw - start.yaw + Math.PI, Math.PI * 2) - Math.PI;
-    root.rotation.y = actorBaseYaw + start.yaw + yawDelta * alpha;
+    root.rotation.y = characterManager.baseYaw + start.yaw + yawDelta * alpha;
     syncRootControls();
   }
   if (selectedJoint) showJoint(selectedJoint);
@@ -681,7 +680,6 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   if (!selectedFiles.length) return;
   try {
     await characterManager.loadFiles(selectedFiles);
-    importedModel = characterManager.isImported;
     setStatus(`Imported ${characterManager.fileName} · ${characterManager.boneCount} bones · ${characterManager.clips.length} animation clip(s)`);
   } catch (error) {
     console.error(error);
