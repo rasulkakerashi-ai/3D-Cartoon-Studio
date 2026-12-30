@@ -73,6 +73,14 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   context.drawImage(bitmap, sx, sy, side, side, 0, 0, 512, 512);
   context.restore();
   bitmap.close?.();
+  const pixels = context.getImageData(0, 0, 512, 512).data;
+  let red = 0, green = 0, blue = 0, samples = 0;
+  for (let i = 0; i < pixels.length; i += 16) {
+    if (pixels[i + 3] < 16) continue;
+    red += pixels[i]; green += pixels[i + 1]; blue += pixels[i + 2]; samples += 1;
+  }
+  const sampledColor = samples ? new THREE.Color(red / samples / 255, green / samples / 255, blue / samples / 255) : new THREE.Color(palette.body);
+  const photoTint = new THREE.Color(palette.body).lerp(sampledColor, kind === 'animal' ? 0.42 : 0.24);
   const faceTexture = new THREE.CanvasTexture(canvas);
   faceTexture.colorSpace = THREE.SRGBColorSpace;
   faceTexture.anisotropy = 4;
@@ -153,8 +161,20 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   tail.rotation.x = -0.5;
   const mouth = sphere(head, 'Mouth', palette.dark, [0, -0.18, 0.43], [0.075, 0.025, 0.02]);
 
+  if (style === 'chibi') {
+    head.scale.set(1.18, 1.18, 1.12);
+    head.position.y = 1.82;
+  } else if (style === 'stylized') {
+    head.scale.set(0.94, 0.94, 0.96);
+  }
+  root.traverse(node => {
+    if (!node.isMesh || !['Body', 'Neck', 'UpperArm', 'Forearm', 'Thigh', 'Shin', 'Tail'].includes(node.name)) return;
+    node.material.color.copy(photoTint);
+  });
+
   root.userData.photoCharacter = {
     kind,
+    style,
     sourceName: file.name,
     sourceSize: [canvas.width, canvas.height],
     generation: 'photo-assisted-procedural-v1',
