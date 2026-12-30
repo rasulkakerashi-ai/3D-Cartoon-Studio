@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10131b" />
+    <meta name="description" content="A lightweight browser-based 3D cartoon animation studio." />
+    <title>3D Cartoon Studio</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="3D Cartoon Studio home">
+          <span class="brand-mark">3D</span>
+          <span>Cartoon <b>Studio</b><small>EARLY ACCESS · 0.1</small></span>
+        </a>
+        <div class="topbar-center"><span class="live-dot"></span> LOCAL PROJECT <span class="top-divider">/</span> Untitled Scene</div>
+        <div class="topbar-actions">
+          <button class="top-button" id="reset-camera" title="Reset camera">Reset view</button>
+          <button class="top-button primary" id="import-model">＋ Import character</button>
+          <input id="model-file" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden />
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="left-panel panel">
+          <div class="panel-heading"><span>SCENE</span><button class="icon-button" title="Scene options">···</button></div>
+          <div class="scene-card selected">
+            <span class="scene-icon">◈</span>
+            <span><b>Scene 01</b><small>3D Environment</small></span>
+            <span class="status-dot"></span>
+          </div>
+          <div class="tree-label">OBJECTS</div>
+          <div class="tree-item active"><span>◉</span> Milo <small>CHARACTER</small></div>
+          <div class="tree-item"><span>▱</span> Ground <small>MESH</small></div>
+          <div class="tree-item"><span>☼</span> Key Light <small>LIGHT</small></div>
+          <div class="tree-item"><span>◌</span> Camera <small>CAMERA</small></div>
+          <div class="panel-footnote">Imported characters appear here.</div>
+        </aside>
+
+        <section class="viewport-column">
+          <div class="viewport-toolbar">
+            <div class="view-tabs"><button class="view-tab active">Perspective</button><button class="view-tab" disabled>Camera</button></div>
+            <div class="viewport-tools"><span class="tool-hint">DRAG TO ORBIT</span><span class="tool-separator"></span><span>◉ WebGL</span><span class="quality-pill" id="quality-label">BALANCED</span></div>
+          </div>
+          <div id="viewport" class="viewport">
+            <div class="viewport-loading" id="loading-label">Building your 3D scene…</div>
+            <div class="viewport-corner">STUDIO VIEWPORT <span>·</span> 30 FPS TARGET</div>
+            <div class="viewport-help">Left drag: orbit&nbsp;&nbsp; · &nbsp;&nbsp;Wheel: zoom&nbsp;&nbsp; · &nbsp;&nbsp;Right drag: pan</div>
+          </div>
+          <div class="transport">
+            <div class="transport-left"><button class="play-button" id="play-toggle">▶</button><button class="transport-button" id="stop-button">■</button><span class="timecode" id="timecode">00:00:00</span></div>
+            <div class="timeline-track"><div class="timeline-ruler"><span>0s</span><span>2s</span><span>4s</span><span>6s</span><span>8s</span><span>10s</span></div><div class="track-line"><div class="playhead" id="playhead"></div></div></div>
+            <div class="transport-right"><span>24 FPS</span><span class="transport-divider"></span><span>10.0 s</span></div>
+          </div>
+        </section>
+
+        <aside class="right-panel panel">
+          <div class="panel-heading"><span>INSPECTOR</span><span class="muted">MILO</span></div>
+          <div class="inspector-title"><div class="avatar">M</div><div><b>Milo</b><small>Procedural character</small></div></div>
+          <div class="section-title">PREVIEW ACTION</div>
+          <div class="action-grid">
+            <button class="action-button active" data-action="idle"><span>◌</span> Idle</button>
+            <button class="action-button" data-action="walk"><span>↝</span> Walk</button>
+          </div>
+          <div class="section-title">RENDER QUALITY</div>
+          <div class="quality-options">
+            <button data-quality="low">Low</button><button class="chosen" data-quality="balanced">Balanced</button><button data-quality="high">High</button>
+          </div>
+          <p class="hint-copy">Balanced is recommended for computers with 8 GB RAM and 4 GB graphics memory.</p>
+          <div class="section-title">CHARACTER</div>
+          <div class="property-row"><span>Source</span><b id="model-source">Built-in demo</b></div>
+          <div class="property-row"><span>Format support</span><b>GLB · glTF</b></div>
+          <div class="property-row"><span>Animation clips</span><b id="clip-count">Procedural</b></div>
+          <div class="inspector-note">Next: inspect imported rigs, browse animation clips and retarget motion.</div>
+        </aside>
+      </main>
+      <footer class="statusbar"><span><i class="live-dot"></i> READY</span><span id="status-message">3D viewport initialized locally</span><span>THREE.JS <b>WEBGL</b></span></footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
