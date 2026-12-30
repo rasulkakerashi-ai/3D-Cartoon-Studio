@@ -151,3 +151,36 @@ test('pose keyframes capture joint rotations and interpolate between poses', asy
   await page.locator('#delete-keyframe').click();
   await expect(page.locator('#keyframe-count')).toHaveText('1 key');
 });
+
+test('project save and reopen preserve keyframes and editor settings', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#play-toggle').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+  await page.locator('#joint-x').evaluate(input => { input.value = '35'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#add-keyframe').click();
+  await page.locator('[data-quality="low"]').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('cartoon-studio-project.json');
+  const filePath = await download.path();
+  const fs = await import('node:fs/promises');
+  const saved = JSON.parse(await fs.readFile(filePath, 'utf8'));
+  expect(saved.format).toBe('3d-cartoon-studio-project');
+  expect(saved.keyframes).toHaveLength(1);
+  expect(saved.keyframes[0].pose).toHaveLength(11);
+  await page.locator('#joint-x').evaluate(input => { input.value = '-20'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#project-file').setInputFiles({ name: 'roundtrip.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) });
+  await expect(page.locator('#keyframe-count')).toHaveText('1 key');
+  await expect(page.locator('#quality-label')).toHaveText('LOW');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#joint-x-value')).toHaveText('35°');
+});
+test('viewport snapshot control produces a PNG download', async ({ page }) => {
+  await page.goto('/');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#snapshot-render').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('cartoon-studio-render.png');
+});
