@@ -70,6 +70,16 @@
             <button class="expression-button" data-expression="curious">Curious</button>
             <button class="expression-button" data-expression="sad">Sad</button>
           </div>
+          <div class="section-title">RIG HIERARCHY</div>
+          <div class="rig-toolbar"><span id="rig-kind">PROCEDURAL PIVOTS</span><button id="reset-joint" type="button">Reset joint</button></div>
+          <div id="rig-tree" class="rig-tree" role="tree" aria-label="Character rig hierarchy"></div>
+          <div class="joint-editor" id="joint-editor">
+            <div class="joint-title"><span>SELECTED JOINT</span><b id="joint-name">Head_Rig</b></div>
+            <label class="axis-control">ROTATION X <input id="joint-x" type="range" min="-90" max="90" value="0" step="1"><output id="joint-x-value">0°</output></label>
+            <label class="axis-control">ROTATION Y <input id="joint-y" type="range" min="-90" max="90" value="0" step="1"><output id="joint-y-value">0°</output></label>
+            <label class="axis-control">ROTATION Z <input id="joint-z" type="range" min="-90" max="90" value="0" step="1"><output id="joint-z-value">0°</output></label>
+          </div>
+          <label class="skeleton-toggle"><input id="show-skeleton" type="checkbox" checked> Show skeleton overlay</label>
           <div class="section-title">ANIMATION CLIPS</div>
           <select class="clip-select" id="clip-select" disabled aria-label="Choose animation clip"><option>No imported clips</option></select>
           <div class="section-title">RENDER QUALITY</div>
