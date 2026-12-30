@@ -69,6 +69,9 @@ let currentAction = 'idle';
 let isPlaying = true;
 let elapsed = 0;
 let quality = 'balanced';
+let timelineTime = 0;
+const timelineDuration = 10;
+let keyframes = [];
 
 function material(color, roughness = 0.78) {
   return new THREE.MeshStandardMaterial({ color, roughness });
@@ -253,6 +256,96 @@ Object.entries(jointControls).forEach(([axis, input]) => {
   });
 });
 document.querySelector('#reset-joint').addEventListener('click', resetSelectedJoint);
+
+const timelineScrubber = document.querySelector('#timeline-scrubber');
+const keyframeMarkers = document.querySelector('#keyframe-markers');
+const keyframeCount = document.querySelector('#keyframe-count');
+const addKeyframeButton = document.querySelector('#add-keyframe');
+const deleteKeyframeButton = document.querySelector('#delete-keyframe');
+function capturePose() {
+  const pose = {};
+  rigNodes().forEach(node => { pose[node.uuid] = [node.rotation.x, node.rotation.y, node.rotation.z]; });
+  return pose;
+}
+function updateDeleteKeyframeState() {
+  deleteKeyframeButton.disabled = !keyframes.some(frame => Math.abs(frame.time - timelineTime) < 0.025);
+}
+function updateTimelineUI() {
+  timelineScrubber.value = String(timelineTime);
+  document.querySelector('#timecode').textContent = new Date(timelineTime * 1000).toISOString().slice(11, 19);
+  document.querySelector('#playhead').style.left = ((timelineTime / timelineDuration) * 100) + '%';
+  updateDeleteKeyframeState();
+}
+function renderKeyframeMarkers() {
+  keyframeMarkers.replaceChildren();
+  keyframes.forEach((frame, index) => {
+    const marker = document.createElement('button');
+    marker.type = 'button';
+    marker.className = 'keyframe-marker';
+    marker.style.left = ((frame.time / timelineDuration) * 100) + '%';
+    marker.title = 'Keyframe ' + (index + 1) + ' · ' + frame.time.toFixed(2) + 's';
+    marker.setAttribute('aria-label', marker.title);
+    marker.addEventListener('click', event => {
+      event.stopPropagation();
+      isPlaying = false;
+      timelineTime = frame.time;
+      document.querySelector('#play-toggle').textContent = '▶';
+      applyPoseAt(timelineTime);
+      updateTimelineUI();
+      setStatus('Selected keyframe at ' + timelineTime.toFixed(2) + 's');
+    });
+    keyframeMarkers.append(marker);
+  });
+  keyframeCount.textContent = keyframes.length + (keyframes.length === 1 ? ' key' : ' keys');
+  updateDeleteKeyframeState();
+}
+function addKeyframe() {
+  const time = Math.round(timelineTime * 100) / 100;
+  const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
+  const frame = { time, pose: capturePose() };
+  if (existing) Object.assign(existing, frame); else keyframes.push(frame);
+  keyframes.sort((a, b) => a.time - b.time);
+  renderKeyframeMarkers();
+  updateTimelineUI();
+  setStatus('Pose recorded at ' + time.toFixed(2) + 's · ' + Object.keys(frame.pose).length + ' joints');
+}
+function deleteKeyframe() {
+  const index = keyframes.findIndex(frame => Math.abs(frame.time - timelineTime) < 0.025);
+  if (index < 0) return;
+  keyframes.splice(index, 1);
+  renderKeyframeMarkers();
+  setStatus('Keyframe removed');
+}
+function applyPoseAt(time) {
+  if (!keyframes.length) return;
+  const nodes = rigNodes();
+  const before = [...keyframes].reverse().find(frame => frame.time <= time) || keyframes[0];
+  const after = keyframes.find(frame => frame.time >= time) || keyframes[keyframes.length - 1];
+  const span = after.time - before.time;
+  const alpha = span > 0 ? THREE.MathUtils.clamp((time - before.time) / span, 0, 1) : 0;
+  nodes.forEach(node => {
+    const from = before.pose[node.uuid];
+    const to = after.pose[node.uuid];
+    if (!from && !to) return;
+    const start = from || to;
+    const end = to || from;
+    const qStart = new THREE.Quaternion().setFromEuler(new THREE.Euler(...start));
+    const qEnd = new THREE.Quaternion().setFromEuler(new THREE.Euler(...end));
+    qStart.slerp(qEnd, alpha);
+    node.rotation.setFromQuaternion(qStart);
+  });
+}
+addKeyframeButton.addEventListener('click', addKeyframe);
+deleteKeyframeButton.addEventListener('click', deleteKeyframe);
+timelineScrubber.addEventListener('input', () => {
+  isPlaying = false;
+  document.querySelector('#play-toggle').textContent = '▶';
+  timelineTime = Number(timelineScrubber.value);
+  applyPoseAt(timelineTime);
+  updateTimelineUI();
+});
+renderKeyframeMarkers();
+updateTimelineUI();
 document.querySelector('#show-skeleton').addEventListener('change', event => {
   if (skeletonHelper) skeletonHelper.visible = event.target.checked;
   setStatus(event.target.checked ? 'Skeleton overlay enabled' : 'Skeleton overlay hidden');
@@ -331,10 +424,14 @@ document.querySelector('#reset-camera').addEventListener('click', () => setCamer
 document.querySelector('#play-toggle').addEventListener('click', event => {
   isPlaying = !isPlaying;
   event.currentTarget.textContent = isPlaying ? 'Ⅱ' : '▶';
+  if (isPlaying && timelineTime >= timelineDuration) timelineTime = 0;
 });
 document.querySelector('#stop-button').addEventListener('click', () => {
   isPlaying = false;
   elapsed = 0;
+  timelineTime = 0;
+  applyPoseAt(timelineTime);
+  updateTimelineUI();
   if (mixer) { mixer.stopAllAction(); if (activeClipAction) { activeClipAction.reset(); activeClipAction.play(); } }
   document.querySelector('#play-toggle').textContent = '▶';
 });
@@ -422,6 +519,10 @@ document.querySelector('#model-file').addEventListener('change', async event => 
       model.traverse(object => { if (object.isBone) boneCount += 1; });
       document.querySelector('#rig-info').textContent = boneCount ? `${boneCount} bones` : 'No skeletal bones';
       importedModel = true;
+      keyframes = [];
+      renderKeyframeMarkers();
+      timelineTime = 0;
+      updateTimelineUI();
       refreshRigTree();
       document.querySelector('#model-source').textContent = file.name.length > 18 ? file.name.slice(0, 15) + '…' : file.name;
       document.querySelector('#clip-count').textContent = String(gltf.animations.length);
@@ -441,7 +542,10 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
-  if (isPlaying) elapsed += delta;
+  if (isPlaying) {
+    elapsed += delta;
+    timelineTime = (timelineTime + delta) % timelineDuration;
+  }
   if (mixer && importedModel && isPlaying) mixer.update(delta);
   if (!importedModel) {
     const walking = currentAction === 'walk' && isPlaying;
@@ -501,10 +605,10 @@ function animate() {
       arm.elbow.rotation.x = walking ? Math.max(0, -swing) * 0.3 : 0.04;
     });
   }
+  if (keyframes.length) applyPoseAt(timelineTime);
   controls.update();
   renderer.render(scene, camera);
-  document.querySelector('#timecode').textContent = new Date(elapsed * 1000).toISOString().slice(11, 19);
-  document.querySelector('#playhead').style.left = `${(elapsed % 10) * 10}%`;
+  updateTimelineUI();
 }
 animate();
 loadingLabel?.remove();
