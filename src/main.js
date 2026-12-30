@@ -60,6 +60,9 @@ scene.add(characterRoot);
 const animatedParts = {};
 let mixer = null;
 let importedModel = false;
+let importedClips = [];
+let activeClipAction = null;
+let importedObject = null;
 let currentAction = 'idle';
 let isPlaying = true;
 let elapsed = 0;
@@ -146,11 +149,22 @@ document.querySelectorAll('[data-action]').forEach(button => button.addEventList
   document.querySelectorAll('[data-action]').forEach(item => item.classList.toggle('active', item === button));
   setStatus(`Preview action: ${currentAction}`);
 }));
-document.querySelector('#reset-camera').addEventListener('click', () => {
-  camera.position.set(4.4, 3.1, 6.8);
+const cameraViews = {
+  perspective: new THREE.Vector3(4.4, 3.1, 6.8),
+  front: new THREE.Vector3(0, 2.45, 8.2),
+  side: new THREE.Vector3(8.2, 2.45, 0),
+  back: new THREE.Vector3(0, 2.45, -8.2)
+};
+function setCameraView(view) {
+  const position = cameraViews[view] || cameraViews.perspective;
+  camera.position.copy(position);
   controls.target.set(0, 1.25, 0);
   controls.update();
-});
+  document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
+  setStatus(`Camera view: ${view}`);
+}
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setCameraView(button.dataset.view)));
+document.querySelector('#reset-camera').addEventListener('click', () => setCameraView('perspective'));
 document.querySelector('#play-toggle').addEventListener('click', event => {
   isPlaying = !isPlaying;
   event.currentTarget.textContent = isPlaying ? 'Ⅱ' : '▶';
@@ -158,10 +172,23 @@ document.querySelector('#play-toggle').addEventListener('click', event => {
 document.querySelector('#stop-button').addEventListener('click', () => {
   isPlaying = false;
   elapsed = 0;
+  if (mixer) { mixer.stopAllAction(); if (activeClipAction) { activeClipAction.reset(); activeClipAction.play(); } }
   document.querySelector('#play-toggle').textContent = '▶';
 });
 
 document.querySelector('#import-model').addEventListener('click', () => document.querySelector('#model-file').click());
+document.querySelector('#clip-select').addEventListener('change', event => {
+  if (!mixer || !importedClips.length) return;
+  if (activeClipAction) activeClipAction.stop();
+  const clip = importedClips[Number(event.target.value)];
+  if (!clip) return;
+  activeClipAction = mixer.clipAction(clip);
+  activeClipAction.reset().play();
+  isPlaying = true;
+  document.querySelector('#play-toggle').textContent = 'Ⅱ';
+  setStatus(`Playing clip: ${clip.name || 'Animation'}`);
+});
+
 document.querySelector('#model-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -172,27 +199,49 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   setStatus(`Loading ${file.name}…`);
   try {
     const url = URL.createObjectURL(file);
-    const loader = new GLTFLoader();
-    const gltf = await loader.loadAsync(url);
-    const model = gltf.scene;
-    const bounds = new THREE.Box3().setFromObject(model);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    const maxAxis = Math.max(size.x, size.y, size.z) || 1;
-    model.scale.setScalar(2.45 / maxAxis);
-    model.position.set(-center.x * model.scale.x, -bounds.min.y * model.scale.y, -center.z * model.scale.z);
-    characterRoot.visible = false;
-    scene.add(model);
-    if (mixer) mixer.stopAllAction();
-    mixer = gltf.animations.length ? new THREE.AnimationMixer(model) : null;
-    if (mixer && gltf.animations[0]) mixer.clipAction(gltf.animations[0]).play();
-    importedModel = true;
-    document.querySelector('#model-source').textContent = file.name.length > 18 ? file.name.slice(0, 15) + '…' : file.name;
-    document.querySelector('#clip-count').textContent = String(gltf.animations.length);
-    document.querySelector('.inspector-title b').textContent = file.name.replace(/\.(glb|gltf)$/i, '');
-    document.querySelector('.avatar').textContent = '3D';
-    setStatus(`Imported ${file.name} · ${gltf.animations.length} animation clip(s)`);
-    URL.revokeObjectURL(url);
+    try {
+      const loader = new GLTFLoader();
+      const gltf = await loader.loadAsync(url);
+      const model = gltf.scene;
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      const maxAxis = Math.max(size.x, size.y, size.z) || 1;
+      model.scale.setScalar(2.45 / maxAxis);
+      model.position.set(-center.x * model.scale.x, -bounds.min.y * model.scale.y, -center.z * model.scale.z);
+      if (importedObject) scene.remove(importedObject);
+      characterRoot.visible = false;
+      scene.add(model);
+      importedObject = model;
+      if (mixer) mixer.stopAllAction();
+      mixer = gltf.animations.length ? new THREE.AnimationMixer(model) : null;
+      importedClips = gltf.animations;
+      const clipSelect = document.querySelector('#clip-select');
+      clipSelect.replaceChildren();
+      if (importedClips.length) {
+        importedClips.forEach((clip, index) => {
+          const option = document.createElement('option');
+          option.value = String(index);
+          option.textContent = clip.name || `Animation ${index + 1}`;
+          clipSelect.append(option);
+        });
+        clipSelect.disabled = false;
+        activeClipAction = mixer.clipAction(importedClips[0]);
+        activeClipAction.play();
+      } else {
+        clipSelect.add(new Option('No animation clips found', ''));
+        clipSelect.disabled = true;
+        activeClipAction = null;
+      }
+      importedModel = true;
+      document.querySelector('#model-source').textContent = file.name.length > 18 ? file.name.slice(0, 15) + '…' : file.name;
+      document.querySelector('#clip-count').textContent = String(gltf.animations.length);
+      document.querySelector('.inspector-title b').textContent = file.name.replace(/\.(glb|gltf)$/i, '');
+      document.querySelector('.avatar').textContent = '3D';
+      setStatus(`Imported ${file.name} · ${gltf.animations.length} animation clip(s)`);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   } catch (error) {
     console.error(error);
     setStatus('Could not load this model. Check that the GLB/glTF file is valid.');
@@ -204,7 +253,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
   if (isPlaying) elapsed += delta;
-  if (mixer && importedModel) mixer.update(delta);
+  if (mixer && importedModel && isPlaying) mixer.update(delta);
   if (!importedModel) {
     const phase = elapsed * (currentAction === 'walk' ? 7 : 1.7);
     const walking = currentAction === 'walk' && isPlaying;
