@@ -31,3 +31,18 @@ test('animation clip picker is disabled until a rigged model is imported', async
   await expect(page.locator('#clip-select')).toBeDisabled();
   await expect(page.locator('#clip-select option')).toContainText('No imported clips');
 });
+
+test('the procedural character exposes its articulated rig', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#rig-info')).toHaveText('Articulated · 15 pivots');
+  await expect(page.locator('#viewport canvas')).toHaveAttribute('width', /[1-9]/);
+});
+
+test('playback can be paused and resumed', async ({ page }) => {
+  await page.goto('/');
+  const toggle = page.locator('#play-toggle');
+  await toggle.click();
+  await expect(toggle).toHaveText('▶');
+  await toggle.click();
+  await expect(toggle).toHaveText('Ⅱ');
+});
