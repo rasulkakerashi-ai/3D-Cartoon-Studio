@@ -7,3 +7,8 @@
 .view-tab:not(.active):hover{color:#d8d1ef;background:#252a39}
 .clip-select{width:100%;padding:9px 10px;border:1px solid #343b4b;border-radius:6px;background:#202634;color:#d4d8e3;font:10px 'DM Sans',sans-serif;outline:none}
 .clip-select:disabled{opacity:.55;cursor:not-allowed}
+
+.expression-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.expression-button{padding:8px 6px;border:1px solid #303747;background:#202634;border-radius:6px;color:#aeb6c6;font:10px 'DM Sans',sans-serif;cursor:pointer}
+.expression-button:hover{border-color:#7567ad;color:#eee8ff}
+.expression-button.active{border-color:#8f79d8;background:#2c2940;color:#eee8ff;box-shadow:inset 0 0 0 1px #8f79d822}
