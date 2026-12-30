@@ -98,12 +98,19 @@ function makeMilo() {
   ellipsoid(head, 'Head', fur, [0, 0.22, 0], [0.57, 0.53, 0.47]);
   ellipsoid(head, 'Muzzle', cream, [0, 0.02, 0.385], [0.30, 0.19, 0.18]);
   ellipsoid(head, 'Nose', 0x5c3c4a, [0, 0.08, 0.535], [0.075, 0.052, 0.045]);
+  const ears = [];
+  const eyes = [];
+  const brows = [];
   for (const side of [-1, 1]) {
     const ear = ellipsoid(head, 'Ear', fur, [side * 0.34, 0.76, -0.015], [0.15, 0.43, 0.125]);
+    ears.push(ear);
     ear.rotation.z = side * -0.18;
     const inner = ellipsoid(head, 'InnerEar', 0xd8797f, [side * 0.34, 0.77, 0.09], [0.078, 0.31, 0.03]);
     inner.rotation.z = side * -0.18;
-    ellipsoid(head, 'EyeWhite', 0xffffff, [side * 0.22, 0.29, 0.405], [0.105, 0.13, 0.075]);
+    const eye = ellipsoid(head, 'EyeWhite', 0xffffff, [side * 0.22, 0.29, 0.405], [0.105, 0.13, 0.075]);
+    eyes.push(eye);
+    const brow = ellipsoid(head, 'Eyebrow', dark, [side * 0.22, 0.48, 0.43], [0.105, 0.025, 0.025]);
+    brows.push(brow);
     ellipsoid(head, 'Pupil', dark, [side * 0.22, 0.285, 0.468], [0.052, 0.076, 0.034]);
     ellipsoid(head, 'EyeSpark', 0xffffff, [side * 0.24, 0.32, 0.495], [0.019, 0.024, 0.012]);
     ellipsoid(head, 'Cheek', 0xf2b7a0, [side * 0.31, 0.045, 0.34], [0.105, 0.065, 0.035]);
@@ -148,7 +155,12 @@ function makeMilo() {
     legs.push({ hip, knee, ankle, upperLength: 0.36, lowerLength: 0.32 });
   }
 
+  const mouth = ellipsoid(head, 'Mouth', 0x754a50, [0, -0.13, 0.505], [0.09, 0.035, 0.025]);
   const tail = ellipsoid(characterRoot, 'Tail', cream, [0, 0.94, -0.37], [0.22, 0.22, 0.22]);
+  animatedParts.eyes = eyes;
+  animatedParts.brows = brows;
+  animatedParts.ears = ears;
+  animatedParts.mouth = mouth;
   animatedParts.head = head;
   animatedParts.arms = arms;
   animatedParts.legs = legs;
@@ -157,6 +169,31 @@ function makeMilo() {
 }
 
 makeMilo();
+
+const expressions = {
+  neutral: { mouth: [0.09, 0.035, 0.025], eyeY: 1, browY: 0, ear: 0 },
+  happy: { mouth: [0.115, 0.07, 0.03], eyeY: 0.88, browY: -0.08, ear: -0.10 },
+  curious: { mouth: [0.055, 0.075, 0.03], eyeY: 1.16, browY: 0.13, ear: 0.13 },
+  sad: { mouth: [0.085, 0.025, 0.025], eyeY: 0.9, browY: 0.20, ear: 0.18 }
+};
+function setExpression(name) {
+  const expression = expressions[name] || expressions.neutral;
+  animatedParts.mouth.scale.set(...expression.mouth);
+  animatedParts.eyes.forEach(eye => { eye.scale.y = 0.13 * expression.eyeY; });
+  animatedParts.brows.forEach((brow, index) => {
+    brow.rotation.z = (index === 0 ? 1 : -1) * expression.browY;
+  });
+  animatedParts.ears.forEach((ear, index) => {
+    ear.rotation.z = (index === 0 ? 1 : -1) * (-0.18 + expression.ear);
+  });
+  document.querySelectorAll('[data-expression]').forEach(button =>
+    button.classList.toggle('active', button.dataset.expression === name)
+  );
+  setStatus(`Milo expression: ${name}`);
+}
+document.querySelectorAll('[data-expression]').forEach(button =>
+  button.addEventListener('click', () => setExpression(button.dataset.expression))
+);
 
 function resize() {
   const width = Math.max(1, viewport.clientWidth);
