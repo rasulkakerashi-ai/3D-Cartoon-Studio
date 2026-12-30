@@ -12,11 +12,14 @@ test('records a real browser preview GIF of Milo and the new controls', async ({
   await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
   await page.locator('#joint-z').evaluate(input => { input.value = '28'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#root-x').evaluate(input => { input.value = '-0.5'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#add-keyframe').click();
   await page.locator('.keyframe-marker').first().click();
   await page.locator('#interpolation-mode').selectOption('smooth');
   await page.locator('#timeline-scrubber').evaluate(input => { input.value = '1.8'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#joint-z').evaluate(input => { input.value = '-28'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#root-x').evaluate(input => { input.value = '0.5'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#root-yaw').evaluate(input => { input.value = '24'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#add-keyframe').click();
   await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#play-toggle').click();
