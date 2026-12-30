@@ -1,21 +1,34 @@
 # 3D Cartoon Studio
 
-A lightweight, browser-based 3D cartoon animation workspace.
+A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 
-## Current prototype
+> **Current status:** early interactive prototype. The core editor, rig controls, keyframes, project settings, snapshots and browser video recording are implemented. It is not yet a production-ready character animation package.
 
-- Three.js real-time 3D viewport
-- Procedural stylized character for the first scene
-- Orbit, zoom and pan camera controls
-- Idle / walk preview controls
-- GLB / glTF character import
-- Quality presets intended for modest GPUs
-- Responsive editor layout
+## Features implemented
+
+- Real-time Three.js viewport with orbit, zoom and pan.
+- Perspective, front, side and back camera views.
+- Procedural demo character (Milo) with editable pivot hierarchy.
+- GLB / glTF character import, including companion texture and buffer files.
+- Imported skeleton inspection and joint rotation editing.
+- Imported animation clip selection and playback.
+- Idle / walk preview and facial-expression presets for the demo character.
+- 10-second timeline with pose keyframes and interpolated joint rotations.
+- Save and reopen editor projects as JSON.
+- PNG viewport snapshot.
+- WebM recording of the animation timeline (browser support required).
+- Low / Balanced / High quality presets.
+- Browser-based end-to-end checks and an automatically captured preview GIF.
+
+## Important project-file note
+
+The JSON project file stores editor settings, camera state, action/expression choices and keyframe pose data. It does **not** embed imported GLB/glTF model files or external textures. Re-import the same character before opening a project that was made with that character.
 
 ## Requirements
 
-- Node.js 20+
-- A modern browser with WebGL 2 support
+- Node.js 20 or newer.
+- A modern browser with WebGL support.
+- For video export: browser support for `MediaRecorder` and canvas `captureStream()`.
 
 ## Run locally
 
@@ -24,26 +37,47 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite.
+Open the local address printed by Vite.
 
-## Design principles
+## Build and test
 
-1. Keep the editor responsive on 8 GB RAM / entry-level GPU systems.
-2. Keep the viewport visible while editing controls.
-3. Prefer open formats such as GLB / glTF for character interchange.
-4. Build scenario-to-animation, character acting, timeline and export as separate systems.
-5. Never modify the separate OpenBone project.
+```bash
+npm run build
+npm run test:e2e
+```
+
+The browser tests use Playwright. The CI workflow also installs FFmpeg to assemble a real browser-captured preview GIF and uploads it as a workflow artifact.
+
+## Online preview
+
+The repository is configured to deploy the `dist/` build to GitHub Pages on pushes to `main`. Once the first deployment succeeds, the preview URL is:
+
+https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
+
+## Performance guidance
+
+- Start with **Low** or **Balanced** quality on integrated or older GPUs.
+- Large imported characters and high-resolution textures can use substantial memory.
+- Keep the viewport resolution modest when recording on lower-powered systems.
 
 ## Roadmap
 
-- [x] Three.js viewport foundation
-- [x] First procedural 3D character
+- [x] Three.js viewport foundation and camera presets
+- [x] Procedural character and editable pivot rig
 - [x] GLB / glTF import foundation
-- [ ] Character rig inspection and animation clip browser
-- [ ] Timeline and keyframe editing
-- [ ] Scenario-to-scene planning
-- [ ] Dialogue, facial acting and lip-sync
-- [ ] 720p video export
-- [ ] Windows and Linux launch packages
+- [x] Imported skeleton inspection and joint editing
+- [x] Timeline keyframes and pose interpolation
+- [x] JSON editor project save / reopen
+- [x] PNG snapshot and WebM timeline recording
+- [ ] Robust character asset packaging inside project files
+- [ ] More reliable animation retargeting and imported-rig controls
+- [ ] Character motion refinement and reusable animation library
+- [ ] Facial controls and lip-sync
+- [ ] Render-quality and export pipeline improvements
+- [ ] Desktop launch packages for Windows and Linux
 
-This is an early foundation, not a finished production animation suite.
+Scenario-to-animation is intentionally out of scope for the current development phase.
+
+## Project boundary
+
+This repository is independent. The separate OpenBone repository is not modified by this project.
