@@ -66,6 +66,20 @@
         <aside class="right-panel panel">
           <div class="panel-heading"><span>INSPECTOR</span><span class="muted">MILO</span></div>
           <div class="inspector-title"><div class="avatar">M</div><div><b>Milo</b><small>Procedural character</small></div></div>
+          <div class="section-title">PHOTO → 3D CHARACTER</div>
+          <div class="photo-builder">
+            <label class="photo-upload" for="character-photo">
+              <span class="photo-upload-icon">＋</span>
+              <span><b>Choose a character photo</b><small>PNG · JPG · WebP · up to 18 MB</small></span>
+            </label>
+            <input id="character-photo" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+            <img id="photo-source-preview" class="photo-source-preview" alt="Selected character reference" hidden />
+            <label class="studio-field">CHARACTER TYPE
+              <select id="photo-character-kind"><option value="human">Human character</option><option value="animal">Animal / creature</option></select>
+            </label>
+            <button id="build-photo-character" class="photo-build-button" type="button" disabled>✦ Build 3D character</button>
+            <p class="photo-builder-note">Uses the photo as a face texture and builds an editable stylized 3D body and pivot rig locally. Hidden sides are estimated, not recovered from one photo.</p>
+          </div>
           <div class="section-title">PREVIEW ACTION</div>
           <div class="action-grid">
             <button class="action-button active" data-action="idle"><span>◌</span> Idle</button>
