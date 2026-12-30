@@ -64,3 +64,20 @@ test('a standalone glTF character file can be imported', async ({ page }) => {
   await expect(page.locator('#rig-info')).toHaveText('No skeletal bones');
   await expect(page.locator('#clip-count')).toHaveText('0');
 });
+
+test('the renderer creates a WebGL 2 context in Chromium', async ({ page }) => {
+  await page.goto('/');
+  const hasWebGL2 = await page.locator('#viewport canvas').evaluate(canvas => {
+    const gl = canvas.getContext('webgl2');
+    return Boolean(gl);
+  });
+  expect(hasWebGL2).toBeTruthy();
+});
+
+test('the editor keeps its viewport usable on a phone-sized screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('#viewport canvas')).toBeVisible();
+  await expect(page.locator('.right-panel')).toBeHidden();
+  await expect(page.locator('.left-panel')).toBeHidden();
+});
