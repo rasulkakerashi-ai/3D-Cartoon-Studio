@@ -56,3 +56,6 @@
 .studio-slider output{text-align:right;color:#d4cafa;font-size:8px;font-variant-numeric:tabular-nums}
 .studio-toggle{display:flex;align-items:center;gap:7px;color:#aab3c5;font-size:9px}
 .studio-toggle input{accent-color:#a48af0}
+
+.top-button:disabled{opacity:.35;cursor:not-allowed}.top-button:not(:disabled):hover{border-color:#8f79d8;color:#eee8ff}
+@media(max-width:900px){.topbar-actions{gap:5px}.top-button{padding:7px 8px}}

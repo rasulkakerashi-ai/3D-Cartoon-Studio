@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createStudioRuntime } from './core/createStudioRuntime.js';
 import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
+import { createHistoryStack } from './core/HistoryStack.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
@@ -51,7 +52,93 @@ let keyframes = [];
 let autoKeyEnabled = false;
 let mediaRecorder = null;
 let recordedChunks = [];
+const history = createHistoryStack({ limit: 80 });
+let restoringHistory = false;
 
+function captureEditorState() {
+  const nodes = rigNodes();
+  return {
+    rigNames: nodes.map(node => node.name || ''),
+    pose: nodes.map(node => [node.rotation.x, node.rotation.y, node.rotation.z]),
+    root: readRootTransform(),
+    keyframes: keyframes.map(frame => ({
+      time: frame.time,
+      interpolation: frame.interpolation || 'linear',
+      pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z]),
+      root: frame.root || readRootTransform()
+    })),
+    timelineTime
+  };
+}
+function restoreEditorState(state) {
+  if (!state || restoringHistory) return;
+  const nodes = rigNodes();
+  if (state.rigNames.length !== nodes.length || state.rigNames.some((name, index) => name !== (nodes[index].name || ''))) {
+    setStatus('Undo history belongs to a different character');
+    return;
+  }
+  restoringHistory = true;
+  try {
+    nodes.forEach((node, index) => {
+      const rotation = state.pose[index];
+      if (rotation?.length === 3 && rotation.every(Number.isFinite)) node.rotation.set(...rotation);
+    });
+    const root = actorRoot();
+    root.position.set(
+      characterManager.basePosition.x + state.root.position[0],
+      characterManager.basePosition.y + state.root.position[1],
+      characterManager.basePosition.z + state.root.position[2]
+    );
+    root.rotation.y = characterManager.baseYaw + state.root.yaw;
+    keyframes = state.keyframes.map(frame => {
+      const pose = {};
+      nodes.forEach((node, index) => { pose[node.uuid] = frame.pose[index]; });
+      return { time: frame.time, pose, root: frame.root, interpolation: frame.interpolation };
+    });
+    timelineTime = state.timelineTime;
+    renderKeyframeMarkers();
+    if (selectedJoint && !nodes.includes(selectedJoint)) selectedJoint = null;
+    if (selectedJoint) showJoint(selectedJoint);
+    syncRootControls();
+    applyPoseAt(timelineTime);
+    updateTimelineUI();
+  } finally {
+    restoringHistory = false;
+  }
+}
+function checkpointHistory() {
+  if (restoringHistory) return;
+  history.push(captureEditorState());
+  updateHistoryControls();
+}
+function updateHistoryControls() {
+  document.querySelector('#undo-edit').disabled = !history.canUndo;
+  document.querySelector('#redo-edit').disabled = !history.canRedo;
+}
+function undoEdit() {
+  const state = history.undo(captureEditorState());
+  if (state) { restoreEditorState(state); setStatus('Undo · previous edit restored'); }
+  updateHistoryControls();
+}
+function redoEdit() {
+  const state = history.redo(captureEditorState());
+  if (state) { restoreEditorState(state); setStatus('Redo · edit restored'); }
+  updateHistoryControls();
+}
+document.querySelector('#undo-edit').addEventListener('click', undoEdit);
+document.querySelector('#redo-edit').addEventListener('click', redoEdit);
+document.addEventListener('keydown', event => {
+  const target = event.target;
+  const typing = target instanceof HTMLElement && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName));
+  if (typing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if (event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    if (event.shiftKey) redoEdit(); else undoEdit();
+  } else if (event.key.toLowerCase() === 'y') {
+    event.preventDefault();
+    redoEdit();
+  }
+});
 function material(color, roughness = 0.78) {
   return new THREE.MeshStandardMaterial({ color, roughness });
 }
@@ -220,6 +307,7 @@ function nodeDepth(node) {
 }
 function resetSelectedJoint() {
   if (!selectedJoint) return;
+  checkpointHistory();
   const base = selectedJoint.userData.editorBaseRotation;
   if (base) selectedJoint.rotation.copy(base);
   else selectedJoint.rotation.set(0, 0, 0);
@@ -230,6 +318,7 @@ Object.entries(jointControls).forEach(([axis, input]) => {
     if (!selectedJoint) return;
     isPlaying = false;
     document.querySelector('#play-toggle').textContent = '▶';
+    checkpointHistory();
     selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(Number(input.value));
     jointOutputs[axis].textContent = `${input.value}°`;
     if (autoKeyEnabled) recordKeyframeAtCurrentTime();
@@ -268,6 +357,7 @@ function syncRootControls() {
 }
 Object.entries(rootControls).forEach(([axis, input]) => {
   input.addEventListener('input', () => {
+    checkpointHistory();
     isPlaying = false;
     document.querySelector('#play-toggle').textContent = '▶';
     if (axis === 'x' || axis === 'z') actorRoot().position[axis] = characterManager.basePosition[axis] + Number(input.value);
@@ -277,6 +367,7 @@ Object.entries(rootControls).forEach(([axis, input]) => {
   });
 });
 document.querySelector('#reset-root').addEventListener('click', () => {
+  checkpointHistory();
   actorRoot().position.copy(characterManager.basePosition);
   actorRoot().rotation.y = characterManager.baseYaw;
   syncRootControls();
@@ -500,12 +591,14 @@ function recordKeyframeAtCurrentTime() {
   return frame;
 }
 function addKeyframe() {
+  checkpointHistory();
   const frame = recordKeyframeAtCurrentTime();
   setStatus('Pose recorded at ' + frame.time.toFixed(2) + 's · ' + Object.keys(frame.pose).length + ' joints');
 }
 function deleteKeyframe() {
   const index = keyframes.findIndex(frame => Math.abs(frame.time - timelineTime) < 0.025);
   if (index < 0) return;
+  checkpointHistory();
   keyframes.splice(index, 1);
   renderKeyframeMarkers();
   setStatus('Keyframe removed');
@@ -558,6 +651,7 @@ deleteKeyframeButton.addEventListener('click', deleteKeyframe);
 document.querySelector('#interpolation-mode').addEventListener('change', event => {
   const frame = selectedKeyframe();
   if (!frame) return;
+  checkpointHistory();
   frame.interpolation = event.target.value;
   renderKeyframeMarkers();
   updateTimelineUI();
