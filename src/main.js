@@ -274,7 +274,8 @@ buildPhotoButton.addEventListener('click', async () => {
   try {
     const next = await buildPhotoCharacter({
       file,
-      kind: document.querySelector('#photo-character-kind').value
+      kind: document.querySelector('#photo-character-kind').value,
+      style: document.querySelector('#photo-character-style').value
     });
     // Replace the previous character only after the new photo model is valid.
     if (characterManager.isImported) characterManager.clearImported();
