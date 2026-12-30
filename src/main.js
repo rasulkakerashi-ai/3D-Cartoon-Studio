@@ -270,12 +270,15 @@ document.querySelector('#model-file').addEventListener('change', async event => 
         clipSelect.disabled = true;
         activeClipAction = null;
       }
+      let boneCount = 0;
+      model.traverse(object => { if (object.isBone) boneCount += 1; });
+      document.querySelector('#rig-info').textContent = boneCount ? `${boneCount} bones` : 'No skeletal bones';
       importedModel = true;
       document.querySelector('#model-source').textContent = file.name.length > 18 ? file.name.slice(0, 15) + '…' : file.name;
       document.querySelector('#clip-count').textContent = String(gltf.animations.length);
       document.querySelector('.inspector-title b').textContent = file.name.replace(/\.(glb|gltf)$/i, '');
       document.querySelector('.avatar').textContent = '3D';
-      setStatus(`Imported ${file.name} · ${gltf.animations.length} animation clip(s)`);
+      setStatus(`Imported ${file.name} · ${boneCount} bones · ${gltf.animations.length} animation clip(s)`);
     } finally {
       URL.revokeObjectURL(url);
     }
