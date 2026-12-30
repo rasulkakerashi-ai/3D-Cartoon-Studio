@@ -396,3 +396,25 @@ test('photo character can replace an imported model and restores the procedural 
   await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
   await expect(page.locator('#clip-select')).toBeDisabled();
 });
+
+
+test('photo characters can be saved and reopened as reusable Studio packages', async ({ page }) => {
+  await page.goto('/');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
+  await page.locator('#character-photo').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: png });
+  await page.locator('#build-photo-character').click();
+  await expect(page.locator('#model-source')).toHaveText('Photo character');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-photo-character').click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const fs = await import('node:fs/promises');
+  const saved = JSON.parse(await fs.readFile(path, 'utf8'));
+  expect(saved.format).toBe('3d-cartoon-studio-character');
+  expect(saved.imageDataUrl).toMatch(/^data:image\/png;base64,/);
+  await page.reload();
+  await page.locator('#photo-character-package').setInputFiles(path);
+  await expect(page.locator('#model-source')).toHaveText('Photo character');
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#status-message')).toContainText('editable rig ready');
+});
