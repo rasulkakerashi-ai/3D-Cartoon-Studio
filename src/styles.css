@@ -74,3 +74,14 @@
 .photo-package-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .photo-package-actions button{padding:8px 5px;border:1px solid #3c4355;border-radius:6px;background:#242a39;color:#c5cadd;font:9px 'DM Sans';cursor:pointer}
 .photo-package-actions button:disabled{opacity:.4;cursor:not-allowed}
+
+.ai3d-divider{display:flex;align-items:center;gap:7px;margin:6px 0 0;color:#a6a0c4;font-size:7px;letter-spacing:1px}
+.ai3d-divider:before,.ai3d-divider:after{content:"";height:1px;flex:1;background:#3a3550}
+.ai3d-panel{display:grid;gap:7px;padding:9px;border:1px solid #49416d;border-radius:7px;background:linear-gradient(145deg,#29243d,#1b2030)}
+.ai3d-bridge-status{font-size:8px;line-height:1.5;color:#e3c88e}
+.ai3d-bridge-status.ready{color:#8ce0c1}
+.ai3d-generate-button{padding:10px 6px;border:1px solid #b39aff;border-radius:6px;background:linear-gradient(120deg,#a18af0,#725fc1);color:white;font:700 9px 'DM Sans';cursor:pointer}
+.ai3d-download-button{padding:8px 6px;border:1px solid #47516a;border-radius:6px;background:#242d3d;color:#cbd5eb;font:600 9px 'DM Sans';cursor:pointer}
+.ai3d-generate-button:disabled,.ai3d-download-button:disabled{opacity:.42;cursor:not-allowed}
+.ai3d-doc-link{color:#b7a9ef;font-size:8px;text-decoration:none}
+.ai3d-doc-link:hover{text-decoration:underline}
