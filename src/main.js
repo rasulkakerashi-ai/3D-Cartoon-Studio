@@ -72,6 +72,8 @@ let quality = 'balanced';
 let timelineTime = 0;
 const timelineDuration = 10;
 let keyframes = [];
+let mediaRecorder = null;
+let recordedChunks = [];
 
 function material(color, roughness = 0.78) {
   return new THREE.MeshStandardMaterial({ color, roughness });
@@ -366,6 +368,57 @@ document.querySelector('#project-file').addEventListener('change', async event =
     event.target.value = '';
   }
 });
+function stopVideoRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  isPlaying = false;
+  document.querySelector('#play-toggle').textContent = '▶';
+  document.querySelector('#record-video').textContent = 'Record video';
+}
+document.querySelector('#record-video').addEventListener('click', () => {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    stopVideoRecording();
+    return;
+  }
+  if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
+    setStatus('Video recording is not supported by this browser');
+    return;
+  }
+  const stream = renderer.domElement.captureStream(30);
+  const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+  if (!mimeType) {
+    stream.getTracks().forEach(track => track.stop());
+    setStatus('No supported WebM video encoder was found');
+    return;
+  }
+  recordedChunks = [];
+  try {
+    mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6000000 });
+    mediaRecorder.addEventListener('dataavailable', event => {
+      if (event.data && event.data.size) recordedChunks.push(event.data);
+    });
+    mediaRecorder.addEventListener('stop', () => {
+      const video = new Blob(recordedChunks, { type: mimeType });
+      stream.getTracks().forEach(track => track.stop());
+      if (video.size) {
+        downloadFile(video, 'cartoon-studio-animation.webm');
+        setStatus('Animation video exported · ' + (video.size / 1048576).toFixed(2) + ' MB');
+      } else {
+        setStatus('Video export failed · no frames were captured');
+      }
+      mediaRecorder = null;
+      document.querySelector('#record-video').textContent = 'Record video';
+    });
+    mediaRecorder.start(100);
+    isPlaying = true;
+    document.querySelector('#play-toggle').textContent = 'Ⅱ';
+    document.querySelector('#record-video').textContent = 'Stop recording';
+    setStatus('Recording animation · WebM · 30 FPS');
+  } catch (error) {
+    stream.getTracks().forEach(track => track.stop());
+    mediaRecorder = null;
+    setStatus('Could not start video recording: ' + error.message);
+  }
+});
 document.querySelector('#snapshot-render').addEventListener('click', () => {
   renderer.domElement.toBlob(blob => {
     if (!blob) { setStatus('Snapshot failed · browser could not encode the viewport'); return; }
@@ -643,7 +696,11 @@ function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   if (isPlaying) {
     elapsed += delta;
-    timelineTime = (timelineTime + delta) % timelineDuration;
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      timelineTime = Math.min(timelineDuration, timelineTime + delta);
+    } else {
+      timelineTime = (timelineTime + delta) % timelineDuration;
+    }
   }
   if (mixer && importedModel && isPlaying) mixer.update(delta);
   if (!importedModel && isPlaying) {
@@ -708,6 +765,9 @@ function animate() {
   controls.update();
   renderer.render(scene, camera);
   updateTimelineUI();
+  if (mediaRecorder && mediaRecorder.state === 'recording' && timelineTime >= timelineDuration) {
+    stopVideoRecording();
+  }
 }
 animate();
 loadingLabel?.remove();
