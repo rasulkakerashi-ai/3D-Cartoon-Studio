@@ -209,6 +209,7 @@ function refreshRigTree() {
   tree.replaceChildren();
   document.querySelector('#rig-kind').textContent = importedModel ? 'SKELETAL BONES' : 'PROCEDURAL PIVOTS';
   nodes.forEach((node, index) => {
+    if (!node.userData.editorBaseRotation) node.userData.editorBaseRotation = node.rotation.clone();
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'rig-node';
@@ -237,12 +238,16 @@ function nodeDepth(node) {
 }
 function resetSelectedJoint() {
   if (!selectedJoint) return;
-  selectedJoint.rotation.set(0, 0, 0);
+  const base = selectedJoint.userData.editorBaseRotation;
+  if (base) selectedJoint.rotation.copy(base);
+  else selectedJoint.rotation.set(0, 0, 0);
   showJoint(selectedJoint);
 }
 Object.entries(jointControls).forEach(([axis, input]) => {
   input.addEventListener('input', () => {
     if (!selectedJoint) return;
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
     selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(Number(input.value));
     jointOutputs[axis].textContent = `${input.value}°`;
   });
