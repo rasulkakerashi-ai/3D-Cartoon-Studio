@@ -276,7 +276,9 @@ buildPhotoButton.addEventListener('click', async () => {
       file,
       kind: document.querySelector('#photo-character-kind').value
     });
-    // Replace the previous procedural character only after the new one is valid.
+    // Replace the previous character only after the new photo model is valid.
+    if (characterManager.isImported) characterManager.clearImported();
+    characterRoot.visible = true;
     characterRoot.traverse(node => {
       if (!node.isMesh) return;
       node.geometry?.dispose();
