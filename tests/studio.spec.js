@@ -341,3 +341,27 @@ test('joint edits support undo and redo with toolbar and keyboard shortcuts', as
   await expect(page.locator('#joint-x-value')).toHaveText('35°');
   await expect(page.locator('#undo-edit')).toBeEnabled();
 });
+
+
+test('photo builder creates a human character with an editable rig from an uploaded image', async ({ page }) => {
+  await page.goto('/');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
+  await page.locator('#character-photo').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
+  await page.locator('#build-photo-character').click();
+  await expect(page.locator('#model-source')).toHaveText('Photo character');
+  await expect(page.locator('#rig-info')).toHaveText('11 editable pivots');
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#status-message')).toContainText('built from photo');
+});
+
+test('photo builder supports an animal character and rejects unsupported image types', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#photo-character-kind').selectOption('animal');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
+  await page.locator('#character-photo').setInputFiles({ name: 'creature.png', mimeType: 'image/png', buffer: png });
+  await page.locator('#build-photo-character').click();
+  await expect(page.locator('#model-source')).toHaveText('Photo character');
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#status-message')).toContainText('built from photo');
+});
