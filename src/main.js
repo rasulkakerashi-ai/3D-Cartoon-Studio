@@ -271,14 +271,24 @@ function capturePose() {
   rigNodes().forEach(node => { pose[node.uuid] = [node.rotation.x, node.rotation.y, node.rotation.z]; });
   return pose;
 }
+function selectedKeyframe() {
+  return keyframes.find(frame => Math.abs(frame.time - timelineTime) < 0.025) || null;
+}
 function updateDeleteKeyframeState() {
-  deleteKeyframeButton.disabled = !keyframes.some(frame => Math.abs(frame.time - timelineTime) < 0.025);
+  deleteKeyframeButton.disabled = !selectedKeyframe();
+}
+function updateInterpolationControl() {
+  const control = document.querySelector('#interpolation-mode');
+  const frame = selectedKeyframe();
+  control.disabled = !frame;
+  control.value = frame?.interpolation || 'linear';
 }
 function updateTimelineUI() {
   timelineScrubber.value = String(timelineTime);
   document.querySelector('#timecode').textContent = new Date(timelineTime * 1000).toISOString().slice(11, 19);
   document.querySelector('#playhead').style.left = ((timelineTime / timelineDuration) * 100) + '%';
   updateDeleteKeyframeState();
+  updateInterpolationControl();
 }
 function downloadFile(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -300,6 +310,7 @@ function saveProject() {
     rigNames: nodes.map(node => node.name || ''),
     keyframes: keyframes.map(frame => ({
       time: frame.time,
+      interpolation: frame.interpolation || 'linear',
       pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z])
     })),
     timelineTime,
@@ -335,7 +346,8 @@ function loadProject(project) {
       }
       pose[node.uuid] = rotation;
     });
-    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose };
+    const interpolation = ['linear', 'smooth', 'ease-in', 'ease-out', 'hold'].includes(frame.interpolation) ? frame.interpolation : 'linear';
+    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, interpolation };
   }).sort((a, b) => a.time - b.time);
   keyframes = restored;
   timelineTime = THREE.MathUtils.clamp(Number(project.timelineTime) || 0, 0, timelineDuration);
@@ -436,7 +448,7 @@ function renderKeyframeMarkers() {
   keyframes.forEach((frame, index) => {
     const marker = document.createElement('button');
     marker.type = 'button';
-    marker.className = 'keyframe-marker';
+    marker.className = 'keyframe-marker key-' + (frame.interpolation || 'linear');
     marker.style.left = ((frame.time / timelineDuration) * 100) + '%';
     marker.title = 'Keyframe ' + (index + 1) + ' · ' + frame.time.toFixed(2) + 's';
     marker.setAttribute('aria-label', marker.title);
@@ -457,7 +469,7 @@ function renderKeyframeMarkers() {
 function recordKeyframeAtCurrentTime() {
   const time = Math.round(timelineTime * 100) / 100;
   const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
-  const frame = { time, pose: capturePose() };
+  const frame = { time, pose: capturePose(), interpolation: existing?.interpolation || 'linear' };
   if (existing) Object.assign(existing, frame); else keyframes.push(frame);
   keyframes.sort((a, b) => a.time - b.time);
   renderKeyframeMarkers();
@@ -481,7 +493,14 @@ function applyPoseAt(time) {
   const before = [...keyframes].reverse().find(frame => frame.time <= time) || keyframes[0];
   const after = keyframes.find(frame => frame.time >= time) || keyframes[keyframes.length - 1];
   const span = after.time - before.time;
-  const alpha = span > 0 ? THREE.MathUtils.clamp((time - before.time) / span, 0, 1) : 0;
+  let alpha = span > 0 ? THREE.MathUtils.clamp((time - before.time) / span, 0, 1) : 0;
+  switch (before.interpolation || 'linear') {
+    case 'smooth': alpha = alpha * alpha * (3 - 2 * alpha); break;
+    case 'ease-in': alpha = alpha * alpha; break;
+    case 'ease-out': alpha = 1 - (1 - alpha) * (1 - alpha); break;
+    case 'hold': alpha = 0; break;
+    default: break;
+  }
   nodes.forEach(node => {
     const from = before.pose[node.uuid];
     const to = after.pose[node.uuid];
@@ -502,6 +521,14 @@ document.querySelector('#auto-key').addEventListener('change', event => {
 });
 addKeyframeButton.addEventListener('click', addKeyframe);
 deleteKeyframeButton.addEventListener('click', deleteKeyframe);
+document.querySelector('#interpolation-mode').addEventListener('change', event => {
+  const frame = selectedKeyframe();
+  if (!frame) return;
+  frame.interpolation = event.target.value;
+  renderKeyframeMarkers();
+  updateTimelineUI();
+  setStatus('Keyframe interpolation: ' + event.target.options[event.target.selectedIndex].text);
+});
 timelineScrubber.addEventListener('input', () => {
   isPlaying = false;
   document.querySelector('#play-toggle').textContent = '▶';
