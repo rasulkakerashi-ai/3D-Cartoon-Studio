@@ -86,7 +86,15 @@
               <button id="open-photo-character" type="button">Open saved</button>
             </div>
             <input id="photo-character-package" type="file" accept=".json,application/json" hidden />
-            <p class="photo-builder-note">Uses the photo as a face texture and builds an editable stylized 3D body and pivot rig locally. Hidden sides are estimated, not recovered from one photo.</p>
+            <p class="photo-builder-note">Local fallback: uses the photo as a face texture and builds a stylized 3D body with editable pivots. It does not infer hidden anatomy.</p>
+            <div class="ai3d-divider"><span>FULL AI 3D RECONSTRUCTION</span></div>
+            <div class="ai3d-panel">
+              <div id="ai3d-bridge-status" class="ai3d-bridge-status">Checking local AI bridge…</div>
+              <button id="ai3d-generate" class="ai3d-generate-button" type="button" disabled>✧ Generate real 3D + auto-rig</button>
+              <button id="ai3d-download" class="ai3d-download-button" type="button" disabled>Download generated GLB</button>
+              <p class="photo-builder-note">Uses Tripo cloud image-to-3D and automatic rigging. Requires a Tripo API key and provider credits. Start the secure local bridge with <b>start-photo-ai.bat</b>.</p>
+              <a class="ai3d-doc-link" href="https://developers.tripo3d.ai/en/keys" target="_blank" rel="noreferrer">Get a Tripo API key</a>
+            </div>
           </div>
           <div class="section-title">PREVIEW ACTION</div>
           <div class="action-grid">
