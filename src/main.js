@@ -255,11 +255,13 @@ document.querySelector('#model-file').addEventListener('change', async event => 
       const gltf = await loader.loadAsync(url);
       const model = gltf.scene;
       const bounds = new THREE.Box3().setFromObject(model);
-      const size = bounds.getSize(new THREE.Vector3());
-      const center = bounds.getCenter(new THREE.Vector3());
+      const boundsEmpty = bounds.isEmpty();
+      const size = boundsEmpty ? new THREE.Vector3(1, 1, 1) : bounds.getSize(new THREE.Vector3());
+      const center = boundsEmpty ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
+      const floorY = boundsEmpty ? 0 : bounds.min.y;
       const maxAxis = Math.max(size.x, size.y, size.z) || 1;
       model.scale.setScalar(2.45 / maxAxis);
-      model.position.set(-center.x * model.scale.x, -bounds.min.y * model.scale.y, -center.z * model.scale.z);
+      model.position.set(-center.x * model.scale.x, -floorY * model.scale.y, -center.z * model.scale.z);
       if (importedObject) scene.remove(importedObject);
       characterRoot.visible = false;
       scene.add(model);
