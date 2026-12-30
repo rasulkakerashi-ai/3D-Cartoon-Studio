@@ -21,9 +21,24 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Low / Balanced / High quality presets.
 - Browser-based end-to-end checks and an automatically captured preview GIF.
 
+## Full AI photo-to-3D mode (optional cloud provider)
+
+For actual geometry reconstruction, the editor includes an optional Tripo API bridge. This is separate from the local stylized fallback:
+
+1. Install Node.js 20 or newer on Windows.
+2. Run `start-photo-ai.bat` from the repository folder.
+3. Paste your Tripo API key into the local console. The key stays in that process environment and is never sent to the browser or committed to Git.
+4. Keep the bridge running, open the studio, choose a photo, and select **Generate real 3D + auto-rig**.
+
+The bridge uploads the image to Tripo, creates a textured GLB with a 50,000-face target for browser performance, checks riggability, and attempts automatic rigging. Human characters use the humanoid rig path; creatures use the detected creature rig type. If automatic rigging is rejected, the generated mesh is still imported without a skeleton. The generated GLB can be downloaded from the editor.
+
+**Costs and limits:** This is not a free offline model. Tripo API generation consumes provider credits; its current H3.5 standard image-to-3D example lists 40 credits, and automatic rigging can incur additional charges. Check your Tripo account's current balance and pricing before starting. The API's signed outputs are temporary, so download the GLB promptly. See the [official image-to-3D API documentation](https://developers.tripo3d.ai/en/docs/generation-image-to-model/standard), [auto-rig documentation](https://developers.tripo3d.ai/en/docs/animations-rig), and [API pricing](https://developers.tripo3d.ai/en/pricing).
+
+The local fallback uses the uploaded photo as a face texture and builds a stylized articulated body. It is useful without a key, but it does not infer a full mesh from the photograph.
+
 ## Photo character builder scope
 
-The photo builder runs locally in the browser. It uses a square crop of the uploaded image as a face/reference texture and generates a stylized body plus editable pivot hierarchy. It does **not** infer a photorealistic full 3D identity, clothing, or unseen back/side anatomy from one image. For accurate reconstruction, multi-view input and a dedicated image-to-3D inference provider would be required. Generated characters can be saved as a compact `.3dcs-character.json` package containing the cropped photo texture and build settings, then reopened with the editable pivot rig rebuilt locally. The package is Studio-specific, not a rigged GLB interchange file.
+The local builder runs in the browser and uses a square crop of the photo as a face/reference texture. It generates a stylized body and editable pivot hierarchy. It does **not** infer a full 3D identity or hidden anatomy. Generated local characters can be saved as a compact `.3dcs-character.json` package and reopened with the pivot rig rebuilt locally. The package is Studio-specific, not a rigged GLB interchange file.
 
 ## Important project-file note
 
