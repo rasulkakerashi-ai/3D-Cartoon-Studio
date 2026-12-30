@@ -325,7 +325,9 @@ test('a failed character import does not replace the current character', async (
 test('joint edits support undo and redo with toolbar and keyboard shortcuts', async ({ page }) => {
   await page.goto('/');
   const jointX = page.locator('#joint-x');
+  await page.locator('#play-toggle').click();
   await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+  await page.locator('#reset-joint').click();
   await jointX.evaluate(el => {
     el.value = '35';
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -345,7 +347,7 @@ test('joint edits support undo and redo with toolbar and keyboard shortcuts', as
 
 test('photo builder creates a human character with an editable rig from an uploaded image', async ({ page }) => {
   await page.goto('/');
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: png });
   await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
@@ -358,7 +360,7 @@ test('photo builder creates a human character with an editable rig from an uploa
 test('photo builder supports an animal character and rejects unsupported image types', async ({ page }) => {
   await page.goto('/');
   await page.locator('#photo-character-kind').selectOption('animal');
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'creature.png', mimeType: 'image/png', buffer: png });
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
@@ -387,7 +389,7 @@ test('photo character can replace an imported model and restores the procedural 
     buffer: Buffer.from(JSON.stringify(gltf))
   });
   await expect(page.locator('#model-source')).toHaveText('temporary.gltf');
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'new-portrait.png', mimeType: 'image/png', buffer: png });
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
