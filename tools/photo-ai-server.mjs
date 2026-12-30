@@ -31,7 +31,7 @@ export function createPhotoAiServer({
   let active = false;
 
   async function apiJson(path, { method = 'GET', body, headers = {} } = {}) {
-    const response = await fetchImpl(new URL(path.replace(/^\\//, ''), apiBase.endsWith('/') ? apiBase : apiBase + '/'), {
+    const response = await fetchImpl(new URL((path.startsWith('/') ? path.slice(1) : path), apiBase.endsWith('/') ? apiBase : apiBase + '/'), {
       method,
       headers: { Authorization: 'Bearer ' + apiKey, ...headers },
       ...(body ? { body } : {})
