@@ -228,7 +228,7 @@ document.querySelector('#clip-select').addEventListener('change', event => {
 
 document.querySelector('#model-file').addEventListener('change', async event => {
   const selectedFiles = Array.from(event.target.files || []);
-  const file = selectedFiles.find(item => /\\.(glb|gltf)$/i.test(item.name));
+  const file = selectedFiles.find(item => /\.(glb|gltf)$/i.test(item.name));
   if (!file) return;
   if (!/\.glb$/i.test(file.name) && !/\.gltf$/i.test(file.name)) {
     setStatus('Please choose a .glb or .gltf character file.');
