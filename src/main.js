@@ -804,7 +804,8 @@ function animate() {
     }
   }
   if (mixer && importedModel && isPlaying) mixer.update(delta);
-  if (!importedModel && isPlaying) {
+  if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
+  if (!importedModel && isPlaying && !keyframes.length) {
     const walking = currentAction === 'walk';
     const phase = elapsed * 7.2;
     const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
