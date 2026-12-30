@@ -548,8 +548,8 @@ function animate() {
     timelineTime = (timelineTime + delta) % timelineDuration;
   }
   if (mixer && importedModel && isPlaying) mixer.update(delta);
-  if (!importedModel) {
-    const walking = currentAction === 'walk' && isPlaying;
+  if (!importedModel && isPlaying) {
+    const walking = currentAction === 'walk';
     const phase = elapsed * 7.2;
     const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
     characterRoot.position.y = walking ? 0 : breath * 0.008;
