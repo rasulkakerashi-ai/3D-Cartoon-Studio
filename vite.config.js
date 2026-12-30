@@ -5,6 +5,13 @@ export default defineConfig({
   base: '/3D-Cartoon-Studio/',
   build: {
     target: 'es2022',
-    sourcemap: true
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'three-vendor': ['three']
+        }
+      }
+    }
   }
 });
