@@ -10,6 +10,7 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Perspective, front, side and back camera views.
 - Procedural demo character (Milo) with editable pivot hierarchy.
 - GLB / glTF character import, including companion texture and buffer files.
+- Photo-assisted local character builder for human and animal styles: applies the uploaded photo as a face texture and creates a stylized articulated procedural body with editable pivots.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
 - Idle / walk preview and facial-expression presets for the demo character.
@@ -19,6 +20,10 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - WebM recording of the animation timeline (browser support required).
 - Low / Balanced / High quality presets.
 - Browser-based end-to-end checks and an automatically captured preview GIF.
+
+## Photo character builder scope
+
+The photo builder runs locally in the browser. It uses a square crop of the uploaded image as a face/reference texture and generates a stylized body plus editable pivot hierarchy. It does **not** infer a photorealistic full 3D identity, clothing, or unseen back/side anatomy from one image. For accurate reconstruction, multi-view input and a dedicated image-to-3D inference provider would be required. The generated photo character is currently session-based; export it as GLB is a future milestone.
 
 ## Important project-file note
 
@@ -69,6 +74,7 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 - [x] Timeline keyframes and pose interpolation
 - [x] JSON editor project save / reopen
 - [x] PNG snapshot and WebM timeline recording
+- [ ] Export photo-generated characters as reusable GLB assets
 - [ ] Robust character asset packaging inside project files
 - [ ] More reliable animation retargeting and imported-rig controls
 - [ ] Character motion refinement and reusable animation library
