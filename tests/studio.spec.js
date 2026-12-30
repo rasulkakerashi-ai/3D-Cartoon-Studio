@@ -201,3 +201,18 @@ test('timeline can be recorded and exported as a WebM video', async ({ page }) =
   expect(stat.size).toBeGreaterThan(1000);
   await expect(page.locator('#record-video')).toHaveText('Record video');
 });
+
+ 
+test('auto key records joint edits at the current playhead and persists in project settings', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#play-toggle').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '3'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+  await page.locator('#auto-key').check();
+  await page.locator('#joint-x').evaluate(input => { input.value = '41'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#keyframe-count')).toHaveText('1 key');
+  await expect(page.locator('.keyframe-marker')).toHaveAttribute('title', /3\.00s/);
+  await expect(page.locator('#status-message')).toContainText('Auto Key');
+  await page.locator('#auto-key').uncheck();
+  await expect(page.locator('#keyframe-count')).toHaveText('1 key');
+});
