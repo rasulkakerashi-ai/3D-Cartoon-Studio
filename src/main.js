@@ -266,6 +266,50 @@ const keyframeMarkers = document.querySelector('#keyframe-markers');
 const keyframeCount = document.querySelector('#keyframe-count');
 const addKeyframeButton = document.querySelector('#add-keyframe');
 const deleteKeyframeButton = document.querySelector('#delete-keyframe');
+const rootControls = {
+  x: document.querySelector('#root-x'),
+  z: document.querySelector('#root-z'),
+  yaw: document.querySelector('#root-yaw')
+};
+const rootOutputs = {
+  x: document.querySelector('#root-x-value'),
+  z: document.querySelector('#root-z-value'),
+  yaw: document.querySelector('#root-yaw-value')
+};
+function actorRoot() { return importedObject || characterRoot; }
+function readRootTransform() {
+  const root = actorRoot();
+  return { position: [root.position.x, root.position.y, root.position.z], yaw: root.rotation.y };
+}
+function syncRootControls() {
+  const root = actorRoot();
+  rootControls.x.value = String(Math.round(root.position.x * 100) / 100);
+  rootControls.z.value = String(Math.round(root.position.z * 100) / 100);
+  rootControls.yaw.value = String(Math.round(THREE.MathUtils.radToDeg(root.rotation.y)));
+  rootOutputs.x.textContent = Number(rootControls.x.value).toFixed(2);
+  rootOutputs.z.textContent = Number(rootControls.z.value).toFixed(2);
+  rootOutputs.yaw.textContent = rootControls.yaw.value + '°';
+}
+Object.entries(rootControls).forEach(([axis, input]) => {
+  input.addEventListener('input', () => {
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
+    if (axis === 'x' || axis === 'z') actorRoot().position[axis] = Number(input.value);
+    else actorRoot().rotation.y = THREE.MathUtils.degToRad(Number(input.value));
+    syncRootControls();
+    if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+  });
+});
+document.querySelector('#reset-root').addEventListener('click', () => {
+  actorRoot().position.x = 0;
+  actorRoot().position.z = 0;
+  actorRoot().rotation.y = 0;
+  syncRootControls();
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+  setStatus('Character root transform reset');
+});
+syncRootControls();
+
 function capturePose() {
   const pose = {};
   rigNodes().forEach(node => { pose[node.uuid] = [node.rotation.x, node.rotation.y, node.rotation.z]; });
@@ -311,7 +355,8 @@ function saveProject() {
     keyframes: keyframes.map(frame => ({
       time: frame.time,
       interpolation: frame.interpolation || 'linear',
-      pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z])
+      pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z]),
+      root: frame.root || readRootTransform()
     })),
     timelineTime,
     camera: { position: camera.position.toArray(), target: controls.target.toArray() },
@@ -347,7 +392,8 @@ function loadProject(project) {
       pose[node.uuid] = rotation;
     });
     const interpolation = ['linear', 'smooth', 'ease-in', 'ease-out', 'hold'].includes(frame.interpolation) ? frame.interpolation : 'linear';
-    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, interpolation };
+    const root = frame.root && Array.isArray(frame.root.position) && frame.root.position.length === 3 && frame.root.position.every(Number.isFinite) && Number.isFinite(frame.root.yaw) ? { position: frame.root.position, yaw: frame.root.yaw } : readRootTransform();
+    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, root, interpolation };
   }).sort((a, b) => a.time - b.time);
   keyframes = restored;
   timelineTime = THREE.MathUtils.clamp(Number(project.timelineTime) || 0, 0, timelineDuration);
@@ -469,7 +515,7 @@ function renderKeyframeMarkers() {
 function recordKeyframeAtCurrentTime() {
   const time = Math.round(timelineTime * 100) / 100;
   const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
-  const frame = { time, pose: capturePose(), interpolation: existing?.interpolation || 'linear' };
+  const frame = { time, pose: capturePose(), root: readRootTransform(), interpolation: existing?.interpolation || 'linear' };
   if (existing) Object.assign(existing, frame); else keyframes.push(frame);
   keyframes.sort((a, b) => a.time - b.time);
   renderKeyframeMarkers();
@@ -513,6 +559,17 @@ function applyPoseAt(time) {
     });
     node.rotation.set(rotation[0], rotation[1], rotation[2], node.rotation.order);
   });
+  if (before.root && after.root) {
+    const start = before.root;
+    const end = after.root;
+    const root = actorRoot();
+    root.position.x = THREE.MathUtils.lerp(start.position[0], end.position[0], alpha);
+    root.position.y = THREE.MathUtils.lerp(start.position[1], end.position[1], alpha);
+    root.position.z = THREE.MathUtils.lerp(start.position[2], end.position[2], alpha);
+    const yawDelta = THREE.MathUtils.euclideanModulo(end.yaw - start.yaw + Math.PI, Math.PI * 2) - Math.PI;
+    root.rotation.y = start.yaw + yawDelta * alpha;
+    syncRootControls();
+  }
   if (selectedJoint) showJoint(selectedJoint);
 }
 document.querySelector('#auto-key').addEventListener('change', event => {
@@ -738,8 +795,12 @@ function animate() {
     elapsed += delta;
     if (mediaRecorder && mediaRecorder.state === 'recording') {
       timelineTime = Math.min(timelineDuration, timelineTime + delta);
+      applyPoseAt(timelineTime);
+      updateTimelineUI();
     } else {
       timelineTime = (timelineTime + delta) % timelineDuration;
+      if (keyframes.length) applyPoseAt(timelineTime);
+      updateTimelineUI();
     }
   }
   if (mixer && importedModel && isPlaying) mixer.update(delta);
