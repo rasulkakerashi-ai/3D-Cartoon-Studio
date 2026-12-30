@@ -50,11 +50,19 @@ test('playback can be paused and resumed', async ({ page }) => {
 
 test('a standalone glTF character file can be imported', async ({ page }) => {
   await page.goto('/');
+  const positions = new Float32Array([
+    -0.5, 0, 0, 0.5, 0, 0, 0, 1, 0
+  ]);
+  const encoded = Buffer.from(positions.buffer).toString('base64');
   const gltf = {
     asset: { version: '2.0', generator: '3D Cartoon Studio browser test' },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: [{ name: 'BrowserTestCharacter' }]
+    nodes: [{ name: 'BrowserTestCharacter', mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ uri: 'data:application/octet-stream;base64,' + encoded, byteLength: positions.byteLength }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.byteLength }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.5, 0, 0], max: [0.5, 1, 0] }]
   };
   await page.locator('#model-file').setInputFiles({
     name: 'browser-test.gltf',
@@ -292,4 +300,23 @@ test('studio stage settings are included in saved project data', async ({ page }
   expect(project.stage.environment).toBe('night');
   expect(project.stage.furPalette).toBe('lavender');
   expect(project.stage.shadows).toBe(true);
+});
+
+
+test('a failed character import does not replace the current character', async ({ page }) => {
+  await page.goto('/');
+  const invalid = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: 'EmptyCharacter' }]
+  };
+  await page.locator('#model-file').setInputFiles({
+    name: 'empty-character.gltf',
+    mimeType: 'model/gltf+json',
+    buffer: Buffer.from(JSON.stringify(invalid))
+  });
+  await expect(page.locator('#status-message')).toContainText('no visible geometry');
+  await expect(page.locator('#model-source')).toHaveText('PROCEDURAL');
+  await expect(page.locator('#rig-info')).toHaveText('Leg IK · 11 pivots');
 });
