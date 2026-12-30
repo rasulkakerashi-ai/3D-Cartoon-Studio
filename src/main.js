@@ -329,10 +329,11 @@ function applyPoseAt(time) {
     if (!from && !to) return;
     const start = from || to;
     const end = to || from;
-    const qStart = new THREE.Quaternion().setFromEuler(new THREE.Euler(...start));
-    const qEnd = new THREE.Quaternion().setFromEuler(new THREE.Euler(...end));
-    qStart.slerp(qEnd, alpha);
-    node.rotation.setFromQuaternion(qStart);
+    const rotation = start.map((value, axis) => {
+      const delta = THREE.MathUtils.euclideanModulo(end[axis] - value + Math.PI, Math.PI * 2) - Math.PI;
+      return value + delta * alpha;
+    });
+    node.rotation.set(rotation[0], rotation[1], rotation[2], node.rotation.order);
   });
   if (selectedJoint) showJoint(selectedJoint);
 }
