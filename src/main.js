@@ -1,60 +1,22 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createStudioRuntime } from './core/createStudioRuntime.js';
+import { STAGE_PRESETS } from './scene/stagePresets.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
 const statusMessage = document.querySelector('#status-message');
 const loadingLabel = document.querySelector('#loading-label');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1b2232);
-scene.fog = new THREE.Fog(0x1b2232, 10, 24);
-
-const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-camera.position.set(4.4, 3.1, 6.8);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-viewport.prepend(renderer.domElement);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1.25, 0);
-controls.enableDamping = true;
-controls.dampingFactor = 0.06;
-controls.minDistance = 3;
-controls.maxDistance = 11;
-controls.maxPolarAngle = Math.PI * 0.49;
-
-const keyLight = new THREE.DirectionalLight(0xffe1c2, 3.1);
-keyLight.position.set(-4, 7, 5);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.left = -5;
-keyLight.shadow.camera.right = 5;
-keyLight.shadow.camera.top = 6;
-keyLight.shadow.camera.bottom = -4;
-scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x8e9dff, 2.2);
-rimLight.position.set(4, 4, -4);
-scene.add(rimLight);
-
-const fillLight = new THREE.HemisphereLight(0xc9d8ff, 0x59465b, 2.0);
-const stagePresets = {
-  studio: { background: 0x1b2232, fog: 0x1b2232, floor: 0x343b50, key: 0xffe1c2, fill: 0xc9d8ff, keyPower: 3.1, fillPower: 2.0 },
-  sunset: { background: 0x39263a, fog: 0x39263a, floor: 0x594052, key: 0xffa66f, fill: 0xffc7a1, keyPower: 3.6, fillPower: 1.35 },
-  night: { background: 0x090f22, fog: 0x090f22, floor: 0x202a43, key: 0x9bb7ff, fill: 0x7188d8, keyPower: 1.8, fillPower: 0.8 }
-};
+const {
+  scene, camera, renderer, controls,
+  keyLight, rimLight, fillLight, floor, grid
+} = createStudioRuntime(viewport);
 let activeEnvironment = 'studio';
 let furPalette = 'honey';
 let furRoughness = 0.78;
 function setEnvironment(name) {
-  const preset = stagePresets[name] || stagePresets.studio;
-  activeEnvironment = name in stagePresets ? name : 'studio';
+  const preset = STAGE_PRESETS[name] || STAGE_PRESETS.studio;
+  activeEnvironment = name in STAGE_PRESETS ? name : 'studio';
   scene.background.setHex(preset.background);
   scene.fog.color.setHex(preset.fog);
   floor.material.color.setHex(preset.floor);
@@ -69,19 +31,6 @@ function setEnvironment(name) {
   document.querySelector('#environment-preset').value = activeEnvironment;
   setStatus('Environment: ' + activeEnvironment);
 }
-scene.add(fillLight);
-
-const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x343b50, roughness: 0.88 }));
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.035;
-floor.receiveShadow = true;
-scene.add(floor);
-const grid = new THREE.GridHelper(18, 36, 0x59617a, 0x3e465d);
-grid.position.y = -0.025;
-grid.material.transparent = true;
-grid.material.opacity = 0.28;
-scene.add(grid);
-
 const characterRoot = new THREE.Group();
 scene.add(characterRoot);
 const animatedParts = {};
@@ -440,7 +389,7 @@ function loadProject(project) {
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
   if (project.stage && typeof project.stage === 'object') {
     const stage = project.stage;
-    if (stage.environment in stagePresets) setEnvironment(stage.environment);
+    if (stage.environment in STAGE_PRESETS) setEnvironment(stage.environment);
     if (Number.isFinite(stage.keyIntensity)) keyLight.intensity = THREE.MathUtils.clamp(stage.keyIntensity, 0, 5);
     if (Number.isFinite(stage.fillIntensity)) fillLight.intensity = THREE.MathUtils.clamp(stage.fillIntensity, 0, 4);
     if (Number.isFinite(stage.exposure)) renderer.toneMappingExposure = THREE.MathUtils.clamp(stage.exposure, 0.6, 1.8);
