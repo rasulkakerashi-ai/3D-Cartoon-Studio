@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createStudioRuntime } from './core/createStudioRuntime.js';
 import { createStageController } from './scene/StageController.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createCharacterManager } from './characters/CharacterManager.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
@@ -12,24 +12,38 @@ const {
   keyLight, rimLight, fillLight, floor, grid
 } = createStudioRuntime(viewport);
 const characterRoot = new THREE.Group();
+characterRoot.name = 'Procedural_Character_Root';
 scene.add(characterRoot);
 const animatedParts = {};
+const characterManager = createCharacterManager({
+  scene,
+  proceduralRoot: characterRoot,
+  setStatus: message => setStatus(message),
+  onCharacterLoaded: ({ fileName, boneCount, clipCount }) => {
+    keyframes = [];
+    renderKeyframeMarkers();
+    timelineTime = 0;
+    updateTimelineUI();
+    refreshRigTree();
+    document.querySelector('#model-source').textContent = fileName.length > 18 ? fileName.slice(0, 15) + '…' : fileName;
+    document.querySelector('#clip-count').textContent = String(clipCount);
+    document.querySelector('#rig-info').textContent = boneCount ? `${boneCount} bones` : 'No skeletal bones';
+    document.querySelector('#fur-palette').disabled = true;
+    document.querySelector('#fur-roughness').disabled = true;
+    document.querySelector('.inspector-title b').textContent = fileName.replace(/\\.(glb|gltf)$/i, '');
+    document.querySelector('.avatar').textContent = '3D';
+    syncRootControls();
+  }
+});
 const stageController = createStageController({
   scene, camera, renderer, keyLight, fillLight, floor, grid,
-  characterRoot, isImportedModel: () => importedModel,
+  characterRoot, isImportedModel: () => characterManager.isImported,
   setStatus: message => setStatus(message)
 });
-let mixer = null;
-let importedModel = false;
-let importedClips = [];
-let activeClipAction = null;
-let importedObject = null;
-let actorBasePosition = new THREE.Vector3();
-let actorBaseYaw = 0;
-let skeletonHelper = null;
 let selectedJoint = null;
 let currentAction = 'idle';
 let isPlaying = true;
+let importedModel = false;
 let elapsed = 0;
 let quality = 'balanced';
 let timelineTime = 0;
@@ -153,8 +167,8 @@ const jointOutputs = {
 };
 function rigNodes() {
   const nodes = [];
-  if (importedModel && importedObject) {
-    importedObject.traverse(node => { if (node.isBone) nodes.push(node); });
+  if (characterManager.isImported && characterManager.object) {
+    characterManager.object.traverse(node => { if (node.isBone) nodes.push(node); });
     return nodes;
   }
   characterRoot.traverse(node => {
@@ -176,7 +190,7 @@ function refreshRigTree() {
   const tree = document.querySelector('#rig-tree');
   const nodes = rigNodes();
   tree.replaceChildren();
-  document.querySelector('#rig-kind').textContent = importedModel ? 'SKELETAL BONES' : 'PROCEDURAL PIVOTS';
+  document.querySelector('#rig-kind').textContent = characterManager.isImported ? 'SKELETAL BONES' : 'PROCEDURAL PIVOTS';
   nodes.forEach((node, index) => {
     if (!node.userData.editorBaseRotation) node.userData.editorBaseRotation = node.rotation.clone();
     const button = document.createElement('button');
@@ -187,7 +201,7 @@ function refreshRigTree() {
     button.style.setProperty('--depth', String(Math.min(nodeDepth(node), 4)));
     const glyph = document.createElement('span');
     glyph.className = 'rig-node-glyph';
-    glyph.textContent = importedModel ? '◇' : '⌁';
+    glyph.textContent = characterManager.isImported ? '◇' : '⌁';
     const name = document.createElement('span');
     name.textContent = node.name || `Joint ${index + 1}`;
     button.append(glyph, name);
@@ -239,10 +253,10 @@ const rootOutputs = {
   z: document.querySelector('#root-z-value'),
   yaw: document.querySelector('#root-yaw-value')
 };
-function actorRoot() { return importedObject || characterRoot; }
+function actorRoot() { return characterManager.root; }
 function readRootTransform() {
   const root = actorRoot();
-  return { position: [root.position.x - actorBasePosition.x, root.position.y - actorBasePosition.y, root.position.z - actorBasePosition.z], yaw: root.rotation.y - actorBaseYaw };
+  return { position: [root.position.x - characterManager.basePosition.x, root.position.y - actorBasePosition.y, root.position.z - actorBasePosition.z], yaw: root.rotation.y - characterManager.baseYaw };
 }
 function syncRootControls() {
   const root = actorRoot();
@@ -560,7 +574,7 @@ timelineScrubber.addEventListener('input', () => {
 renderKeyframeMarkers();
 updateTimelineUI();
 document.querySelector('#show-skeleton').addEventListener('change', event => {
-  if (skeletonHelper) skeletonHelper.visible = event.target.checked;
+  characterManager.setSkeletonVisible(event.target.checked);
   setStatus(event.target.checked ? 'Skeleton overlay enabled' : 'Skeleton overlay hidden');
 });
 
@@ -649,18 +663,14 @@ document.querySelector('#stop-button').addEventListener('click', () => {
   timelineTime = 0;
   applyPoseAt(timelineTime);
   updateTimelineUI();
-  if (mixer) { mixer.stopAllAction(); if (activeClipAction) { activeClipAction.reset(); activeClipAction.play(); } }
+  characterManager.restart();
   document.querySelector('#play-toggle').textContent = '▶';
 });
 
 document.querySelector('#import-model').addEventListener('click', () => document.querySelector('#model-file').click());
 document.querySelector('#clip-select').addEventListener('change', event => {
-  if (!mixer || !importedClips.length) return;
-  if (activeClipAction) activeClipAction.stop();
-  const clip = importedClips[Number(event.target.value)];
+  const clip = characterManager.playClip(Number(event.target.value));
   if (!clip) return;
-  activeClipAction = mixer.clipAction(clip);
-  activeClipAction.reset().play();
   isPlaying = true;
   document.querySelector('#play-toggle').textContent = 'Ⅱ';
   setStatus(`Playing clip: ${clip.name || 'Animation'}`);
@@ -668,95 +678,16 @@ document.querySelector('#clip-select').addEventListener('change', event => {
 
 document.querySelector('#model-file').addEventListener('change', async event => {
   const selectedFiles = Array.from(event.target.files || []);
-  const file = selectedFiles.find(item => /\.(glb|gltf)$/i.test(item.name));
-  if (!file) return;
-  if (!/\.glb$/i.test(file.name) && !/\.gltf$/i.test(file.name)) {
-    setStatus('Please choose a .glb or .gltf character file.');
-    return;
-  }
-  setStatus(`Loading ${file.name}…`);
+  if (!selectedFiles.length) return;
   try {
-    const resourceUrls = new Map();
-    const objectUrls = [];
-    for (const selected of selectedFiles) {
-      const objectUrl = URL.createObjectURL(selected);
-      objectUrls.push(objectUrl);
-      resourceUrls.set(selected.name, objectUrl);
-    }
-    const url = resourceUrls.get(file.name);
-    try {
-      const manager = new THREE.LoadingManager();
-      manager.setURLModifier(requestUrl => {
-        const cleanUrl = requestUrl.split(/[?#]/)[0];
-        const resourceName = decodeURIComponent(cleanUrl.split('/').pop());
-        return resourceUrls.get(resourceName) || requestUrl;
-      });
-      const loader = new GLTFLoader(manager);
-      const gltf = await loader.loadAsync(url);
-      const model = gltf.scene;
-      const bounds = new THREE.Box3().setFromObject(model);
-      const boundsEmpty = bounds.isEmpty();
-      const size = boundsEmpty ? new THREE.Vector3(1, 1, 1) : bounds.getSize(new THREE.Vector3());
-      const center = boundsEmpty ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
-      const floorY = boundsEmpty ? 0 : bounds.min.y;
-      const maxAxis = Math.max(size.x, size.y, size.z) || 1;
-      model.scale.setScalar(2.45 / maxAxis);
-      model.position.set(-center.x * model.scale.x, -floorY * model.scale.y, -center.z * model.scale.z);
-      actorBasePosition.copy(model.position);
-      actorBaseYaw = model.rotation.y;
-      if (importedObject) scene.remove(importedObject);
-      if (skeletonHelper) { scene.remove(skeletonHelper); skeletonHelper = null; }
-      characterRoot.visible = false;
-      scene.add(model);
-      importedObject = model;
-      syncRootControls();
-      skeletonHelper = new THREE.SkeletonHelper(model);
-      skeletonHelper.visible = document.querySelector('#show-skeleton').checked;
-      skeletonHelper.material.depthTest = false;
-      skeletonHelper.renderOrder = 2;
-      scene.add(skeletonHelper);
-      if (mixer) mixer.stopAllAction();
-      mixer = gltf.animations.length ? new THREE.AnimationMixer(model) : null;
-      importedClips = gltf.animations;
-      const clipSelect = document.querySelector('#clip-select');
-      clipSelect.replaceChildren();
-      if (importedClips.length) {
-        importedClips.forEach((clip, index) => {
-          const option = document.createElement('option');
-          option.value = String(index);
-          option.textContent = clip.name || `Animation ${index + 1}`;
-          clipSelect.append(option);
-        });
-        clipSelect.disabled = false;
-        activeClipAction = mixer.clipAction(importedClips[0]);
-        activeClipAction.play();
-      } else {
-        clipSelect.add(new Option('No animation clips found', ''));
-        clipSelect.disabled = true;
-        activeClipAction = null;
-      }
-      let boneCount = 0;
-      model.traverse(object => { if (object.isBone) boneCount += 1; });
-      document.querySelector('#rig-info').textContent = boneCount ? `${boneCount} bones` : 'No skeletal bones';
-      importedModel = true;
-      document.querySelector('#fur-palette').disabled = true;
-      document.querySelector('#fur-roughness').disabled = true;
-      keyframes = [];
-      renderKeyframeMarkers();
-      timelineTime = 0;
-      updateTimelineUI();
-      refreshRigTree();
-      document.querySelector('#model-source').textContent = file.name.length > 18 ? file.name.slice(0, 15) + '…' : file.name;
-      document.querySelector('#clip-count').textContent = String(gltf.animations.length);
-      document.querySelector('.inspector-title b').textContent = file.name.replace(/\.(glb|gltf)$/i, '');
-      document.querySelector('.avatar').textContent = '3D';
-      setStatus(`Imported ${file.name} · ${boneCount} bones · ${gltf.animations.length} animation clip(s)`);
-    } finally {
-      objectUrls.forEach(objectUrl => URL.revokeObjectURL(objectUrl));
-    }
+    await characterManager.loadFiles(selectedFiles);
+    importedModel = characterManager.isImported;
+    setStatus(`Imported ${characterManager.fileName} · ${characterManager.boneCount} bones · ${characterManager.clips.length} animation clip(s)`);
   } catch (error) {
     console.error(error);
-    setStatus('Could not load this model. Check that the GLB/glTF file is valid.');
+    setStatus('Could not load this model: ' + error.message);
+  } finally {
+    event.target.value = '';
   }
 });
 
@@ -776,9 +707,9 @@ function animate() {
       updateTimelineUI();
     }
   }
-  if (mixer && importedModel && isPlaying) mixer.update(delta);
+  if (characterManager.isImported && isPlaying) characterManager.update(delta);
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
-  if (!importedModel && isPlaying && !keyframes.length) {
+  if (!characterManager.isImported && isPlaying && !keyframes.length) {
     const walking = currentAction === 'walk';
     const phase = elapsed * 7.2;
     const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
