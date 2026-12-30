@@ -216,3 +216,29 @@ test('auto key records joint edits at the current playhead and persists in proje
   await page.locator('#auto-key').uncheck();
   await expect(page.locator('#keyframe-count')).toHaveText('1 key');
 });
+
+test('keyframe interpolation modes change motion curves and persist', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#play-toggle').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+  await page.locator('#joint-x').evaluate(input => { input.value = '20'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#add-keyframe').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '2'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#joint-x').evaluate(input => { input.value = '60'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#add-keyframe').click();
+  await page.locator('.keyframe-marker').first().click();
+  await page.locator('#interpolation-mode').selectOption('ease-in');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '1'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  let degrees = await page.locator('#joint-x-value').evaluate(output => Number(output.textContent.replace('°', '')));
+  expect(degrees).toBeGreaterThanOrEqual(29);
+  expect(degrees).toBeLessThanOrEqual(31);
+  await page.locator('.keyframe-marker').first().click();
+  await page.locator('#interpolation-mode').selectOption('hold');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '1'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  degrees = await page.locator('#joint-x-value').evaluate(output => Number(output.textContent.replace('°', '')));
+  expect(degrees).toBe(20);
+  await page.locator('.keyframe-marker').first().click();
+  await expect(page.locator('#interpolation-mode')).toHaveValue('hold');
+  await expect(page.locator('.keyframe-marker').first()).toHaveClass(/key-hold/);
+});
