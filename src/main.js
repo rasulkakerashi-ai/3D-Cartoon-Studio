@@ -266,6 +266,87 @@ photoInput.addEventListener('change', () => {
   buildPhotoButton.disabled = false;
   setStatus('Photo ready · choose Human or Animal and build');
 });
+function applyPhotoCharacter(next, file) {
+  // Replace the previous character only after the new photo model is valid.
+  if (characterManager.isImported) characterManager.clearImported();
+  characterRoot.visible = true;
+  characterRoot.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry?.dispose();
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    materials.filter(Boolean).forEach(item => {
+      for (const value of Object.values(item)) if (value?.isTexture) value.dispose();
+      item.dispose();
+    });
+  });
+  characterRoot.clear();
+  characterRoot.add(next.root);
+  Object.keys(animatedParts).forEach(key => delete animatedParts[key]);
+  Object.assign(animatedParts, next.parts);
+  photoCharacter = next;
+  characterRoot.position.set(0, 0, 0);
+  characterRoot.rotation.set(0, 0, 0);
+  keyframes = [];
+  timelineTime = 0;
+  history.clear();
+  updateHistoryControls();
+  renderKeyframeMarkers();
+  updateTimelineUI();
+  refreshRigTree();
+  document.querySelector('#model-source').textContent = 'Photo character';
+  document.querySelector('.inspector-title b').textContent = file.name.replace(/\.[^.]+$/, '');
+  document.querySelector('.inspector-title small').textContent = 'Photo-assisted 3D character';
+  document.querySelector('.avatar').textContent = '✦';
+  document.querySelector('#rig-info').textContent = next.rig.length + ' editable pivots';
+  document.querySelector('#clip-count').textContent = 'Procedural';
+  document.querySelector('#fur-palette').disabled = false;
+  document.querySelector('#fur-roughness').disabled = false;
+  document.querySelector('#photo-character-kind').value = next.root.userData.photoCharacter.kind;
+  document.querySelector('#photo-character-style').value = next.root.userData.photoCharacter.style;
+  document.querySelector('#save-photo-character').disabled = false;
+  isPlaying = false;
+  document.querySelector('#play-toggle').textContent = '▶';
+  syncRootControls();
+  setStatus('3D character built from photo · ' + next.rig.length + ' editable pivots');
+}
+const photoPackageInput = document.querySelector('#photo-character-package');
+document.querySelector('#open-photo-character').addEventListener('click', () => photoPackageInput.click());
+photoPackageInput.addEventListener('change', async () => {
+  const packageFile = photoPackageInput.files?.[0];
+  if (!packageFile) return;
+  try {
+    const saved = JSON.parse(await packageFile.text());
+    if (saved.format !== '3d-cartoon-studio-character' || saved.version !== 1 || typeof saved.imageDataUrl !== 'string') {
+      throw new Error('This is not a supported Studio character package.');
+    }
+    const imageBlob = await (await fetch(saved.imageDataUrl)).blob();
+    const imageFile = new File([imageBlob], saved.sourceName || 'character-reference.png', { type: imageBlob.type || 'image/png' });
+    const next = await buildPhotoCharacter({ file: imageFile, kind: saved.kind, style: saved.style });
+    photoPreview.src = URL.createObjectURL(imageFile);
+    photoPreview.hidden = false;
+    applyPhotoCharacter(next, imageFile);
+    setStatus('Saved photo character restored · editable rig ready');
+  } catch (error) {
+    setStatus('Could not open character package: ' + error.message);
+  } finally {
+    photoPackageInput.value = '';
+  }
+});
+document.querySelector('#save-photo-character').addEventListener('click', () => {
+  if (!photoCharacter) return;
+  const meta = photoCharacter.root.userData.photoCharacter;
+  const packageData = {
+    format: '3d-cartoon-studio-character',
+    version: 1,
+    sourceName: meta.sourceName,
+    kind: meta.kind,
+    style: meta.style,
+    imageDataUrl: photoCharacter.faceTexture.image.toDataURL('image/png')
+  };
+  const safeName = (meta.sourceName || 'photo-character').replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-');
+  downloadFile(new Blob([JSON.stringify(packageData)], { type: 'application/json' }), safeName + '.3dcs-character.json');
+  setStatus('Reusable character package saved · photo and build settings included');
+});
 buildPhotoButton.addEventListener('click', async () => {
   const file = photoInput.files?.[0];
   if (!file) return;
@@ -277,44 +358,7 @@ buildPhotoButton.addEventListener('click', async () => {
       kind: document.querySelector('#photo-character-kind').value,
       style: document.querySelector('#photo-character-style').value
     });
-    // Replace the previous character only after the new photo model is valid.
-    if (characterManager.isImported) characterManager.clearImported();
-    characterRoot.visible = true;
-    characterRoot.traverse(node => {
-      if (!node.isMesh) return;
-      node.geometry?.dispose();
-      const materials = Array.isArray(node.material) ? node.material : [node.material];
-      materials.filter(Boolean).forEach(item => {
-        for (const value of Object.values(item)) if (value?.isTexture) value.dispose();
-        item.dispose();
-      });
-    });
-    characterRoot.clear();
-    characterRoot.add(next.root);
-    Object.keys(animatedParts).forEach(key => delete animatedParts[key]);
-    Object.assign(animatedParts, next.parts);
-    photoCharacter = next;
-    characterRoot.position.set(0, 0, 0);
-    characterRoot.rotation.set(0, 0, 0);
-    keyframes = [];
-    timelineTime = 0;
-    history.clear();
-    updateHistoryControls();
-    renderKeyframeMarkers();
-    updateTimelineUI();
-    refreshRigTree();
-    document.querySelector('#model-source').textContent = 'Photo character';
-    document.querySelector('.inspector-title b').textContent = file.name.replace(/\.[^.]+$/, '');
-    document.querySelector('.inspector-title small').textContent = 'Photo-assisted 3D character';
-    document.querySelector('.avatar').textContent = '✦';
-    document.querySelector('#rig-info').textContent = next.rig.length + ' editable pivots';
-    document.querySelector('#clip-count').textContent = 'Procedural';
-    document.querySelector('#fur-palette').disabled = false;
-    document.querySelector('#fur-roughness').disabled = false;
-    isPlaying = false;
-    document.querySelector('#play-toggle').textContent = '▶';
-    syncRootControls();
-    setStatus('3D character built from photo · ' + next.rig.length + ' editable pivots');
+    applyPhotoCharacter(next, file);
   } catch (error) {
     console.error(error);
     setStatus('Photo character build failed: ' + error.message);
