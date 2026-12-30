@@ -227,7 +227,8 @@ document.querySelector('#clip-select').addEventListener('change', event => {
 });
 
 document.querySelector('#model-file').addEventListener('change', async event => {
-  const file = event.target.files?.[0];
+  const selectedFiles = Array.from(event.target.files || []);
+  const file = selectedFiles.find(item => /\\.(glb|gltf)$/i.test(item.name));
   if (!file) return;
   if (!/\.glb$/i.test(file.name) && !/\.gltf$/i.test(file.name)) {
     setStatus('Please choose a .glb or .gltf character file.');
@@ -235,9 +236,22 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   }
   setStatus(`Loading ${file.name}…`);
   try {
-    const url = URL.createObjectURL(file);
+    const resourceUrls = new Map();
+    const objectUrls = [];
+    for (const selected of selectedFiles) {
+      const objectUrl = URL.createObjectURL(selected);
+      objectUrls.push(objectUrl);
+      resourceUrls.set(selected.name, objectUrl);
+    }
+    const url = resourceUrls.get(file.name);
     try {
-      const loader = new GLTFLoader();
+      const manager = new THREE.LoadingManager();
+      manager.setURLModifier(requestUrl => {
+        const cleanUrl = requestUrl.split(/[?#]/)[0];
+        const resourceName = decodeURIComponent(cleanUrl.split('/').pop());
+        return resourceUrls.get(resourceName) || requestUrl;
+      });
+      const loader = new GLTFLoader(manager);
       const gltf = await loader.loadAsync(url);
       const model = gltf.scene;
       const bounds = new THREE.Box3().setFromObject(model);
@@ -280,7 +294,7 @@ document.querySelector('#model-file').addEventListener('change', async event => 
       document.querySelector('.avatar').textContent = '3D';
       setStatus(`Imported ${file.name} · ${boneCount} bones · ${gltf.animations.length} animation clip(s)`);
     } finally {
-      URL.revokeObjectURL(url);
+      objectUrls.forEach(objectUrl => URL.revokeObjectURL(objectUrl));
     }
   } catch (error) {
     console.error(error);
