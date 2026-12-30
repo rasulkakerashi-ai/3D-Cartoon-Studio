@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createStudioRuntime } from './core/createStudioRuntime.js';
 import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
+import { buildPhotoCharacter } from './characters/PhotoCharacterBuilder.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import './styles.css';
 
@@ -242,6 +243,83 @@ function makeMilo() {
 }
 
 makeMilo();
+
+let photoCharacter = null;
+const photoInput = document.querySelector('#character-photo');
+const photoPreview = document.querySelector('#photo-source-preview');
+const buildPhotoButton = document.querySelector('#build-photo-character');
+photoInput.addEventListener('change', () => {
+  const file = photoInput.files?.[0];
+  if (!file) return;
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    setStatus('Choose a PNG, JPG or WebP image');
+    photoInput.value = '';
+    return;
+  }
+  if (file.size > 18 * 1024 * 1024) {
+    setStatus('Photo is larger than 18 MB');
+    photoInput.value = '';
+    return;
+  }
+  photoPreview.src = URL.createObjectURL(file);
+  photoPreview.hidden = false;
+  buildPhotoButton.disabled = false;
+  setStatus('Photo ready · choose Human or Animal and build');
+});
+buildPhotoButton.addEventListener('click', async () => {
+  const file = photoInput.files?.[0];
+  if (!file) return;
+  buildPhotoButton.disabled = true;
+  buildPhotoButton.textContent = 'Building…';
+  try {
+    const next = await buildPhotoCharacter({
+      file,
+      kind: document.querySelector('#photo-character-kind').value
+    });
+    // Replace the previous procedural character only after the new one is valid.
+    characterRoot.traverse(node => {
+      if (!node.isMesh) return;
+      node.geometry?.dispose();
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.filter(Boolean).forEach(item => {
+        for (const value of Object.values(item)) if (value?.isTexture) value.dispose();
+        item.dispose();
+      });
+    });
+    characterRoot.clear();
+    characterRoot.add(next.root);
+    Object.keys(animatedParts).forEach(key => delete animatedParts[key]);
+    Object.assign(animatedParts, next.parts);
+    photoCharacter = next;
+    characterRoot.position.set(0, 0, 0);
+    characterRoot.rotation.set(0, 0, 0);
+    keyframes = [];
+    timelineTime = 0;
+    history.clear();
+    updateHistoryControls();
+    renderKeyframeMarkers();
+    updateTimelineUI();
+    refreshRigTree();
+    document.querySelector('#model-source').textContent = 'Photo character';
+    document.querySelector('.inspector-title b').textContent = file.name.replace(/\.[^.]+$/, '');
+    document.querySelector('.inspector-title small').textContent = 'Photo-assisted 3D character';
+    document.querySelector('.avatar').textContent = '✦';
+    document.querySelector('#rig-info').textContent = next.rig.length + ' editable pivots';
+    document.querySelector('#clip-count').textContent = 'Procedural';
+    document.querySelector('#fur-palette').disabled = false;
+    document.querySelector('#fur-roughness').disabled = false;
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
+    syncRootControls();
+    setStatus('3D character built from photo · ' + next.rig.length + ' editable pivots');
+  } catch (error) {
+    console.error(error);
+    setStatus('Photo character build failed: ' + error.message);
+  } finally {
+    buildPhotoButton.disabled = !photoInput.files?.length;
+    buildPhotoButton.textContent = '✦ Build 3D character';
+  }
+});
 
 const jointControls = {
   x: document.querySelector('#joint-x'),
