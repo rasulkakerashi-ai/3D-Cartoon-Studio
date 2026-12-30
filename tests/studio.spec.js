@@ -418,3 +418,11 @@ test('photo characters can be saved and reopened as reusable Studio packages', a
   await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
   await expect(page.locator('#status-message')).toContainText('editable rig ready');
 });
+
+
+test('full AI photo reconstruction stays safely disabled until the local bridge is ready', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#ai3d-generate')).toBeDisabled();
+  await expect(page.locator('#ai3d-bridge-status')).toContainText('AI bridge offline');
+  await expect(page.locator('#ai3d-download')).toBeDisabled();
+});
