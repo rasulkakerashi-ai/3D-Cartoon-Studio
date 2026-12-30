@@ -55,7 +55,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   rig.push(head);
   sphere(head, 'Head', palette.light, [0, 0.16, 0], [0.49, 0.51, 0.43]);
   sphere(head, 'Muzzle', palette.light, [0, -0.02, 0.34], [0.24, 0.16, 0.14]);
-  sphere(head, 'Nose', palette.dark, [0, 0.06, 0.46], [0.06, 0.045, 0.035]);
+  sphere(head, 'Nose', palette.dark, [0, 0.06, 0.50], [0.06, 0.045, 0.035]);
 
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -110,11 +110,11 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     }
   }
   for (const sideSign of [-1, 1]) {
-    const eye = sphere(head, 'Eye', 0xffffff, [sideSign * 0.19, 0.25, 0.365], [0.07, 0.09, 0.035]);
+    const eye = sphere(head, 'Eye', 0xffffff, [sideSign * 0.19, 0.25, 0.445], [0.07, 0.09, 0.035]);
     eyes.push(eye);
-    const brow = sphere(head, 'Eyebrow', palette.dark, [sideSign * 0.19, 0.38, 0.38], [0.075, 0.018, 0.018]);
+    const brow = sphere(head, 'Eyebrow', palette.dark, [sideSign * 0.19, 0.38, 0.455], [0.075, 0.018, 0.018]);
     brows.push(brow);
-    sphere(head, 'Pupil', palette.dark, [sideSign * 0.19, 0.245, 0.395], [0.028, 0.045, 0.018]);
+    sphere(head, 'Pupil', palette.dark, [sideSign * 0.19, 0.245, 0.475], [0.028, 0.045, 0.018]);
   }
 
   const arms = [];
@@ -159,7 +159,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     ? sphere(root, 'Tail', palette.body, [0, 0.88, -0.34], [0.13, 0.28, 0.13])
     : sphere(root, 'Tail', palette.body, [0, 0.82, -0.32], [0.08, 0.08, 0.08]);
   tail.rotation.x = -0.5;
-  const mouth = sphere(head, 'Mouth', palette.dark, [0, -0.18, 0.43], [0.075, 0.025, 0.02]);
+  const mouth = sphere(head, 'Mouth', palette.dark, [0, -0.18, 0.49], [0.075, 0.025, 0.02]);
 
   if (style === 'chibi') {
     head.scale.set(1.18, 1.18, 1.12);
