@@ -9,6 +9,7 @@ test('records a real browser preview GIF of Milo and the new controls', async ({
   await page.goto('/');
   await expect(page.locator('#viewport canvas')).toBeVisible();
   await page.locator('#play-toggle').click();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
   await page.locator('#joint-z').evaluate(input => { input.value = '28'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#add-keyframe').click();
