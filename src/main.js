@@ -44,6 +44,34 @@ const rimLight = new THREE.DirectionalLight(0x8e9dff, 2.2);
 rimLight.position.set(4, 4, -4);
 scene.add(rimLight);
 
+const fillLight = new THREE.HemisphereLight(0xc9d8ff, 0x59465b, 2.0);
+const stagePresets = {
+  studio: { background: 0x1b2232, fog: 0x1b2232, floor: 0x343b50, key: 0xffe1c2, fill: 0xc9d8ff, keyPower: 3.1, fillPower: 2.0 },
+  sunset: { background: 0x39263a, fog: 0x39263a, floor: 0x594052, key: 0xffa66f, fill: 0xffc7a1, keyPower: 3.6, fillPower: 1.35 },
+  night: { background: 0x090f22, fog: 0x090f22, floor: 0x202a43, key: 0x9bb7ff, fill: 0x7188d8, keyPower: 1.8, fillPower: 0.8 }
+};
+let activeEnvironment = 'studio';
+let furPalette = 'honey';
+let furRoughness = 0.78;
+function setEnvironment(name) {
+  const preset = stagePresets[name] || stagePresets.studio;
+  activeEnvironment = name in stagePresets ? name : 'studio';
+  scene.background.setHex(preset.background);
+  scene.fog.color.setHex(preset.fog);
+  floor.material.color.setHex(preset.floor);
+  keyLight.color.setHex(preset.key);
+  fillLight.color.setHex(preset.fill);
+  keyLight.intensity = preset.keyPower;
+  fillLight.intensity = preset.fillPower;
+  document.querySelector('#key-intensity').value = String(preset.keyPower);
+  document.querySelector('#fill-intensity').value = String(preset.fillPower);
+  document.querySelector('#key-intensity-value').textContent = preset.keyPower.toFixed(1);
+  document.querySelector('#fill-intensity-value').textContent = preset.fillPower.toFixed(1);
+  document.querySelector('#environment-preset').value = activeEnvironment;
+  setStatus('Environment: ' + activeEnvironment);
+}
+scene.add(fillLight);
+
 const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x343b50, roughness: 0.88 }));
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.035;
@@ -365,6 +393,7 @@ function saveProject() {
     action: currentAction,
     expression: document.querySelector('[data-expression].active')?.dataset.expression || 'neutral',
     autoKeyEnabled,
+    stage: { environment: activeEnvironment, keyIntensity: keyLight.intensity, fillIntensity: fillLight.intensity, exposure: renderer.toneMappingExposure, fov: camera.fov, ground: floor.visible, grid: grid.visible, shadows: renderer.shadowMap.enabled, furPalette, furRoughness },
     characterSource: document.querySelector('#model-source').textContent
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
@@ -410,6 +439,32 @@ function loadProject(project) {
     document.querySelectorAll('[data-action]').forEach(button => button.classList.toggle('active', button.dataset.action === currentAction));
   }
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
+  if (project.stage && typeof project.stage === 'object') {
+    const stage = project.stage;
+    if (stage.environment in stagePresets) setEnvironment(stage.environment);
+    if (Number.isFinite(stage.keyIntensity)) keyLight.intensity = THREE.MathUtils.clamp(stage.keyIntensity, 0, 5);
+    if (Number.isFinite(stage.fillIntensity)) fillLight.intensity = THREE.MathUtils.clamp(stage.fillIntensity, 0, 4);
+    if (Number.isFinite(stage.exposure)) renderer.toneMappingExposure = THREE.MathUtils.clamp(stage.exposure, 0.6, 1.8);
+    if (Number.isFinite(stage.fov)) { camera.fov = THREE.MathUtils.clamp(stage.fov, 24, 60); camera.updateProjectionMatrix(); }
+    floor.visible = stage.ground !== false;
+    grid.visible = stage.grid !== false;
+    renderer.shadowMap.enabled = stage.shadows !== false;
+    keyLight.castShadow = renderer.shadowMap.enabled;
+    furPalette = Object.hasOwn(furColors, stage.furPalette) ? stage.furPalette : 'honey';
+    furRoughness = Number.isFinite(stage.furRoughness) ? THREE.MathUtils.clamp(stage.furRoughness, 0.2, 1) : 0.78;
+    document.querySelector('#environment-preset').value = activeEnvironment;
+    document.querySelector('#ground-visible').checked = floor.visible;
+    document.querySelector('#grid-visible').checked = grid.visible;
+    document.querySelector('#shadows-enabled').checked = renderer.shadowMap.enabled;
+    document.querySelector('#fur-palette').value = furPalette;
+    stageInputs.key.value = String(keyLight.intensity);
+    stageInputs.fill.value = String(fillLight.intensity);
+    stageInputs.exposure.value = String(renderer.toneMappingExposure);
+    stageInputs.fov.value = String(camera.fov);
+    stageInputs.roughness.value = String(furRoughness);
+    applyFurMaterial();
+    syncStageOutputs();
+  }
   autoKeyEnabled = Boolean(project.autoKeyEnabled);
   document.querySelector('#auto-key').checked = autoKeyEnabled;
   isPlaying = false;
@@ -600,7 +655,63 @@ document.querySelector('#show-skeleton').addEventListener('change', event => {
   if (skeletonHelper) skeletonHelper.visible = event.target.checked;
   setStatus(event.target.checked ? 'Skeleton overlay enabled' : 'Skeleton overlay hidden');
 });
+
 refreshRigTree();
+
+const stageInputs = {
+  key: document.querySelector('#key-intensity'),
+  fill: document.querySelector('#fill-intensity'),
+  exposure: document.querySelector('#exposure'),
+  fov: document.querySelector('#camera-fov'),
+  roughness: document.querySelector('#fur-roughness')
+};
+function syncStageOutputs() {
+  document.querySelector('#key-intensity-value').textContent = Number(stageInputs.key.value).toFixed(1);
+  document.querySelector('#fill-intensity-value').textContent = Number(stageInputs.fill.value).toFixed(1);
+  document.querySelector('#exposure-value').textContent = Number(stageInputs.exposure.value).toFixed(2);
+  document.querySelector('#camera-fov-value').textContent = stageInputs.fov.value + '°';
+  document.querySelector('#fur-roughness-value').textContent = Number(stageInputs.roughness.value).toFixed(2);
+}
+document.querySelector('#environment-preset').addEventListener('change', event => setEnvironment(event.target.value));
+stageInputs.key.addEventListener('input', () => { keyLight.intensity = Number(stageInputs.key.value); syncStageOutputs(); });
+stageInputs.fill.addEventListener('input', () => { fillLight.intensity = Number(stageInputs.fill.value); syncStageOutputs(); });
+stageInputs.exposure.addEventListener('input', () => { renderer.toneMappingExposure = Number(stageInputs.exposure.value); syncStageOutputs(); });
+stageInputs.fov.addEventListener('input', () => { camera.fov = Number(stageInputs.fov.value); camera.updateProjectionMatrix(); syncStageOutputs(); });
+document.querySelector('#ground-visible').addEventListener('change', event => { floor.visible = event.target.checked; setStatus(event.target.checked ? 'Ground visible' : 'Ground hidden'); });
+document.querySelector('#grid-visible').addEventListener('change', event => { grid.visible = event.target.checked; setStatus(event.target.checked ? 'Composition grid visible' : 'Composition grid hidden'); });
+document.querySelector('#shadows-enabled').addEventListener('change', event => {
+  renderer.shadowMap.enabled = event.target.checked;
+  keyLight.castShadow = event.target.checked;
+  setStatus(event.target.checked ? 'Stage shadows enabled' : 'Stage shadows disabled');
+});
+const furColors = {
+  honey: { fur: 0xe7a66e, cream: 0xffe2bd },
+  cocoa: { fur: 0x875b4b, cream: 0xe7c7a6 },
+  snow: { fur: 0xd8dce8, cream: 0xffffff },
+  lavender: { fur: 0x9a86bd, cream: 0xe1d7f2 }
+};
+function applyFurMaterial() {
+  if (importedModel) return;
+  const colors = furColors[furPalette] || furColors.honey;
+  characterRoot.traverse(node => {
+    if (!node.isMesh || !node.material?.color) return;
+    if (['Head','Neck','UpperArm','Forearm','Thigh','Shin','Ear'].includes(node.name)) node.material.color.setHex(colors.fur);
+    if (['Belly','Muzzle','Hand','Foot','Tail'].includes(node.name)) node.material.color.setHex(colors.cream);
+    if (node.material.roughness !== undefined && !['EyeWhite','Pupil','EyeSpark','Nose','Mouth','Cheek','Eyebrow','InnerEar'].includes(node.name)) node.material.roughness = furRoughness;
+  });
+}
+document.querySelector('#fur-palette').addEventListener('change', event => {
+  furPalette = event.target.value;
+  applyFurMaterial();
+  setStatus('Character fur palette: ' + furPalette);
+});
+stageInputs.roughness.addEventListener('input', () => {
+  furRoughness = Number(stageInputs.roughness.value);
+  applyFurMaterial();
+  syncStageOutputs();
+});
+syncStageOutputs();
+setEnvironment('studio');
 
 const expressions = {
   neutral: { mouth: [0.09, 0.035, 0.025], eyeY: 1, browY: 0, ear: 0 },
