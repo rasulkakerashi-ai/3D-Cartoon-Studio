@@ -46,3 +46,21 @@ test('playback can be paused and resumed', async ({ page }) => {
   await toggle.click();
   await expect(toggle).toHaveText('Ⅱ');
 });
+
+test('a standalone glTF character file can be imported', async ({ page }) => {
+  await page.goto('/');
+  const gltf = {
+    asset: { version: '2.0', generator: '3D Cartoon Studio browser test' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: 'BrowserTestCharacter' }]
+  };
+  await page.locator('#model-file').setInputFiles({
+    name: 'browser-test.gltf',
+    mimeType: 'model/gltf+json',
+    buffer: Buffer.from(JSON.stringify(gltf))
+  });
+  await expect(page.locator('#model-source')).toHaveText('browser-test.gltf');
+  await expect(page.locator('#rig-info')).toHaveText('No skeletal bones');
+  await expect(page.locator('#clip-count')).toHaveText('0');
+});
