@@ -104,3 +104,25 @@ test('facial expression presets update Milo in the live viewport', async ({ page
   await page.locator('[data-expression="neutral"]').click();
   await expect(page.locator('[data-expression="neutral"]')).toHaveClass(/active/);
 });
+
+test('rig hierarchy exposes selectable joints and editable rotation controls', async ({ page }) => {
+  await page.goto('/');
+  const tree = page.locator('#rig-tree');
+  await expect(tree.locator('[role="treeitem"]')).toHaveCount(11);
+  await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+  await expect(page.locator('#joint-name')).toHaveText('Left_Elbow');
+  await page.locator('#joint-x').fill('32');
+  await expect(page.locator('#joint-x-value')).toHaveText('32°');
+  await expect(page.locator('#play-toggle')).toHaveText('▶');
+  await page.locator('#reset-joint').click();
+  await expect(page.locator('#joint-x')).toHaveValue('0');
+  await expect(page.locator('[data-joint].selected')).toContainText('Left_Elbow');
+});
+
+test('skeleton overlay control is available and reports its state', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#show-skeleton').uncheck();
+  await expect(page.locator('#status-message')).toHaveText('Skeleton overlay hidden');
+  await page.locator('#show-skeleton').check();
+  await expect(page.locator('#status-message')).toHaveText('Skeleton overlay enabled');
+});
