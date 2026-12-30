@@ -317,6 +317,6 @@ test('a failed character import does not replace the current character', async (
     buffer: Buffer.from(JSON.stringify(invalid))
   });
   await expect(page.locator('#status-message')).toContainText('no visible geometry');
-  await expect(page.locator('#model-source')).toHaveText('PROCEDURAL');
+  await expect(page.locator('#model-source')).toHaveText('Built-in demo');
   await expect(page.locator('#rig-info')).toHaveText('Leg IK · 11 pivots');
 });
