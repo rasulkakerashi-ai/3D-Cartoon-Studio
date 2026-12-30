@@ -6,12 +6,28 @@ import * as THREE from 'three';
  * a lightweight articulated pivot rig are generated locally in the browser.
  * This intentionally does not claim hidden-side reconstruction from one photo.
  */
+async function decodePhoto(file) {
+  if (typeof createImageBitmap === 'function') {
+    try { return await createImageBitmap(file); } catch { /* use the browser image decoder below */ }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = url;
+    await image.decode();
+    return image;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon' }) {
   if (!(file instanceof Blob) || !file.type.startsWith('image/')) {
     throw new Error('Choose a supported image file (PNG, JPG or WebP).');
   }
   if (file.size > 18 * 1024 * 1024) throw new Error('Image is larger than 18 MB. Choose a smaller photo.');
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await decodePhoto(file);
   if (!bitmap.width || !bitmap.height) {
     bitmap.close?.();
     throw new Error('The selected image could not be decoded.');
