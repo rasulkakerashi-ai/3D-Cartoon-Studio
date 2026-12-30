@@ -1,0 +1,33 @@
+import { test, expect } from '@playwright/test';
+
+test('studio opens with a live 3D viewport', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle(/3D Cartoon Studio/);
+  await expect(page.locator('#viewport canvas')).toBeVisible();
+  await expect(page.locator('#status-message')).toContainText('Milo ready');
+});
+
+test('camera presets update the active view', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Front' }).click();
+  await expect(page.locator('[data-view="front"]')).toHaveClass(/active/);
+  await page.getByRole('button', { name: 'Side' }).click();
+  await expect(page.locator('[data-view="side"]')).toHaveClass(/active/);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.locator('[data-view="back"]')).toHaveClass(/active/);
+});
+
+test('preview action and render quality controls respond', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-action="walk"]').click();
+  await expect(page.locator('[data-action="walk"]')).toHaveClass(/active/);
+  await page.locator('[data-quality="low"]').click();
+  await expect(page.locator('[data-quality="low"]')).toHaveClass(/chosen/);
+  await expect(page.locator('#quality-label')).toHaveText('LOW');
+});
+
+test('animation clip picker is disabled until a rigged model is imported', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#clip-select')).toBeDisabled();
+  await expect(page.locator('#clip-select option')).toContainText('No imported clips');
+});
