@@ -85,40 +85,77 @@ function makeMilo() {
   const fur = 0xe7a66e;
   const cream = 0xffe2bd;
   const dark = 0x493849;
-  const torso = ellipsoid(characterRoot, 'Body', fur, [0, 1.05, 0], [0.48, 0.66, 0.34]);
-  ellipsoid(characterRoot, 'Belly', cream, [0, 1.03, 0.285], [0.32, 0.43, 0.105]);
+
+  // Torso and neck form the stable center of the character.
+  const torso = ellipsoid(characterRoot, 'Body', fur, [0, 1.08, 0], [0.47, 0.62, 0.34]);
+  ellipsoid(characterRoot, 'Belly', cream, [0, 1.06, 0.285], [0.31, 0.41, 0.095]);
+  ellipsoid(characterRoot, 'Neck', fur, [0, 1.58, 0.015], [0.22, 0.24, 0.22]);
+
   const head = new THREE.Group();
-  head.position.set(0, 1.92, 0.015);
+  head.name = 'Head_Rig';
+  head.position.set(0, 1.76, 0.015);
   characterRoot.add(head);
-  ellipsoid(head, 'Head', fur, [0, 0.18, 0], [0.58, 0.54, 0.48]);
-  ellipsoid(head, 'Muzzle', cream, [0, -0.04, 0.39], [0.31, 0.2, 0.19]);
-  ellipsoid(head, 'Nose', 0x5c3c4a, [0, 0.025, 0.56], [0.075, 0.055, 0.045]);
+  ellipsoid(head, 'Head', fur, [0, 0.22, 0], [0.57, 0.53, 0.47]);
+  ellipsoid(head, 'Muzzle', cream, [0, 0.02, 0.385], [0.30, 0.19, 0.18]);
+  ellipsoid(head, 'Nose', 0x5c3c4a, [0, 0.08, 0.535], [0.075, 0.052, 0.045]);
   for (const side of [-1, 1]) {
-    const ear = ellipsoid(head, 'Ear', fur, [side * 0.34, 0.72, -0.01], [0.16, 0.47, 0.13]);
+    const ear = ellipsoid(head, 'Ear', fur, [side * 0.34, 0.76, -0.015], [0.15, 0.43, 0.125]);
     ear.rotation.z = side * -0.18;
-    const inner = ellipsoid(head, 'InnerEar', 0xd8797f, [side * 0.34, 0.73, 0.105], [0.085, 0.33, 0.035]);
+    const inner = ellipsoid(head, 'InnerEar', 0xd8797f, [side * 0.34, 0.77, 0.09], [0.078, 0.31, 0.03]);
     inner.rotation.z = side * -0.18;
-    ellipsoid(head, 'Eye', 0xffffff, [side * 0.225, 0.24, 0.414], [0.105, 0.13, 0.075]);
-    ellipsoid(head, 'Pupil', dark, [side * 0.225, 0.235, 0.48], [0.052, 0.077, 0.035]);
-    ellipsoid(head, 'EyeSpark', 0xffffff, [side * 0.245, 0.27, 0.509], [0.019, 0.025, 0.012]);
+    ellipsoid(head, 'EyeWhite', 0xffffff, [side * 0.22, 0.29, 0.405], [0.105, 0.13, 0.075]);
+    ellipsoid(head, 'Pupil', dark, [side * 0.22, 0.285, 0.468], [0.052, 0.076, 0.034]);
+    ellipsoid(head, 'EyeSpark', 0xffffff, [side * 0.24, 0.32, 0.495], [0.019, 0.024, 0.012]);
+    ellipsoid(head, 'Cheek', 0xf2b7a0, [side * 0.31, 0.045, 0.34], [0.105, 0.065, 0.035]);
   }
+
+  // Every limb is a parent/child pivot chain: shoulder -> elbow -> wrist,
+  // and hip -> knee -> ankle. This is the first editable skeletal-style rig.
   const arms = [];
   const legs = [];
   for (const side of [-1, 1]) {
-    const arm = ellipsoid(characterRoot, 'Arm', fur, [side * 0.53, 1.25, 0.02], [0.16, 0.43, 0.17]);
-    arm.rotation.z = side * -0.22;
-    arms.push(arm);
-    ellipsoid(characterRoot, 'Hand', cream, [side * 0.62, 0.88, 0.05], [0.16, 0.15, 0.16]);
-    const leg = ellipsoid(characterRoot, 'Leg', fur, [side * 0.22, 0.43, 0.02], [0.19, 0.34, 0.2]);
-    legs.push(leg);
-    ellipsoid(characterRoot, 'Foot', 0x76505a, [side * 0.22, 0.13, 0.15], [0.22, 0.13, 0.31]);
+    const shoulder = new THREE.Group();
+    shoulder.name = side < 0 ? 'Left_Shoulder' : 'Right_Shoulder';
+    shoulder.position.set(side * 0.43, 1.48, 0.015);
+    characterRoot.add(shoulder);
+    ellipsoid(shoulder, 'UpperArm', fur, [side * 0.045, -0.19, 0], [0.145, 0.25, 0.15]);
+
+    const elbow = new THREE.Group();
+    elbow.name = side < 0 ? 'Left_Elbow' : 'Right_Elbow';
+    elbow.position.set(side * 0.07, -0.37, 0);
+    shoulder.add(elbow);
+    ellipsoid(elbow, 'Forearm', fur, [side * 0.02, -0.16, 0.015], [0.125, 0.22, 0.13]);
+    ellipsoid(elbow, 'Hand', cream, [side * 0.035, -0.34, 0.045], [0.14, 0.13, 0.14]);
+    arms.push({ shoulder, elbow });
+
+    const hip = new THREE.Group();
+    hip.name = side < 0 ? 'Left_Hip' : 'Right_Hip';
+    hip.position.set(side * 0.21, 0.69, 0);
+    characterRoot.add(hip);
+    ellipsoid(hip, 'Thigh', fur, [0, -0.18, 0], [0.18, 0.25, 0.19]);
+
+    const knee = new THREE.Group();
+    knee.name = side < 0 ? 'Left_Knee' : 'Right_Knee';
+    knee.position.set(0, -0.36, 0);
+    hip.add(knee);
+    ellipsoid(knee, 'Shin', fur, [0, -0.16, 0], [0.135, 0.22, 0.145]);
+
+    const ankle = new THREE.Group();
+    ankle.name = side < 0 ? 'Left_Ankle' : 'Right_Ankle';
+    ankle.position.set(0, -0.32, 0.015);
+    knee.add(ankle);
+    ellipsoid(ankle, 'Foot', 0x76505a, [0, -0.015, 0.16], [0.17, 0.105, 0.28]);
+    legs.push({ hip, knee, ankle });
   }
-  ellipsoid(characterRoot, 'Tail', cream, [0, 0.93, -0.39], [0.23, 0.23, 0.23]);
+
+  const tail = ellipsoid(characterRoot, 'Tail', cream, [0, 0.94, -0.37], [0.22, 0.22, 0.22]);
   animatedParts.head = head;
   animatedParts.arms = arms;
   animatedParts.legs = legs;
   animatedParts.body = torso;
+  animatedParts.tail = tail;
 }
+
 makeMilo();
 
 function resize() {
@@ -255,17 +292,29 @@ function animate() {
   if (isPlaying) elapsed += delta;
   if (mixer && importedModel && isPlaying) mixer.update(delta);
   if (!importedModel) {
-    const phase = elapsed * (currentAction === 'walk' ? 7 : 1.7);
     const walking = currentAction === 'walk' && isPlaying;
-    characterRoot.position.y = walking ? Math.abs(Math.sin(phase * 2)) * 0.055 : Math.sin(phase) * 0.025;
-    characterRoot.rotation.y = walking ? Math.sin(phase) * 0.055 : Math.sin(phase * 0.5) * 0.035;
-    animatedParts.head.rotation.z = Math.sin(phase * 0.5) * 0.025;
-    animatedParts.arms.forEach((arm, index) => {
-      const side = index === 0 ? -1 : 1;
-      arm.rotation.z = side * (walking ? -0.22 + Math.sin(phase + index * Math.PI) * 0.5 : -0.22 + Math.sin(phase * 0.7) * 0.035);
-    });
+    const phase = elapsed * 7.2;
+    const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
+    characterRoot.position.y = walking ? Math.abs(Math.sin(phase * 2)) * 0.035 : breath * 0.008;
+    characterRoot.rotation.y = walking ? Math.sin(phase) * 0.035 : Math.sin(elapsed * 0.65) * 0.018;
+    animatedParts.body.scale.y = 0.62 * (1 + breath * 0.012);
+    animatedParts.head.rotation.z = isPlaying ? Math.sin(elapsed * (walking ? 3.6 : 0.8)) * (walking ? 0.018 : 0.025) : 0;
+    animatedParts.tail.rotation.x = walking ? Math.sin(phase * 2) * 0.16 : Math.sin(elapsed * 1.7) * 0.08;
+
     animatedParts.legs.forEach((leg, index) => {
-      leg.rotation.x = walking ? Math.sin(phase + index * Math.PI) * 0.55 : 0;
+      const offset = index === 0 ? 0 : Math.PI;
+      const swing = walking ? Math.sin(phase + offset) : 0;
+      const lift = walking ? Math.max(0, Math.cos(phase + offset)) : 0;
+      leg.hip.rotation.x = swing * 0.48;
+      leg.knee.rotation.x = lift * 0.82;
+      leg.ankle.rotation.x = -lift * 0.34 - swing * 0.12;
+    });
+    animatedParts.arms.forEach((arm, index) => {
+      const offset = index === 0 ? Math.PI : 0;
+      const swing = walking ? Math.sin(phase + offset) : 0;
+      arm.shoulder.rotation.x = swing * 0.42;
+      arm.shoulder.rotation.z = (index === 0 ? -1 : 1) * -0.08;
+      arm.elbow.rotation.x = walking ? Math.max(0, -swing) * 0.3 : 0.04;
     });
   }
   controls.update();
