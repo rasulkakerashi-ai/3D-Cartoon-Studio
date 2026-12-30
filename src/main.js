@@ -276,6 +276,103 @@ function updateTimelineUI() {
   document.querySelector('#playhead').style.left = ((timelineTime / timelineDuration) * 100) + '%';
   updateDeleteKeyframeState();
 }
+function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function saveProject() {
+  const nodes = rigNodes();
+  const project = {
+    format: '3d-cartoon-studio-project',
+    version: 1,
+    savedAt: new Date().toISOString(),
+    duration: timelineDuration,
+    rigNames: nodes.map(node => node.name || ''),
+    keyframes: keyframes.map(frame => ({
+      time: frame.time,
+      pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z])
+    })),
+    timelineTime,
+    camera: { position: camera.position.toArray(), target: controls.target.toArray() },
+    quality,
+    action: currentAction,
+    expression: document.querySelector('[data-expression].active')?.dataset.expression || 'neutral',
+    characterSource: document.querySelector('#model-source').textContent
+  };
+  downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
+  setStatus('Project saved · ' + keyframes.length + ' keyframes');
+}
+function loadProject(project) {
+  if (!project || project.format !== '3d-cartoon-studio-project' || project.version !== 1) {
+    throw new Error('Unsupported or invalid project file');
+  }
+  const nodes = rigNodes();
+  const savedNames = project.rigNames || [];
+  const currentNames = nodes.map(node => node.name || '');
+  if (savedNames.length !== currentNames.length || savedNames.some((name, index) => name !== currentNames[index])) {
+    throw new Error('The project rig does not match the currently loaded character');
+  }
+  const restored = (project.keyframes || []).map(frame => {
+    if (!Number.isFinite(frame.time) || !Array.isArray(frame.pose) || frame.pose.length !== nodes.length) {
+      throw new Error('A keyframe in this project is malformed');
+    }
+    const pose = {};
+    nodes.forEach((node, index) => {
+      const rotation = frame.pose[index];
+      if (!Array.isArray(rotation) || rotation.length !== 3 || !rotation.every(Number.isFinite)) {
+        throw new Error('A keyframe contains invalid joint rotation data');
+      }
+      pose[node.uuid] = rotation;
+    });
+    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose };
+  }).sort((a, b) => a.time - b.time);
+  keyframes = restored;
+  timelineTime = THREE.MathUtils.clamp(Number(project.timelineTime) || 0, 0, timelineDuration);
+  renderKeyframeMarkers();
+  if (project.camera?.position?.length === 3 && project.camera?.target?.length === 3) {
+    camera.position.fromArray(project.camera.position);
+    controls.target.fromArray(project.camera.target);
+    controls.update();
+  }
+  if (['low', 'balanced', 'high'].includes(project.quality)) setQuality(project.quality);
+  if (['idle', 'walk'].includes(project.action)) {
+    currentAction = project.action;
+    document.querySelectorAll('[data-action]').forEach(button => button.classList.toggle('active', button.dataset.action === currentAction));
+  }
+  if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
+  isPlaying = false;
+  document.querySelector('#play-toggle').textContent = '▶';
+  applyPoseAt(timelineTime);
+  updateTimelineUI();
+  setStatus('Project opened · ' + keyframes.length + ' keyframes restored');
+}
+document.querySelector('#save-project').addEventListener('click', saveProject);
+document.querySelector('#open-project').addEventListener('click', () => document.querySelector('#project-file').click());
+document.querySelector('#project-file').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    loadProject(JSON.parse(await file.text()));
+  } catch (error) {
+    console.error(error);
+    setStatus('Could not open project: ' + error.message);
+  } finally {
+    event.target.value = '';
+  }
+});
+document.querySelector('#snapshot-render').addEventListener('click', () => {
+  renderer.domElement.toBlob(blob => {
+    if (!blob) { setStatus('Snapshot failed · browser could not encode the viewport'); return; }
+    downloadFile(blob, 'cartoon-studio-render.png');
+    setStatus('Viewport snapshot saved as PNG');
+  }, 'image/png');
+});
 function renderKeyframeMarkers() {
   keyframeMarkers.replaceChildren();
   keyframes.forEach((frame, index) => {
