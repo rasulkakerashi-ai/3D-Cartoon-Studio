@@ -72,6 +72,7 @@ let quality = 'balanced';
 let timelineTime = 0;
 const timelineDuration = 10;
 let keyframes = [];
+let autoKeyEnabled = false;
 let mediaRecorder = null;
 let recordedChunks = [];
 
@@ -255,6 +256,7 @@ Object.entries(jointControls).forEach(([axis, input]) => {
     document.querySelector('#play-toggle').textContent = '▶';
     selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(Number(input.value));
     jointOutputs[axis].textContent = `${input.value}°`;
+    if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   });
 });
 document.querySelector('#reset-joint').addEventListener('click', resetSelectedJoint);
@@ -305,6 +307,7 @@ function saveProject() {
     quality,
     action: currentAction,
     expression: document.querySelector('[data-expression].active')?.dataset.expression || 'neutral',
+    autoKeyEnabled,
     characterSource: document.querySelector('#model-source').textContent
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
@@ -348,6 +351,8 @@ function loadProject(project) {
     document.querySelectorAll('[data-action]').forEach(button => button.classList.toggle('active', button.dataset.action === currentAction));
   }
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
+  autoKeyEnabled = Boolean(project.autoKeyEnabled);
+  document.querySelector('#auto-key').checked = autoKeyEnabled;
   isPlaying = false;
   document.querySelector('#play-toggle').textContent = '▶';
   applyPoseAt(timelineTime);
@@ -449,7 +454,7 @@ function renderKeyframeMarkers() {
   keyframeCount.textContent = keyframes.length + (keyframes.length === 1 ? ' key' : ' keys');
   updateDeleteKeyframeState();
 }
-function addKeyframe() {
+function recordKeyframeAtCurrentTime() {
   const time = Math.round(timelineTime * 100) / 100;
   const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
   const frame = { time, pose: capturePose() };
@@ -457,7 +462,11 @@ function addKeyframe() {
   keyframes.sort((a, b) => a.time - b.time);
   renderKeyframeMarkers();
   updateTimelineUI();
-  setStatus('Pose recorded at ' + time.toFixed(2) + 's · ' + Object.keys(frame.pose).length + ' joints');
+  return frame;
+}
+function addKeyframe() {
+  const frame = recordKeyframeAtCurrentTime();
+  setStatus('Pose recorded at ' + frame.time.toFixed(2) + 's · ' + Object.keys(frame.pose).length + ' joints');
 }
 function deleteKeyframe() {
   const index = keyframes.findIndex(frame => Math.abs(frame.time - timelineTime) < 0.025);
@@ -487,6 +496,10 @@ function applyPoseAt(time) {
   });
   if (selectedJoint) showJoint(selectedJoint);
 }
+document.querySelector('#auto-key').addEventListener('change', event => {
+  autoKeyEnabled = event.target.checked;
+  setStatus(autoKeyEnabled ? 'Auto Key enabled · joint edits are recorded at the playhead' : 'Auto Key disabled');
+});
 addKeyframeButton.addEventListener('click', addKeyframe);
 deleteKeyframeButton.addEventListener('click', deleteKeyframe);
 timelineScrubber.addEventListener('input', () => {
