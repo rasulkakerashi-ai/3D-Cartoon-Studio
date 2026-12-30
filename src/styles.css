@@ -47,3 +47,12 @@
 .root-axis input{width:100%;accent-color:#91d9c0}
 .root-axis output{text-align:right;color:#c5eadc;font-size:8px;font-variant-numeric:tabular-nums}
 #reset-root{justify-self:start;border:1px solid #3b4055;border-radius:5px;background:#252a3a;color:#c9c1e9;padding:5px 7px;font:9px 'DM Sans';cursor:pointer}
+
+.studio-controls{display:grid;gap:8px;padding:10px;border:1px solid #303747;border-radius:7px;background:#1d2331}
+.studio-field{display:grid;gap:5px;color:#8f9ab0;font-size:8px;letter-spacing:.8px}
+.studio-field select{width:100%;padding:7px;border:1px solid #394154;border-radius:5px;background:#252c3b;color:#d9ddec;font:10px 'DM Sans',sans-serif}
+.studio-slider{display:grid;grid-template-columns:78px 1fr 32px;align-items:center;gap:6px;color:#9da8bc;font-size:8px;letter-spacing:.4px}
+.studio-slider input{width:100%;accent-color:#a48af0}
+.studio-slider output{text-align:right;color:#d4cafa;font-size:8px;font-variant-numeric:tabular-nums}
+.studio-toggle{display:flex;align-items:center;gap:7px;color:#aab3c5;font-size:9px}
+.studio-toggle input{accent-color:#a48af0}
