@@ -320,3 +320,24 @@ test('a failed character import does not replace the current character', async (
   await expect(page.locator('#model-source')).toHaveText('Built-in demo');
   await expect(page.locator('#rig-info')).toHaveText('Leg IK · 11 pivots');
 });
+
+
+test('joint edits support undo and redo with toolbar and keyboard shortcuts', async ({ page }) => {
+  await page.goto('/');
+  const jointX = page.locator('#joint-x');
+  await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
+  await jointX.evaluate(el => {
+    el.value = '35';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(page.locator('#joint-x-value')).toHaveText('35°');
+  await expect(page.locator('#undo-edit')).toBeEnabled();
+
+  await page.locator('#undo-edit').click();
+  await expect(page.locator('#joint-x-value')).toHaveText('0°');
+  await expect(page.locator('#redo-edit')).toBeEnabled();
+
+  await page.keyboard.press('Control+y');
+  await expect(page.locator('#joint-x-value')).toHaveText('35°');
+  await expect(page.locator('#undo-edit')).toBeEnabled();
+});
