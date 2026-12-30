@@ -20,6 +20,8 @@ jobs:
         run: npm install
       - name: Build application
         run: npm run build
+      - name: Install FFmpeg for browser GIF capture
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install Chromium for browser tests
         run: npx playwright install --with-deps chromium
       - name: Run browser interaction tests
