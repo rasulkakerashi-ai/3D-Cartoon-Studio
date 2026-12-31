@@ -4,7 +4,7 @@ import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
 import { buildPhotoCharacter, renderPhotoFaceCrop } from './characters/PhotoCharacterBuilder.js';
 import { createHistoryStack } from './core/HistoryStack.js';
-import { solveWalkLegPose } from './animation/proceduralGait.js';
+import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
@@ -53,6 +53,7 @@ let currentAction = 'idle';
 let currentExpression = 'neutral';
 let isPlaying = true;
 let elapsed = 0;
+let walkCameraOffsetZ = 0;
 let quality = 'balanced';
 let timelineTime = 0;
 const timelineDuration = 10;
@@ -1066,6 +1067,13 @@ document.querySelector('#play-toggle').addEventListener('click', event => {
 document.querySelector('#stop-button').addEventListener('click', () => {
   isPlaying = false;
   elapsed = 0;
+  if (walkCameraOffsetZ) {
+    characterRoot.position.z -= walkCameraOffsetZ;
+    camera.position.z -= walkCameraOffsetZ;
+    controls.target.z -= walkCameraOffsetZ;
+    walkCameraOffsetZ = 0;
+    controls.update();
+  }
   timelineTime = 0;
   applyPoseAt(timelineTime);
   updateTimelineUI();
@@ -1117,6 +1125,13 @@ function animate() {
   if (!characterManager.isImported && isPlaying && !keyframes.length) {
     const walking = currentAction === 'walk';
     const phase = elapsed * 7.2;
+    if (walking) {
+      const advance = getWalkRootAdvance(delta, 7.2);
+      characterRoot.position.z += advance;
+      camera.position.z += advance;
+      controls.target.z += advance;
+      walkCameraOffsetZ += advance;
+    }
     const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
     const bodyPose = solveWalkBodyPose(phase, walking);
     characterRoot.position.y = walking ? bodyPose.bob : breath * 0.008;
