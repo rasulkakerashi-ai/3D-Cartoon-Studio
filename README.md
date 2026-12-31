@@ -43,7 +43,7 @@ The local builder runs in the browser and uses a square crop of the photo as a f
 
 ## Important project-file note
 
-The JSON project file stores editor settings, camera state, action/expression choices and keyframe pose data. It does **not** embed imported GLB/glTF model files or external textures. Re-import the same character before opening a project that was made with that character.
+The JSON project file stores editor settings, camera state, action/expression choices, scenario source/beat data and keyframe pose data. It does **not** embed imported GLB/glTF model files or external textures. Re-import the same character before opening a project that was made with that character.
 
 ## Requirements
 
@@ -99,8 +99,13 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 - [ ] Render-quality and export pipeline improvements
 - [ ] Desktop launch packages for Windows and Linux
 
-Scenario-to-animation is intentionally out of scope for the current development phase.
+Scenario-to-animation is an active Studio feature. It parses timed beats, generates per-actor pose tracks, stages independent copies of the currently loaded character, and synchronizes dialogue captions with playback.
 
 ## Project boundary
 
 This repository is independent. The separate OpenBone repository is not modified by this project.
+
+
+### Character role and interaction planning
+
+Scenario scripts also accept an explicit actor field: `0-3 | Milo | walk | enters the room` and `3-6 | Nina | talk | Nina: Hello, Milo!`. Parsed beats retain actor, dialogue speaker, addressee, emotion, and a stage-direction cue. The live preview creates an independent clone for each named role, compiles a separate pose timeline per actor, places the actors opposite one another, rotates their root motion along their facing directions, and applies role-specific facial expressions and simple dialogue mouth movement. The Character Cast controls accept a separate portable `.glb` model for each role; roles without a custom assignment use the currently loaded character. Models are normalized to a shared stage size before placement. Characters addressed by another actor receive a sustained attention/reaction beat: the head turns toward the speaker, the torso follows subtly, and the shoulders open into an attentive pose, all on the same deterministic timeline. Emotion cues (happy, sad, angry, surprised, curious) shape the head, brows, eyes, mouth and supported upper-body joints; speech motion is driven by absolute scenario time so playback and scrubbing remain deterministic. Imported GLB clips retain ownership of any face/head nodes they animate, preventing procedural expressions from fighting the imported rig. The project saves the parsed scenario data and the filenames of custom role models; after reopening, the user must reselect those GLB files (the model binaries are not embedded in the project JSON) before the multi-actor scene can be regenerated. The scenario director also compiles deterministic camera beats from dialogue and interaction timing: it opens with a two-character wide shot, moves to the active speaker, then cuts to the addressed listener's reaction. Camera poses interpolate smoothly on the same timeline, so playback and timeline scrubbing produce the same shot at a given time. The Director Camera toggle enables or disables automatic camera movement, and the setting is saved with the project. When a role GLB contains named animation clips (for example `walk`, `run`, `jump`, `wave`, `talk`, `look`, `dance`, `sit`, or `idle`), the scenario timeline plays the matching clip at the corresponding beat time and crossfades between adjacent role actions over a short deterministic transition; `enter` and `exit` can reuse `walk`, `talk` can reuse `speak`, and addressed characters can use `look` or `idle`. Joints driven by an imported clip are protected from simultaneous procedural rotation writes, while unmatched actions continue to use the procedural track. Current limits: clip matching depends on meaningful clip names and compatible rig/node bindings; dialogue mouth movement is still a simple speech pulse rather than phoneme-accurate lip-sync.
