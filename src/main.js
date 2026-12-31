@@ -9,7 +9,8 @@ import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose, solveRunUpperBodyPose, solveJumpUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
-import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
+import { parseScenario, inferScenarioDuration, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
+import { sampleDialogueViseme } from './animation/dialogueViseme.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from './animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, applyScenarioCamera } from './animation/scenarioCameraDirector.js';
@@ -64,7 +65,8 @@ let locomotionDrive = createLocomotionDrive();
 let walkCameraOffsetZ = 0;
 let quality = 'balanced';
 let timelineTime = 0;
-const timelineDuration = 10;
+const defaultTimelineDuration = 10;
+let timelineDuration = defaultTimelineDuration;
 let keyframes = [];
 let autoKeyEnabled = false;
 let mediaRecorder = null;
@@ -693,6 +695,24 @@ Object.entries(jointControls).forEach(([axis, input]) => {
 document.querySelector('#reset-joint').addEventListener('click', resetSelectedJoint);
 
 const timelineScrubber = document.querySelector('#timeline-scrubber');
+function formatTimelineRulerTime(seconds) {
+  if (seconds >= 60) {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = Math.round(seconds % 60);
+    return remainder ? minutes + 'm ' + remainder + 's' : minutes + 'm';
+  }
+  return Math.round(seconds) + 's';
+}
+function updateScenarioTimelineDuration(duration) {
+  timelineDuration = Math.max(0.5, Number(duration) || defaultTimelineDuration);
+  timelineScrubber.max = String(timelineDuration);
+  document.querySelectorAll('.timeline-ruler span').forEach((label, index, labels) => {
+    label.textContent = formatTimelineRulerTime(timelineDuration * index / Math.max(1, labels.length - 1));
+  });
+  const durationLabel = document.querySelector('#timeline-duration-label');
+  if (durationLabel) durationLabel.textContent = timelineDuration.toFixed(1) + ' s';
+  timelineScrubber.value = String(Math.min(timelineTime, timelineDuration));
+}
 const keyframeMarkers = document.querySelector('#keyframe-markers');
 const keyframeCount = document.querySelector('#keyframe-count');
 const addKeyframeButton = document.querySelector('#add-keyframe');
@@ -811,6 +831,7 @@ function loadProject(project) {
   if (!project || project.format !== '3d-cartoon-studio-project' || project.version !== 1) {
     throw new Error('Unsupported or invalid project file');
   }
+  updateScenarioTimelineDuration(Number(project.duration) || project.scenario?.duration || defaultTimelineDuration);
   const nodes = rigNodes();
   const savedNames = project.rigNames || [];
   const currentNames = nodes.map(node => node.name || '');
@@ -1080,7 +1101,7 @@ function applyPoseAt(time) {
       previousBeat?.start || 0
     );
     if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
-    applyScenarioActorFace(instance, beat?.emotion || 'neutral', Boolean(ownBeat?.dialogue), time);
+    applyScenarioActorFace(instance, beat?.emotion || 'neutral', Boolean(ownBeat?.dialogue), time, ownBeat?.dialogue || '', ownBeat?.start || 0, ownBeat?.end || 1);
   });
   const activeClipInstances = scenarioActorInstances.filter(instance => instance.activeAnimationClip);
   const scenarioSummary = document.querySelector('#scenario-summary');
@@ -1117,7 +1138,7 @@ function updateScenarioCaption(time) {
       (item.actor === instance.actor || item.target === instance.actor)
     );
     const speaking = Boolean(actorBeat?.actor === instance.actor && actorBeat?.dialogue);
-    applyScenarioActorFace(instance, actorBeat?.emotion || 'neutral', speaking, time);
+    applyScenarioActorFace(instance, actorBeat?.emotion || 'neutral', speaking, time, speaking ? actorBeat.dialogue : '', actorBeat?.start || 0, actorBeat?.end || 1);
   });
   if (!beat?.dialogue) {
     caption.hidden = true;
@@ -1141,7 +1162,7 @@ function renderScenarioActorAssetInputs() {
   const source = document.querySelector('#scenario-script').value;
   let actors = [];
   try {
-    actors = parseScenario(source, timelineDuration).actors;
+    actors = parseScenario(source, inferScenarioDuration(source, defaultTimelineDuration)).actors;
   } catch {
     list.replaceChildren();
     return;
@@ -1209,7 +1230,8 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
   const summary = document.querySelector('#scenario-summary');
   try {
     const source = document.querySelector('#scenario-script').value;
-    const parsed = parseScenario(source, timelineDuration);
+    const parsed = parseScenario(source, inferScenarioDuration(source, defaultTimelineDuration));
+    updateScenarioTimelineDuration(parsed.duration);
     const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => parsed.actors.includes(actor) && !scenarioActorAssets.has(actor));
     if (missingRoleAssets.length) throw new Error('Re-select the saved GLB character models for: ' + missingRoleAssets.map(([actor]) => actor).join(', '));
     pruneScenarioActorAssets(parsed.actors);
@@ -1472,6 +1494,14 @@ function animate() {
       timelineTime = Math.min(timelineDuration, timelineTime + delta);
       applyPoseAt(timelineTime);
       updateTimelineUI();
+    } else if (activeScenario) {
+      timelineTime = Math.min(timelineDuration, timelineTime + delta);
+      if (keyframes.length) applyPoseAt(timelineTime);
+      updateTimelineUI();
+      if (timelineTime >= timelineDuration) {
+        isPlaying = false;
+        document.querySelector('#play-toggle').textContent = '▶';
+      }
     } else {
       timelineTime = (timelineTime + delta) % timelineDuration;
       if (keyframes.length) applyPoseAt(timelineTime);
@@ -1520,10 +1550,12 @@ function animate() {
   if (animatedParts.mouth) {
     animatedParts.mouth.userData.baseScale ??= animatedParts.mouth.scale.toArray();
     const expressionMouth = (expressions[currentExpression] || expressions.neutral).mouth;
-    const speechPulse = speakingBeat ? 1 + Math.abs(Math.sin(elapsed * 13.5)) * 0.2 : 1;
+    const viseme = speakingBeat
+      ? sampleDialogueViseme(speakingBeat.dialogue, timelineTime, speakingBeat.start, speakingBeat.end)
+      : { open: 1, width: 1 };
     animatedParts.mouth.scale.set(
-      animatedParts.mouth.userData.baseScale[0] * expressionMouth[0],
-      animatedParts.mouth.userData.baseScale[1] * expressionMouth[1] * speechPulse,
+      animatedParts.mouth.userData.baseScale[0] * expressionMouth[0] * viseme.width,
+      animatedParts.mouth.userData.baseScale[1] * expressionMouth[1] * viseme.open,
       animatedParts.mouth.userData.baseScale[2] * expressionMouth[2]
     );
   }
