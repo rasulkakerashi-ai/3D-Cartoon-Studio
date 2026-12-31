@@ -22,7 +22,7 @@ async function decodePhoto(file) {
   }
 }
 
-function photoFaceCrop(bitmap, canvas, framing = {}) {
+export function renderPhotoFaceCrop(bitmap, canvas, framing = {}) {
   const width = bitmap.width;
   const height = bitmap.height;
   const context = canvas.getContext('2d');
@@ -122,7 +122,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   const faceCanvas = document.createElement('canvas');
   faceCanvas.width = 512;
   faceCanvas.height = 512;
-  photoFaceCrop(bitmap, faceCanvas, framing);
+  renderPhotoFaceCrop(bitmap, faceCanvas, framing);
   bitmap.close?.();
   const faceTexture = new THREE.CanvasTexture(faceCanvas);
   faceTexture.colorSpace = THREE.SRGBColorSpace;

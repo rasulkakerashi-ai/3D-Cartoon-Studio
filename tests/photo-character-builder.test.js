@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPhotoCharacter } from '../src/characters/PhotoCharacterBuilder.js';
+import { buildPhotoCharacter, renderPhotoFaceCrop } from '../src/characters/PhotoCharacterBuilder.js';
 
 test('human photo builds have human anatomy, no tail, and keep the editable rig', async () => {
   const previousDocument = globalThis.document;
@@ -30,4 +30,16 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     if (previousBitmap === undefined) delete globalThis.createImageBitmap;
     else globalThis.createImageBitmap = previousBitmap;
   }
+});
+
+test('live crop preview uses the same crop renderer as the character texture', () => {
+  const calls = [];
+  const context = { clearRect: (...args) => calls.push(['clear', ...args]), save() {}, beginPath() {}, roundRect() {}, clip() {}, drawImage: (...args) => calls.push(['draw', ...args]), restore() {} };
+  const canvas = { width: 320, height: 320, getContext: () => context };
+  renderPhotoFaceCrop({ width: 800, height: 1200 }, canvas, { x: 50, y: 13, zoom: 1.35 });
+  const draw = calls.find(call => call[0] === 'draw');
+  assert.ok(draw, 'crop renderer should draw the source photo');
+  assert.equal(draw.length, 10, 'drawImage should receive source and destination rectangles');
+  assert.equal(draw[8], 320);
+  assert.equal(draw[9], 320);
 });

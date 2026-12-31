@@ -74,6 +74,7 @@
             </label>
             <input id="character-photo" type="file" accept="image/png,image/jpeg,image/webp" hidden />
             <img id="photo-source-preview" class="photo-source-preview" alt="Selected character reference" hidden />
+            <div id="photo-face-preview-wrap" class="photo-face-preview-wrap" hidden><div class="photo-face-preview-heading">EXACT FACE CROP <small>What will appear on the 3D character</small></div><canvas id="photo-face-preview" width="320" height="320" aria-label="Live face crop preview"></canvas></div>
             <div id="photo-framing-controls" class="photo-framing-controls" hidden>
               <div class="photo-framing-title">FACE FRAMING <small>Adjust the crop before building</small></div>
               <label>Horizontal <input id="photo-face-x" type="range" min="0" max="100" value="50" /><output id="photo-face-x-value">50%</output></label>
