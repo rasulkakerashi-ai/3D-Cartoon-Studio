@@ -9,7 +9,9 @@ export function solveJumpPose(progress) {
   const landing = smooth((t - 0.76) / 0.24);
   const landingWeight = smooth((t - 0.88) / 0.12);
   const flight = t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t);
-  const impact = Math.exp(-Math.pow((t - 0.86) / 0.075, 2));
+  const impactEnvelope = Math.exp(-Math.pow((t - 0.86) / 0.075, 2));
+  const impactFade = 1 - smooth((t - 0.92) / 0.08);
+  const impact = impactEnvelope * impactFade;
   const actionWave = Math.sin(Math.PI * 2 * t);
   const landingAsymmetry = 0.035 * impact * actionWave;
   const spineRecoil = 0.032 * impact - 0.012 * flight * actionWave;
