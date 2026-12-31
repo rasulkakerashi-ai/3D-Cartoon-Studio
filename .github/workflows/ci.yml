@@ -1,4 +1,4 @@
-name: Build and browser checks # verify live multi-actor scenario playback # includes scenario director validation and full-body action mapping
+name: Build and browser checks # verify live actor staging dialogue and movement # includes scenario director validation and full-body action mapping
 
 on:
   push:
