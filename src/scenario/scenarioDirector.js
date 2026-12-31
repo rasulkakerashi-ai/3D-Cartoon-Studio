@@ -116,7 +116,8 @@ export function parseScenario(source) {
     if (directive) {
       flushDialogue();
       flushAction();
-      const type = directive[1].toLowerCase();
+      const rawType = directive[1].toLowerCase();
+      const type = ({ 'صحنه': 'scene', 'شخصیت': 'character', 'کنش': 'action', 'حالت': 'expression', 'مدت': 'duration', 'گفتگو': 'dialogue' })[rawType] || rawType;
       const value = directive[2].trim();
       if (type === 'scene') {
         startScene(value || `Scene ${scenes.length + 1}`);
@@ -241,7 +242,7 @@ export function createScenarioDirector() {
       if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) {
         throw new RangeError('Scenario director requires a finite non-negative delta.');
       }
-      time = Math.min(duration, time + Math.min(deltaSeconds, 0.25));
+      time = Math.min(duration, time + deltaSeconds);
       const next = beats.findIndex((beat, i) => time >= beat.start && (time < beat.end || i === beats.length - 1));
       const changed = next !== index;
       index = next;
