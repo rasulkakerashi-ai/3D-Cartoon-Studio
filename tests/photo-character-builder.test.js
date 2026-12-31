@@ -24,6 +24,7 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.equal(human.rig.length, 11);
     assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
     assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v4');
+    assert.deepEqual(human.root.userData.photoCharacter.sourceDimensions, [1024, 1536]);
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
 
     const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });
