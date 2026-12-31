@@ -104,9 +104,9 @@ function roleOf(name) {
 
 function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
   const pose = {};
-  const root = { position: [...baseRoot.position], yaw: baseRoot.yaw };
+  const root = { position: [...beatRoot.position], yaw: beatRoot.yaw };
   const wave = Math.sin(phase * Math.PI * 2);
-  const amount = beat.action === 'run' ? 1.0 : 0.72;
+  const amount = beat.action === 'run' ? 1 : 0.72;
   for (const node of nodes) {
     const base = basePose[node.uuid] || [0, 0, 0];
     const mapped = roleOf(node.name || '');
@@ -115,6 +115,8 @@ function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
       const sign = mapped.side === 'left' ? 1 : mapped.side === 'right' ? -1 : 1;
       switch (beat.action) {
         case 'walk':
+        case 'enter':
+        case 'exit':
         case 'run':
           if (mapped.role === 'hip') next[0] += wave * 0.48 * amount * sign;
           if (mapped.role === 'knee') next[0] += Math.max(0, -wave * sign) * (beat.action === 'run' ? 0.82 : 0.48);
@@ -138,6 +140,14 @@ function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
         case 'turn':
           if (mapped.role === 'head') next[1] += Math.sin(phase * Math.PI) * 0.18;
           break;
+        case 'dance':
+          if (mapped.role === 'hip') next[2] += Math.sin(phase * Math.PI * 4) * 0.22 * sign;
+          if (mapped.role === 'shoulder') next[0] += Math.sin(phase * Math.PI * 4 + sign) * 0.42;
+          if (mapped.role === 'knee') next[0] += Math.max(0, Math.sin(phase * Math.PI * 4 + sign)) * 0.28;
+          break;
+        case 'look':
+          if (mapped.role === 'head') next[1] += Math.sin(phase * Math.PI) * 0.62;
+          break;
         case 'sit':
           if (mapped.role === 'hip') next[0] -= 0.7;
           if (mapped.role === 'knee') next[0] += 1.05;
@@ -154,8 +164,9 @@ function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
     }
     pose[node.uuid] = next;
   }
-  if (beat.action === 'walk' || beat.action === 'run') {
-    root.position[2] += phase * (beat.action === 'run' ? 1.35 : 0.9);
+  if (['walk', 'enter', 'exit', 'run'].includes(beat.action)) {
+    const direction = beat.action === 'exit' ? -1 : 1;
+    root.position[2] += direction * phase * (beat.action === 'run' ? 1.35 : 0.9);
   } else if (beat.action === 'jump') {
     root.position[1] += Math.sin(phase * Math.PI) * 0.58;
   } else if (beat.action === 'turn') {
