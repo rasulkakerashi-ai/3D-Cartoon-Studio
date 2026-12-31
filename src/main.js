@@ -88,6 +88,16 @@ function disposeScenarioActorAsset(root) {
     });
   });
 }
+function pruneScenarioActorAssets(actorNames) {
+  const active = new Set(actorNames);
+  const removed = [...scenarioActorAssets.keys()].filter(actor => !active.has(actor));
+  for (const actor of removed) {
+    disposeScenarioActorAsset(scenarioActorAssets.get(actor));
+    scenarioActorAssets.delete(actor);
+    scenarioActorAssetFiles.delete(actor);
+    scenarioActorAssetRequirements.delete(actor);
+  }
+}
 function clearScenarioActors() {
   if (scenarioSourceRoot) scenarioSourceRoot.visible = scenarioSourceWasVisible;
   disposeScenarioActorInstances(scene, scenarioActorInstances);
@@ -1098,15 +1108,6 @@ function renderScenarioActorAssetInputs() {
     list.replaceChildren();
     return;
   }
-  const active = new Set(actors);
-  const removedAssets = [...scenarioActorAssets.keys()].filter(actor => !active.has(actor));
-  if (removedAssets.length) clearScenarioActors();
-  for (const actor of removedAssets) {
-    disposeScenarioActorAsset(scenarioActorAssets.get(actor));
-    scenarioActorAssets.delete(actor);
-    scenarioActorAssetFiles.delete(actor);
-    scenarioActorAssetRequirements.delete(actor);
-  }
   list.replaceChildren();
   actors.forEach((actor, index) => {
     const row = document.createElement('div');
@@ -1173,6 +1174,7 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     const parsed = parseScenario(source, timelineDuration);
     const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => parsed.actors.includes(actor) && !scenarioActorAssets.has(actor));
     if (missingRoleAssets.length) throw new Error('Re-select the saved GLB character models for: ' + missingRoleAssets.map(([actor]) => actor).join(', '));
+    pruneScenarioActorAssets(parsed.actors);
     clearScenarioActors();
     const nodes = rigNodes();
     let frames;
