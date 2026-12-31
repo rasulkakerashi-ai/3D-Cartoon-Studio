@@ -74,7 +74,7 @@ Jump over the gap.`);
   assert.equal(state.index, 1);
   assert.equal(state.beat.action, 'jump');
   const heldTime = director.time;
-  director.update(-1);
+  assert.throws(() => director.update(-1), /finite non-negative delta/);
   assert.equal(director.time, heldTime);
   state = director.update(0.25);
   assert.equal(state.finished, false);
