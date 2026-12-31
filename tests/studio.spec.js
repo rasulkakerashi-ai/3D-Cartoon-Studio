@@ -321,7 +321,7 @@ test('a failed character import does not replace the current character', async (
   });
   await expect(page.locator('#status-message')).toContainText('no visible geometry');
   await expect(page.locator('#model-source')).toHaveText('Built-in demo');
-  await expect(page.locator('#rig-info')).toHaveText('Leg IK · 11 pivots');
+  await expect(page.locator('#rig-info')).toHaveText('Leg IK · 14 pivots');
 });
 
 
