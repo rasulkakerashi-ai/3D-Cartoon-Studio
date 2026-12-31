@@ -54,6 +54,7 @@
             <div class="viewport-loading" id="loading-label">Building your 3D scene…</div>
             <div class="viewport-corner">STUDIO VIEWPORT <span>·</span> 30 FPS TARGET</div>
             <div class="viewport-help">Left drag: orbit&nbsp;&nbsp; · &nbsp;&nbsp;Wheel: zoom&nbsp;&nbsp; · &nbsp;&nbsp;Right drag: pan</div>
+            <div id="scenario-caption" class="scenario-caption" hidden aria-live="polite"></div>
           </div>
           <div class="transport">
             <div class="transport-left"><button class="play-button" id="play-toggle">▶</button><button class="transport-button" id="stop-button">■</button><span class="timecode" id="timecode">00:00:00</span></div>
@@ -110,6 +111,32 @@
             <button class="action-button" data-action="walk"><span>↝</span> Walk</button>
             <button class="action-button" data-action="run"><span>»</span> Run</button>
             <button class="action-button" data-action="jump"><span>↑</span> Jump</button>
+          </div>
+          <div class="section-title">SCENARIO → ANIMATION</div>
+          <div class="scenario-panel">
+            <textarea id="scenario-script" rows="6" spellcheck="false" aria-label="Scenario screenplay" placeholder="[SCENE: Forest path]
+[CHARACTER: MILO]
+[ACTION: walk]
+Milo walks along the forest path.
+
+MILO
+(cheerfully)
+I wonder what is beyond those trees!
+
+[ACTION: jump]
+Milo jumps over a small stream."></textarea>
+            <div class="scenario-actions">
+              <button id="scenario-sample" type="button">Load sample</button>
+              <button id="scenario-parse" type="button" class="scenario-primary">Convert</button>
+            </div>
+            <div class="scenario-actions scenario-playback">
+              <button id="scenario-play" type="button" disabled>▶ Play scenario</button>
+              <button id="scenario-stop" type="button" disabled>■ Stop</button>
+            </div>
+            <label class="scenario-voice"><input id="scenario-speak" type="checkbox" checked> Speak each character's dialogue (browser voice)</label>
+            <div id="scenario-status" class="scenario-status" aria-live="polite">Paste a screenplay or load the sample, then convert it.</div>
+            <div id="scenario-beats" class="scenario-beats" aria-label="Converted animation beats"></div>
+            <p class="scenario-note">Offline screenplay conversion. Dialogue uses the browser's built-in voice; voice audio is not mixed into exported video yet. One active character rig is animated at a time.</p>
           </div>
           <div class="section-title">FACIAL EXPRESSION</div>
           <div class="expression-grid">
