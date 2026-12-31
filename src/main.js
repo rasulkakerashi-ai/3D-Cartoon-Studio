@@ -1142,7 +1142,7 @@ function animate() {
   if (characterManager.isImported && isPlaying) {
     const overlayWalking = ['walk', 'run'].includes(currentAction) && !keyframes.length;
     const phaseRate = currentAction === 'run' ? RUN_PHASE_RATE : 7.2;
-    const gaitResult = characterManager.update(delta, { phase: elapsed * phaseRate, walking: overlayWalking });
+    const gaitResult = characterManager.update(delta, { phase: elapsed * phaseRate, walking: overlayWalking, jumpPose });
     if (characterManager.object) characterManager.object.position.y = characterManager.basePosition.y + (jumpPose ? jumpPose.rootY : 0);
     if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
   }

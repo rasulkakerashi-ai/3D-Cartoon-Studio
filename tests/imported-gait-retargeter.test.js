@@ -274,3 +274,37 @@ test('support-aware pelvis transfer follows the stance side and resets without d
   retargeter.reset();
   assert.ok(hips.position.distanceTo(base) < 1e-8, 'reset should restore the exact source pelvis position');
 });
+
+
+test('imported jump articulates hips, knees, ankles and arms then restores the source pose', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const roles = ['leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg',
+    'leftFoot', 'rightFoot', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'spine', 'chest'];
+  const base = Object.fromEntries(roles.map(role => [role, mapping.bones[role].quaternion.clone()]));
+  const result = retargeter.applyJump({
+    bodyPitch: -0.1, hipFold: -0.48, kneeFold: 0.78, ankleFold: -0.22,
+    armRaise: -0.52, elbowFold: 0.24, finished: false
+  });
+  assert.equal(result.jumping, true);
+  assert.ok(result.applied >= 10, 'jump should articulate the available full-body chains');
+  for (const role of roles) {
+    const changed = 1 - Math.abs(mapping.bones[role].quaternion.dot(base[role]));
+    assert.ok(changed > 1e-6, role + ' should rotate during jump');
+  }
+  retargeter.beginFrame();
+  for (const role of roles) {
+    assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(base[role])) < 1e-7,
+      role + ' should restore the mixer/source pose at the next frame boundary');
+  }
+});
+
+test('jump overlay is neutral for incomplete rigs and safely exits on landing', () => {
+  const root = new THREE.Group();
+  const hips = makeBone('Hips', 1);
+  root.add(hips);
+  const retargeter = createImportedGaitRetargeter(analyzeHumanoidSkeleton(root), root);
+  assert.equal(retargeter.applyJump({ kneeFold: 0.8 }).applied, 0);
+  assert.equal(retargeter.applyJump({ finished: true, kneeFold: 0.8 }).jumping, false);
+});

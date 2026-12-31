@@ -273,12 +273,47 @@ export function createImportedGaitRetargeter(mapping, root) {
     return { enabled, applied, missing, footPlanting: true, weightTransfer: true };
   }
 
+
+  function applyJump(pose = {}) {
+    removePrevious();
+    clearStanceAnchors();
+    if (!enabled || !pose || pose.finished) return { enabled, applied: 0, missing, jumping: false };
+    const entries = [
+      ['spine', 'chest', pose.bodyPitch || 0],
+      ['chest', 'neck', (pose.bodyPitch || 0) * 0.45],
+      ['leftUpperLeg', 'leftLowerLeg', pose.hipFold || 0],
+      ['rightUpperLeg', 'rightLowerLeg', pose.hipFold || 0],
+      ['leftLowerLeg', 'leftFoot', pose.kneeFold || 0],
+      ['rightLowerLeg', 'rightFoot', pose.kneeFold || 0],
+      ['leftFoot', 'leftToe', pose.ankleFold || 0],
+      ['rightFoot', 'rightToe', pose.ankleFold || 0],
+      ['leftUpperArm', 'leftLowerArm', pose.armRaise || 0],
+      ['rightUpperArm', 'rightLowerArm', pose.armRaise || 0],
+      ['leftLowerArm', 'leftHand', pose.elbowFold || 0],
+      ['rightLowerArm', 'rightHand', pose.elbowFold || 0]
+    ];
+    let applied = 0;
+    for (const [role, childRole, angle] of entries) {
+      const bone = bones[role];
+      if (!bone || !Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
+      const axis = localSwingAxis(bone, bones[childRole], root, forwardAxis);
+      if (!axis) continue;
+      const delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+      bone.quaternion.premultiply(delta).normalize();
+      appliedDeltas.push({ bone, delta });
+      applied += 1;
+      root.updateMatrixWorld(true);
+    }
+    return { enabled, applied, missing, jumping: true, footPlanting: false };
+  }
+
   return {
     enabled,
     missing,
     get targetCount() { return targets.length + Object.keys(legData).length * 2; },
     get axes() { return { forward: forwardAxis.clone(), up: upAxis.clone(), right: rightAxis.clone() }; },
     apply,
+    applyJump,
     beginFrame: removePrevious,
     reset: () => { removePrevious(); clearStanceAnchors(); }
   };
