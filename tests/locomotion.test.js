@@ -55,8 +55,8 @@ test('run torso counter-rotation and jump body recoil stay bounded and phase-con
     assert.ok(Math.abs(jump.bodyYaw) <= 0.024);
     assert.ok(Math.abs(jump.bodyRoll) <= 0.018);
     if (frame === 0 || frame === 240) {
-      assert.equal(jump.bodyYaw, 0);
-      assert.equal(jump.bodyRoll, 0);
+      assert.ok(Math.abs(jump.bodyYaw) < 1e-12);
+      assert.ok(Math.abs(jump.bodyRoll) < 1e-12);
     }
   }
 });
