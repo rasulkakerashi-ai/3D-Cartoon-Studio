@@ -75,7 +75,7 @@
 .photo-build-button:disabled{opacity:.45;cursor:not-allowed}
 .photo-builder-note{margin:0;color:#8e96a9;font-size:8px;line-height:1.55}
 
-.photo-package-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.photo-package-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .photo-package-actions button{padding:8px 5px;border:1px solid #3c4355;border-radius:6px;background:#242a39;color:#c5cadd;font:9px 'DM Sans';cursor:pointer}
 .photo-package-actions button:disabled{opacity:.4;cursor:not-allowed}
 
