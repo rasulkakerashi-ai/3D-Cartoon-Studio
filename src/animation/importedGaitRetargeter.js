@@ -116,7 +116,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     if (upperLength < 1e-5 || lowerLength < 1e-5) continue;
     legData[side] = {
       upper, lower, foot, footLocal,
-      stride: Math.min((upperLength + lowerLength) * 0.22, 0.22),
+      stride: Math.min((upperLength + lowerLength) * 0.22, Math.sqrt(Math.max(0, Math.pow((upperLength + lowerLength) * 0.985, 2) - Math.pow(Math.abs(hipLocal.y - footLocal.y), 2))) * 0.55),
       lift: lowerLength * 0.28,
       stanceAnchor: null,
       wasStance: false
@@ -141,6 +141,9 @@ export function createImportedGaitRetargeter(mapping, root) {
       item.bone.quaternion.premultiply(item.delta.clone().invert()).normalize();
     }
     appliedDeltas.length = 0;
+  }
+
+  function clearStanceAnchors() {
     for (const leg of Object.values(legData)) {
       leg.stanceAnchor = null;
       leg.wasStance = false;
@@ -178,7 +181,10 @@ export function createImportedGaitRetargeter(mapping, root) {
 
   function apply(phase, walking) {
     removePrevious();
-    if (!enabled || !walking || !Number.isFinite(phase)) return { enabled, applied: 0, missing };
+    if (!enabled || !walking || !Number.isFinite(phase)) {
+      clearStanceAnchors();
+      return { enabled, applied: 0, missing };
+    }
 
     const phase01 = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
     let applied = 0;
@@ -206,6 +212,6 @@ export function createImportedGaitRetargeter(mapping, root) {
     missing,
     get targetCount() { return targets.length + Object.keys(legData).length * 2; },
     apply,
-    reset: removePrevious
+    reset: () => { removePrevious(); clearStanceAnchors(); }
   };
 }
