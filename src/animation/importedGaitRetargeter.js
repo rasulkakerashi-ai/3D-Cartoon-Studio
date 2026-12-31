@@ -212,6 +212,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     missing,
     get targetCount() { return targets.length + Object.keys(legData).length * 2; },
     apply,
+    beginFrame: removePrevious,
     reset: () => { removePrevious(); clearStanceAnchors(); }
   };
 }
