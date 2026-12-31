@@ -40,7 +40,7 @@ function fakeProvider({ riggable = true, rigType = 'quadruped' } = {}) {
       return Response.json({ code: 0, data: { status: 'success', output: { model_url: 'https://cdn.test/rigged.glb' }, credits_consumed: 25 } });
     }
     if (url.hostname === 'cdn.test') {
-      return new Response(new Uint8Array([0x67, 0x6c, 0x54, 0x46, 0x02, 0x00]), { status: 200 });
+      return new Response(new Uint8Array([0x67, 0x6c, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00]), { status: 200 });
     }
     throw new Error('Unexpected mocked provider request: ' + method + ' ' + url.href);
   };
@@ -84,7 +84,7 @@ test('photo pipeline generates a textured GLB and auto-rigs detected quadrupeds'
     assert.equal(response.headers.get('x-character-rigged'), 'true');
     assert.equal(response.headers.get('x-character-rig-type'), 'quadruped');
     assert.equal(response.headers.get('x-character-credits'), '65');
-    assert.deepEqual([...bytes], [0x67, 0x6c, 0x54, 0x46, 0x02, 0x00]);
+    assert.deepEqual([...bytes], [0x67, 0x6c, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00]);
   });
   assert.equal(provider.calls.some(call => call.path.endsWith('/animations/rig')), true);
 });
@@ -115,4 +115,31 @@ test('generation is blocked without a configured API key', async () => {
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+
+test('photo bridge rejects image MIME spoofing before contacting the provider', async () => {
+  const provider = fakeProvider();
+  await withServer({ fetchImpl: provider.fakeFetch }, async base => {
+    const form = new FormData();
+    form.append('image', new Blob(['not a png'], { type: 'image/png' }), 'fake.png');
+    form.append('kind', 'human');
+    const response = await fetch(base + '/api/generate-character', { method: 'POST', body: form });
+    assert.equal(response.status, 415);
+    assert.match((await response.json()).error, /contents do not match/i);
+  });
+  assert.equal(provider.calls.length, 0);
+});
+
+test('photo bridge rejects unsupported character kinds before provider use', async () => {
+  const provider = fakeProvider();
+  await withServer({ fetchImpl: provider.fakeFetch }, async base => {
+    const form = new FormData();
+    form.append('image', new Blob([imageBytes], { type: 'image/png' }), 'photo.png');
+    form.append('kind', 'vehicle');
+    const response = await fetch(base + '/api/generate-character', { method: 'POST', body: form });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /human or animal/i);
+  });
+  assert.equal(provider.calls.length, 0);
 });
