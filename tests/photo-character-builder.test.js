@@ -19,6 +19,12 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.ok(human.root.getObjectByName('Human_Eye_White'));
     assert.ok(human.root.getObjectByName('Human_Iris'));
     assert.ok(human.root.getObjectByName('Human_Smile'));
+    assert.ok(human.root.getObjectByName('Shirt_Placket'));
+    assert.equal(human.root.getObjectByName('Shirt_Button').name, 'Shirt_Button');
+    assert.ok(human.root.getObjectByName('Chest_Pocket'));
+    assert.ok(human.root.getObjectByName('Sleeve_Cuff'));
+    assert.ok(human.root.getObjectByName('Shoe_Sole'));
+    assert.ok(human.root.getObjectByName('Shoe_Lace'));
     assert.equal(human.root.getObjectByName('Photo_Face_Texture').geometry.type, 'SphereGeometry');
     assert.equal(human.root.getObjectByName('Finger').name, 'Finger');
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
@@ -31,6 +37,8 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });
     assert.ok(animal.root.getObjectByName('Tail'));
     assert.ok(animal.root.getObjectByName('Muzzle'));
+    assert.ok(animal.root.getObjectByName('Chest_Patch'));
+    assert.ok(animal.root.getObjectByName('Paw_Toe'));
     assert.equal(animal.rig.length, 11);
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
