@@ -19,11 +19,17 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.ok(human.root.getObjectByName('Human_Eye_White'));
     assert.ok(human.root.getObjectByName('Human_Iris'));
     assert.ok(human.root.getObjectByName('Human_Smile'));
+    assert.ok(human.root.getObjectByName('Hair_Lock'), 'hair silhouette should have layered locks');
+    assert.ok(human.root.getObjectByName('Shirt_Collar'), 'human clothing should include a collar');
+    assert.ok(human.root.getObjectByName('Belt_Buckle'), 'human clothing should include a waist detail');
+    assert.ok(human.root.getObjectByName('Sleeve_Cuff'), 'arms should include a sleeve cuff');
+    assert.ok(human.root.getObjectByName('Shoe_Sole'), 'feet should include a distinct sole');
+    assert.ok(human.root.getObjectByName('Shoe_Lace'), 'human shoes should include lightweight laces');
     assert.equal(human.root.getObjectByName('Finger').name, 'Finger');
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
     assert.equal(human.rig.length, 11);
     assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
-    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v3');
+    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v4');
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
 
     const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });

@@ -88,11 +88,32 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     parent.add(mesh);
     return mesh;
   };
+  const ring = (parent, name, color, radius, tube, position, rotation = [Math.PI / 2, 0, 0]) => {
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 24), mat(color));
+    mesh.name = name;
+    mesh.position.set(...position);
+    mesh.rotation.set(...rotation);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
 
   // Torso is deliberately different for humans and animals.
   sphere(root, 'Body', colors.shirt, [0, 1.08, 0], isHuman ? [0.43, 0.55, 0.27] : [0.43, 0.57, 0.29]);
   if (!isHuman) sphere(root, 'Belly', 0xe9c9a7, [0, 1.04, 0.255], [0.28, 0.36, 0.075]);
   sphere(root, 'Neck', colors.skin, [0, 1.52, 0], [0.17, 0.20, 0.17]);
+  if (isHuman) {
+    // Small low-poly clothing accents give the torso a readable finished design.
+    ring(root, 'Shirt_Collar', 0xddd4c8, 0.155, 0.035, [0, 1.51, 0.035]);
+    sphere(root, 'Shirt_Button_1', 0xd8c9a8, [0, 1.25, 0.274], [0.018, 0.018, 0.012]);
+    sphere(root, 'Shirt_Button_2', 0xd8c9a8, [0, 1.13, 0.274], [0.018, 0.018, 0.012]);
+    sphere(root, 'Shirt_Button_3', 0xd8c9a8, [0, 1.01, 0.274], [0.018, 0.018, 0.012]);
+    sphere(root, 'Belt', 0x493d35, [0, 0.79, 0], [0.405, 0.055, 0.278]);
+    sphere(root, 'Belt_Buckle', 0xd5b66e, [0, 0.79, 0.286], [0.075, 0.052, 0.018]);
+  } else {
+    sphere(root, 'Neck_Bib', 0xf1d8b8, [0, 1.43, 0.18], [0.19, 0.18, 0.07]);
+  }
 
   const head = new THREE.Group();
   head.name = 'Head_Rig';
@@ -109,6 +130,12 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     sphere(head, 'Nose_Tip', 0xb97965, [0, 0.015, 0.37], [0.065, 0.045, 0.045]);
     sphere(head, 'Hair_Cap', colors.hair, [0, 0.49, -0.025], [0.405, 0.205, 0.35]);
     sphere(head, 'Hair_Front', colors.hair, [0, 0.43, 0.22], [0.31, 0.10, 0.15]);
+    for (const sideSign of [-1, 1]) {
+      const lock = sphere(head, 'Hair_Lock', colors.hair, [sideSign * 0.29, 0.34, 0.205], [0.105, 0.19, 0.13]);
+      lock.rotation.z = sideSign * -0.28;
+      sphere(head, 'Ear_Inner', 0xa96f60, [sideSign * 0.39, 0.14, 0.071], [0.035, 0.065, 0.018]);
+      sphere(head, 'Cheek_Blush', 0xd88d83, [sideSign * 0.245, 0.015, 0.333], [0.075, 0.035, 0.014]);
+    }
   } else {
     sphere(head, 'Muzzle', 0xe9c9a7, [0, -0.02, 0.34], [0.24, 0.16, 0.14]);
     sphere(head, 'Nose', colors.hair, [0, 0.06, 0.50], [0.06, 0.045, 0.035]);
@@ -147,6 +174,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
       sphere(head, 'Human_Iris', 0x59443a, [eyeX, 0.264, 0.375], [0.027, 0.030, 0.012]);
       pupils.push(sphere(head, 'Human_Pupil', 0x171719, [eyeX, 0.264, 0.385], [0.013, 0.018, 0.008]));
       brows.push(sphere(head, 'Human_Eyebrow', colors.hair, [eyeX, 0.345, 0.357], [0.075, 0.014, 0.014]));
+      sphere(head, 'Human_Eye_Highlight', 0xffffff, [eyeX - sideSign * 0.009, 0.273, 0.389], [0.009, 0.010, 0.006]);
     }
     sphere(head, 'Human_Smile', 0x75463f, [0, -0.105, 0.354], [0.072, 0.012, 0.012]);
   } else {
@@ -172,6 +200,10 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     shoulder.add(elbow);
     rig.push(elbow);
     capsule(elbow, 'Forearm', colors.skin, 0.22, 0.09, [0, -0.15, 0]);
+    if (isHuman) {
+      ring(shoulder, 'Sleeve_Cuff', 0xaaa4a0, 0.092, 0.018, [0, -0.345, 0]);
+      ring(elbow, 'Wrist_Cuff', 0xaaa4a0, 0.078, 0.014, [0, -0.275, 0]);
+    }
     sphere(elbow, 'Hand', colors.skin, [0, -0.31, 0.025], [0.11, 0.12, 0.11]);
     if (isHuman) {
       // Five individually modeled digits per hand, using low-poly capsules.
@@ -203,6 +235,13 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     knee.add(ankle);
     rig.push(ankle);
     sphere(ankle, 'Foot', colors.shoes, [0, -0.015, 0.13], [0.14, 0.09, 0.22]);
+    sphere(ankle, 'Shoe_Sole', 0x39343a, [0, -0.078, 0.14], [0.145, 0.025, 0.225]);
+    sphere(ankle, 'Shoe_Toe_Cap', isHuman ? 0xf4eee5 : 0x65483f, [0, 0.005, 0.265], [0.115, 0.055, 0.095]);
+    if (isHuman) {
+      for (let lace = 0; lace < 3; lace += 1) {
+        sphere(ankle, 'Shoe_Lace', 0xb9b4ae, [0, 0.045, 0.12 + lace * 0.045], [0.075, 0.009, 0.012]);
+      }
+    }
     legs.push({ hip, knee, ankle, upperLength: 0.34, lowerLength: 0.30 });
   }
 
@@ -223,7 +262,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   root.userData.photoCharacter = {
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
-    generation: 'photo-assisted-procedural-v3',
+    generation: 'photo-assisted-procedural-v4',
     faceCrop: {
       x: THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100),
       y: THREE.MathUtils.clamp(Number(framing.y ?? 13), 0, 100),
