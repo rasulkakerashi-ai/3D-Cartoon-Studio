@@ -114,7 +114,7 @@ test('scenario actor runtime creates independent character rigs and applies sepa
   const scene = new THREE.Scene();
   const source = new THREE.Group();
   source.name = 'Source';
-  const joint = new THREE.Group();
+  const joint = new THREE.Object3D();
   joint.name = 'Head_Rig';
   source.add(joint);
   const actors = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Milo', 'Nina'] });
