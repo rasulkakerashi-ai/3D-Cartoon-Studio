@@ -11,6 +11,7 @@ import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
+import { loadScenarioActorAsset } from './animation/scenarioActorAssetLoader.js';
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import './styles.css';
 
@@ -70,6 +71,8 @@ let scenarioCaptionBeat = null;
 let scenarioFaceBeat = null;
 let scenarioActorInstances = [];
 let scenarioActorTracks = [];
+const scenarioActorAssets = new Map();
+const scenarioActorAssetFiles = new Map();
 let scenarioSourceRoot = null;
 let scenarioSourceWasVisible = true;
 function clearScenarioActors() {
@@ -1053,6 +1056,74 @@ function updateScenarioCaption(time) {
   }
   caption.hidden = false;
 }
+function renderScenarioActorAssetInputs() {
+  const list = document.querySelector('#scenario-actor-assets-list');
+  const source = document.querySelector('#scenario-script').value;
+  let actors = [];
+  try {
+    actors = parseScenario(source, timelineDuration).actors;
+  } catch {
+    list.replaceChildren();
+    return;
+  }
+  const active = new Set(actors);
+  for (const actor of scenarioActorAssets.keys()) if (!active.has(actor)) {
+    scenarioActorAssets.delete(actor);
+    scenarioActorAssetFiles.delete(actor);
+  }
+  list.replaceChildren();
+  actors.forEach((actor, index) => {
+    const row = document.createElement('div');
+    row.className = 'scenario-actor-row';
+    const label = document.createElement('label');
+    label.htmlFor = 'scenario-actor-asset-' + index;
+    label.textContent = actor;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.glb,model/gltf-binary';
+    input.id = label.htmlFor;
+    input.dataset.scenarioActor = actor;
+    const note = document.createElement('small');
+    const loadedName = scenarioActorAssetFiles.get(actor);
+    note.textContent = loadedName ? 'Custom model · ' + loadedName : 'Using current character · optional custom GLB';
+    if (loadedName) note.classList.add('ready');
+    row.append(label, input, note);
+    list.append(row);
+  });
+}
+document.querySelector('#scenario-script').addEventListener('input', renderScenarioActorAssetInputs);
+document.querySelector('#scenario-actor-assets-list').addEventListener('change', async event => {
+  const input = event.target;
+  const actor = input.dataset.scenarioActor;
+  const file = input.files?.[0];
+  if (!actor || !file) return;
+  const row = input.closest('.scenario-actor-row');
+  const note = row?.querySelector('small');
+  if (note) note.textContent = 'Loading and validating ' + file.name + '…';
+  input.disabled = true;
+  try {
+    const loaded = await loadScenarioActorAsset(file);
+    scenarioActorAssets.set(actor, loaded.root);
+    scenarioActorAssetFiles.set(actor, loaded.fileName);
+    if (note) {
+      note.textContent = 'Custom model ready · ' + loaded.fileName;
+      note.classList.add('ready');
+    }
+    setStatus(actor + ' character loaded · ' + loaded.fileName);
+  } catch (error) {
+    scenarioActorAssets.delete(actor);
+    scenarioActorAssetFiles.delete(actor);
+    if (note) {
+      note.textContent = error.message + ' · using current character';
+      note.classList.remove('ready');
+    }
+    setStatus('Could not load ' + actor + ' model: ' + error.message);
+  } finally {
+    input.disabled = false;
+  }
+});
+renderScenarioActorAssetInputs();
+
 document.querySelector('#scenario-generate').addEventListener('click', () => {
   const button = document.querySelector('#scenario-generate');
   const summary = document.querySelector('#scenario-summary');
@@ -1067,6 +1138,7 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
       const instances = createScenarioActorInstances({
         scene,
         sourceRoot,
+        actorRoots: scenarioActorAssets,
         actorNames: parsed.actors
       });
       try {
@@ -1105,7 +1177,7 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     updateTimelineUI();
     summary.dataset.actorCount = String(parsed.actors.length);
     summary.dataset.actorTracks = String(scenarioActorTracks.length);
-    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · dialogue captions synchronized';
+    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · ' + scenarioActorInstances.filter(instance => scenarioActorAssets.has(instance.actor)).length + ' custom role models · dialogue captions synchronized';
     setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses' + (scenarioActorInstances.length ? ' · ' + scenarioActorInstances.length + ' independent characters' : ''));
   } catch (error) {
     summary.textContent = error.message;
