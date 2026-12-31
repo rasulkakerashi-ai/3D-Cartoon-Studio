@@ -9,6 +9,10 @@ import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose, solveRunUpperBodyPose, solveJumpUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
+import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
+import { loadScenarioActorAsset } from './animation/scenarioActorAssetLoader.js';
+import { compileScenarioCameraShots, applyScenarioCamera } from './animation/scenarioCameraDirector.js';
 import { JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import { createLocomotionDrive, advanceLocomotionDrive } from './animation/locomotionDrive.js';
 import './styles.css';
@@ -65,6 +69,58 @@ let keyframes = [];
 let autoKeyEnabled = false;
 let mediaRecorder = null;
 let recordedChunks = [];
+let activeScenario = null;
+let scenarioCaptionBeat = null;
+let scenarioFaceBeat = null;
+let scenarioActorInstances = [];
+let scenarioActorTracks = [];
+let scenarioCameraShots = [];
+const scenarioActorAssets = new Map();
+const scenarioActorAssetFiles = new Map();
+const scenarioActorAssetRequirements = new Map();
+let scenarioSourceRoot = null;
+let scenarioSourceWasVisible = true;
+function disposeScenarioActorAsset(root) {
+  if (!root) return;
+  root.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry?.dispose();
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    materials.filter(Boolean).forEach(material => {
+      for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+      material.dispose();
+    });
+  });
+}
+function pruneScenarioActorAssets(actorNames) {
+  const active = new Set(actorNames);
+  const removed = [...scenarioActorAssets.keys()].filter(actor => !active.has(actor));
+  if (removed.length) clearScenarioActors();
+  for (const actor of removed) {
+    disposeScenarioActorAsset(scenarioActorAssets.get(actor));
+    scenarioActorAssets.delete(actor);
+    scenarioActorAssetFiles.delete(actor);
+    scenarioActorAssetRequirements.delete(actor);
+  }
+}
+function clearScenarioActors() {
+  if (scenarioSourceRoot) scenarioSourceRoot.visible = scenarioSourceWasVisible;
+  disposeScenarioActorInstances(scene, scenarioActorInstances);
+  scenarioActorInstances = [];
+  scenarioActorTracks = [];
+  scenarioSourceRoot = null;
+  characterManager.setSkeletonVisible(document.querySelector('#show-skeleton').checked);
+}
+function updateScenarioCameraAt(time) {
+  const enabled = document.querySelector('#scenario-camera-director')?.checked;
+  if (!activeScenario || !enabled || !scenarioCameraShots.length) return;
+  const pose = applyScenarioCamera(camera, controls, scenarioCameraShots, time);
+  const summary = document.querySelector('#scenario-summary');
+  if (pose && summary) {
+    summary.dataset.cameraShot = pose.type;
+    summary.dataset.cameraSubject = pose.subject || '';
+  }
+}
 const history = createHistoryStack({ limit: 80 });
 let restoringHistory = false;
 
@@ -431,6 +487,9 @@ photoInput.addEventListener('change', () => {
   setStatus('Photo ready · choose Human or Animal and build');
 });
 function applyPhotoCharacter(next, file) {
+  clearScenarioActors();
+  activeScenario = null;
+  scenarioCaptionBeat = null;
   activePhotoFile = file;
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
@@ -740,7 +799,10 @@ function saveProject() {
     expression: document.querySelector('[data-expression].active')?.dataset.expression || 'neutral',
     autoKeyEnabled,
     stage: stageController.getState(),
-    characterSource: document.querySelector('#model-source').textContent
+    characterSource: document.querySelector('#model-source').textContent,
+    scenario: activeScenario,
+    scenarioCameraDirector: document.querySelector('#scenario-camera-director').checked,
+    scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles)
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
   setStatus('Project saved · ' + keyframes.length + ' keyframes');
@@ -771,6 +833,7 @@ function loadProject(project) {
     const root = frame.root && Array.isArray(frame.root.position) && frame.root.position.length === 3 && frame.root.position.every(Number.isFinite) && Number.isFinite(frame.root.yaw) ? { position: frame.root.position, yaw: frame.root.yaw } : readRootTransform();
     return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, root, interpolation };
   }).sort((a, b) => a.time - b.time);
+  clearScenarioActors();
   keyframes = restored;
   timelineTime = THREE.MathUtils.clamp(Number(project.timelineTime) || 0, 0, timelineDuration);
   renderKeyframeMarkers();
@@ -786,12 +849,57 @@ function loadProject(project) {
   }
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
   if (project.stage && typeof project.stage === 'object') stageController.applyState(project.stage);
+  activeScenario = project.scenario?.beats?.length ? project.scenario : null;
+  if (typeof project.scenarioCameraDirector === 'boolean') document.querySelector('#scenario-camera-director').checked = project.scenarioCameraDirector;
+  scenarioCameraShots = activeScenario ? compileScenarioCameraShots(activeScenario, activeScenario.actors || []) : [];
+  for (const [actor, root] of scenarioActorAssets) {
+    if (project.scenarioActorAssets?.[actor] !== scenarioActorAssetFiles.get(actor)) {
+      disposeScenarioActorAsset(root);
+      scenarioActorAssets.delete(actor);
+      scenarioActorAssetFiles.delete(actor);
+    }
+  }
+  scenarioActorAssetRequirements.clear();
+  for (const [actor, fileName] of Object.entries(project.scenarioActorAssets || {})) {
+    if (typeof fileName === 'string' && fileName) scenarioActorAssetRequirements.set(actor, fileName);
+  }
+  if (activeScenario) {
+    document.querySelector('#scenario-script').value = activeScenario.source || '';
+    document.querySelector('#scenario-summary').textContent = activeScenario.beats.length + ' scene beats restored · ' + (activeScenario.actors?.length || 0) + ' character roles';
+  } else {
+    document.querySelector('#scenario-summary').textContent = 'No scenario loaded';
+    document.querySelector('#scenario-script').value = '';
+  }
+  renderScenarioActorAssetInputs();
+  scenarioCaptionBeat = null;
   autoKeyEnabled = Boolean(project.autoKeyEnabled);
   document.querySelector('#auto-key').checked = autoKeyEnabled;
   isPlaying = false;
   document.querySelector('#play-toggle').textContent = '▶';
   applyPoseAt(timelineTime);
   updateTimelineUI();
+  if (activeScenario?.actors?.length > 1) {
+    const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => !scenarioActorAssets.has(actor));
+    if (missingRoleAssets.length) {
+      setStatus('Project opened · reselect custom GLB models for: ' + missingRoleAssets.map(([actor]) => actor).join(', ') + ' · then generate scenario');
+      return;
+    }
+    const restoredTime = timelineTime;
+    document.querySelector('#scenario-generate').click();
+    if (scenarioActorInstances.length) {
+      timelineTime = restoredTime;
+      isPlaying = false;
+      document.querySelector('#play-toggle').textContent = '▶';
+      applyPoseAt(timelineTime);
+      updateTimelineUI();
+      setStatus('Project opened · ' + scenarioActorInstances.length + ' independent scenario characters restored');
+      return;
+    }
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
+    setStatus('Project opened · multi-character scene needs scenario regeneration');
+    return;
+  }
   setStatus('Project opened · ' + keyframes.length + ' keyframes restored');
 }
 document.querySelector('#save-project').addEventListener('click', saveProject);
@@ -950,12 +1058,221 @@ function applyPoseAt(time) {
     syncRootControls();
   }
   if (selectedJoint) showJoint(selectedJoint);
+  scenarioActorInstances.forEach(instance => {
+    const track = scenarioActorTracks.find(item => item.actor === instance.actor);
+    const ownBeat = activeScenario?.beats.find(item =>
+      time >= item.start && time <= item.end && item.actor === instance.actor
+    );
+    const addressedBeat = activeScenario?.beats.find(item =>
+      time >= item.start && time <= item.end && item.target === instance.actor
+    );
+    const beat = ownBeat || addressedBeat;
+    const transitionStart = beat?.start ?? time;
+    const previousBeat = activeScenario?.beats
+      .filter(item => item.actor === instance.actor && item !== beat && item.end <= transitionStart)
+      .sort((a, b) => b.end - a.end)[0];
+    applyScenarioActorAnimation(
+      instance,
+      ownBeat ? beat?.action : (addressedBeat ? 'look' : 'idle'),
+      time,
+      beat?.start || 0,
+      previousBeat?.action || null,
+      previousBeat?.start || 0
+    );
+    if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
+    applyScenarioActorFace(instance, beat?.emotion || 'neutral', Boolean(ownBeat?.dialogue), time);
+  });
+  const activeClipInstances = scenarioActorInstances.filter(instance => instance.activeAnimationClip);
+  const scenarioSummary = document.querySelector('#scenario-summary');
+  if (scenarioSummary) {
+    scenarioSummary.dataset.activeImportedClips = String(activeClipInstances.reduce(
+      (count, instance) => count + (instance.activeAnimationClips?.length || (instance.activeAnimationClip ? 1 : 0)), 0
+    ));
+    scenarioSummary.dataset.activeImportedClipActors = activeClipInstances
+      .map(instance => instance.actor + ':' + (instance.activeAnimationClips?.map(clip => clip.name).join('+') || instance.activeAnimationClip.name))
+      .join(',');
+  }
 }
 document.querySelector('#auto-key').addEventListener('change', event => {
   autoKeyEnabled = event.target.checked;
   setStatus(autoKeyEnabled ? 'Auto Key enabled · joint edits are recorded at the playhead' : 'Auto Key disabled');
 });
 addKeyframeButton.addEventListener('click', addKeyframe);
+function updateScenarioCaption(time) {
+  const caption = document.querySelector('#scenario-caption');
+  if (!caption || !activeScenario) {
+    if (caption) caption.hidden = true;
+    scenarioCaptionBeat = null;
+    scenarioFaceBeat = null;
+    return;
+  }
+  const beat = activeScenario.beats.find(item => time >= item.start && time <= item.end);
+  if (scenarioFaceBeat !== beat) {
+    setExpression(beat?.emotion || 'neutral', { silent: true });
+    scenarioFaceBeat = beat || null;
+  }
+  scenarioActorInstances.forEach(instance => {
+    const actorBeat = activeScenario.beats.find(item =>
+      time >= item.start && time <= item.end &&
+      (item.actor === instance.actor || item.target === instance.actor)
+    );
+    const speaking = Boolean(actorBeat?.actor === instance.actor && actorBeat?.dialogue);
+    applyScenarioActorFace(instance, actorBeat?.emotion || 'neutral', speaking, time);
+  });
+  if (!beat?.dialogue) {
+    caption.hidden = true;
+    scenarioCaptionBeat = null;
+    return;
+  }
+  if (scenarioCaptionBeat !== beat) {
+    caption.replaceChildren();
+    if (beat.speaker) {
+      const speaker = document.createElement('strong');
+      speaker.textContent = beat.speaker;
+      caption.append(speaker);
+    }
+    caption.append(document.createTextNode(beat.dialogue));
+    scenarioCaptionBeat = beat;
+  }
+  caption.hidden = false;
+}
+function renderScenarioActorAssetInputs() {
+  const list = document.querySelector('#scenario-actor-assets-list');
+  const source = document.querySelector('#scenario-script').value;
+  let actors = [];
+  try {
+    actors = parseScenario(source, timelineDuration).actors;
+  } catch {
+    list.replaceChildren();
+    return;
+  }
+  list.replaceChildren();
+  actors.forEach((actor, index) => {
+    const row = document.createElement('div');
+    row.className = 'scenario-actor-row';
+    const label = document.createElement('label');
+    label.htmlFor = 'scenario-actor-asset-' + index;
+    label.textContent = actor;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.glb,model/gltf-binary';
+    input.id = label.htmlFor;
+    input.dataset.scenarioActor = actor;
+    const note = document.createElement('small');
+    const loadedName = scenarioActorAssetFiles.get(actor);
+    const requiredName = scenarioActorAssetRequirements.get(actor);
+    note.textContent = loadedName ? 'Custom model · ' + loadedName : requiredName ? 'Re-select required model · ' + requiredName : 'Using current character · optional custom GLB';
+    if (loadedName) note.classList.add('ready');
+    row.append(label, input, note);
+    list.append(row);
+  });
+}
+document.querySelector('#scenario-script').addEventListener('input', renderScenarioActorAssetInputs);
+document.querySelector('#scenario-actor-assets-list').addEventListener('change', async event => {
+  const input = event.target;
+  const actor = input.dataset.scenarioActor;
+  const file = input.files?.[0];
+  if (!actor || !file) return;
+  const row = input.closest('.scenario-actor-row');
+  const note = row?.querySelector('small');
+  if (note) note.textContent = 'Loading and validating ' + file.name + '…';
+  input.disabled = true;
+  try {
+    const loaded = await loadScenarioActorAsset(file);
+    clearScenarioActors();
+    const previousRoot = scenarioActorAssets.get(actor);
+    scenarioActorAssets.set(actor, loaded.root);
+    scenarioActorAssetFiles.set(actor, loaded.fileName);
+    if (previousRoot && previousRoot !== loaded.root) disposeScenarioActorAsset(previousRoot);
+    scenarioActorAssetRequirements.delete(actor);
+    if (note) {
+      note.textContent = 'Custom model ready · ' + loaded.fileName + ' · ' + loaded.clipCount + ' animation clip' + (loaded.clipCount === 1 ? '' : 's');
+      note.classList.add('ready');
+    }
+    setStatus(actor + ' character loaded · ' + loaded.fileName + (loaded.clipCount ? ' · ' + loaded.clipCount + ' imported animation clips' : ' · procedural animation fallback'));
+  } catch (error) {
+    scenarioActorAssets.delete(actor);
+    scenarioActorAssetFiles.delete(actor);
+    if (note) {
+      note.textContent = error.message + ' · using current character';
+      note.classList.remove('ready');
+    }
+    setStatus('Could not load ' + actor + ' model: ' + error.message);
+  } finally {
+    input.disabled = false;
+  }
+});
+renderScenarioActorAssetInputs();
+
+document.querySelector('#scenario-generate').addEventListener('click', () => {
+  const button = document.querySelector('#scenario-generate');
+  const summary = document.querySelector('#scenario-summary');
+  try {
+    const source = document.querySelector('#scenario-script').value;
+    const parsed = parseScenario(source, timelineDuration);
+    const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => parsed.actors.includes(actor) && !scenarioActorAssets.has(actor));
+    if (missingRoleAssets.length) throw new Error('Re-select the saved GLB character models for: ' + missingRoleAssets.map(([actor]) => actor).join(', '));
+    pruneScenarioActorAssets(parsed.actors);
+    clearScenarioActors();
+    const nodes = rigNodes();
+    let frames;
+    if (parsed.actors.length > 1) {
+      const sourceRoot = characterManager.root;
+      const instances = createScenarioActorInstances({
+        scene,
+        sourceRoot,
+        actorRoots: scenarioActorAssets,
+        actorNames: parsed.actors
+      });
+      try {
+        const tracks = compileScenarioTracks(parsed, instances.map(instance => ({
+          actor: instance.actor,
+          nodes: instance.nodes,
+          basePose: instance.basePose,
+          baseRoot: { position: [0, 0, 0], yaw: 0 }
+        })));
+        if (tracks.some(track => !track.frames.length)) throw new Error('Every scenario role needs an animatable action or interaction.');
+        scenarioActorInstances = instances;
+        scenarioActorTracks = tracks;
+        scenarioSourceRoot = sourceRoot;
+        scenarioSourceWasVisible = sourceRoot.visible;
+        sourceRoot.visible = false;
+        characterManager.setSkeletonVisible(false);
+        frames = tracks[0].frames;
+      } catch (error) {
+        disposeScenarioActorInstances(scene, instances);
+        throw error;
+      }
+    } else {
+      frames = compileScenario(parsed, nodes, capturePose(), readRootTransform());
+    }
+    checkpointHistory();
+    activeScenario = parsed;
+    scenarioCameraShots = compileScenarioCameraShots(parsed, parsed.actors);
+    scenarioCaptionBeat = null;
+    keyframes = frames;
+    timelineTime = 0;
+    currentAction = 'idle';
+    elapsed = 0;
+    isPlaying = true;
+    document.querySelector('#play-toggle').textContent = 'Ⅱ';
+    renderKeyframeMarkers();
+    applyPoseAt(0);
+    updateTimelineUI();
+    summary.dataset.actorCount = String(parsed.actors.length);
+    summary.dataset.actorTracks = String(scenarioActorTracks.length);
+    const customRoleCount = scenarioActorInstances.filter(instance => scenarioActorAssets.has(instance.actor)).length;
+    const importedClipCount = scenarioActorInstances.reduce((count, instance) => count + (instance.animationClips?.length || 0), 0);
+    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · ' + customRoleCount + ' custom role model' + (customRoleCount === 1 ? '' : 's') + ' · ' + importedClipCount + ' imported animation clip' + (importedClipCount === 1 ? '' : 's') + ' · dialogue captions synchronized';
+    setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses' + (scenarioActorInstances.length ? ' · ' + scenarioActorInstances.length + ' independent characters' : ''));
+  } catch (error) {
+    summary.textContent = error.message;
+    setStatus('Scenario generation failed: ' + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 deleteKeyframeButton.addEventListener('click', deleteKeyframe);
 document.querySelector('#interpolation-mode').addEventListener('change', event => {
   const frame = selectedKeyframe();
@@ -971,12 +1288,14 @@ timelineScrubber.addEventListener('input', () => {
   document.querySelector('#play-toggle').textContent = '▶';
   timelineTime = Number(timelineScrubber.value);
   applyPoseAt(timelineTime);
+  updateScenarioCaption(timelineTime);
+  updateScenarioCameraAt(timelineTime);
   updateTimelineUI();
 });
 renderKeyframeMarkers();
 updateTimelineUI();
 document.querySelector('#show-skeleton').addEventListener('change', event => {
-  characterManager.setSkeletonVisible(event.target.checked);
+  characterManager.setSkeletonVisible(event.target.checked && !scenarioActorInstances.length);
   setStatus(event.target.checked ? 'Skeleton overlay enabled' : 'Skeleton overlay hidden');
 });
 
@@ -989,9 +1308,11 @@ const expressions = {
   neutral: { mouth: [1, 1, 1], eyeY: 1, browY: 0, ear: 0 },
   happy: { mouth: [1.28, 2, 1.2], eyeY: 0.88, browY: -0.08, ear: -0.10 },
   curious: { mouth: [0.61, 2.14, 1.2], eyeY: 1.16, browY: 0.13, ear: 0.13 },
-  sad: { mouth: [0.94, 0.71, 1], eyeY: 0.9, browY: 0.20, ear: 0.18 }
+  sad: { mouth: [0.94, 0.71, 1], eyeY: 0.9, browY: 0.20, ear: 0.18 },
+  angry: { mouth: [1.12, 1.25, 1.05], eyeY: 0.78, browY: -0.28, ear: -0.12 },
+  surprised: { mouth: [0.78, 2.45, 1.1], eyeY: 1.28, browY: 0.25, ear: 0.20 }
 };
-function setExpression(name) {
+function setExpression(name, { silent = false } = {}) {
   currentExpression = expressions[name] ? name : 'neutral';
   const expression = expressions[currentExpression];
   if (animatedParts.mouth) {
@@ -1017,7 +1338,7 @@ function setExpression(name) {
   document.querySelectorAll('[data-expression]').forEach(button =>
     button.classList.toggle('active', button.dataset.expression === currentExpression)
   );
-  setStatus(`Character expression: ${currentExpression}`);
+  if (!silent) setStatus(`Character expression: ${currentExpression}`);
 }
 document.querySelectorAll('[data-expression]').forEach(button =>
   button.addEventListener('click', () => setExpression(button.dataset.expression))
@@ -1070,12 +1391,25 @@ function setCameraView(view) {
   camera.position.copy(position);
   camera.position.z += walkCameraOffsetZ;
   controls.target.set(0, 1.25, walkCameraOffsetZ);
+  const directorToggle = document.querySelector('#scenario-camera-director');
+  if (directorToggle) directorToggle.checked = false;
   controls.update();
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
   setStatus(`Camera view: ${view}`);
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setCameraView(button.dataset.view)));
 document.querySelector('#reset-camera').addEventListener('click', () => setCameraView('perspective'));
+document.querySelector('#scenario-camera-director').addEventListener('change', event => {
+  if (event.target.checked) updateScenarioCameraAt(timelineTime);
+  else setStatus('Director camera paused · manual camera control enabled');
+});
+controls.addEventListener('start', () => {
+  const directorToggle = document.querySelector('#scenario-camera-director');
+  if (activeScenario && directorToggle?.checked) {
+    directorToggle.checked = false;
+    setStatus('Director camera paused · manual camera control enabled');
+  }
+});
 document.querySelector('#play-toggle').addEventListener('click', event => {
   isPlaying = !isPlaying;
   event.currentTarget.textContent = isPlaying ? 'Ⅱ' : '▶';
@@ -1096,6 +1430,7 @@ document.querySelector('#stop-button').addEventListener('click', () => {
   resetWalkRootMotion();
   timelineTime = 0;
   applyPoseAt(timelineTime);
+  updateScenarioCameraAt(timelineTime);
   updateTimelineUI();
   characterManager.restart();
   document.querySelector('#play-toggle').textContent = '▶';
@@ -1115,6 +1450,9 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   if (!selectedFiles.length) return;
   try {
     await characterManager.loadFiles(selectedFiles);
+    clearScenarioActors();
+    activeScenario = null;
+    scenarioCaptionBeat = null;
     setStatus(`Imported ${characterManager.fileName} · ${characterManager.boneCount} bones · ${characterManager.clips.length} animation clip(s)`);
   } catch (error) {
     console.error(error);
@@ -1175,6 +1513,20 @@ function animate() {
     if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
+  const speakingBeat = activeScenario?.beats.find(item =>
+    timelineTime >= item.start && timelineTime <= item.end && item.dialogue
+  );
+  updateScenarioCaption(timelineTime);
+  if (animatedParts.mouth) {
+    animatedParts.mouth.userData.baseScale ??= animatedParts.mouth.scale.toArray();
+    const expressionMouth = (expressions[currentExpression] || expressions.neutral).mouth;
+    const speechPulse = speakingBeat ? 1 + Math.abs(Math.sin(elapsed * 13.5)) * 0.2 : 1;
+    animatedParts.mouth.scale.set(
+      animatedParts.mouth.userData.baseScale[0] * expressionMouth[0],
+      animatedParts.mouth.userData.baseScale[1] * expressionMouth[1] * speechPulse,
+      animatedParts.mouth.userData.baseScale[2] * expressionMouth[2]
+    );
+  }
   if (!characterManager.isImported && isPlaying && !keyframes.length) {
     const walking = locomotionMoving;
     const runWeight = locomotionDrive.runBlend;
@@ -1287,6 +1639,7 @@ function animate() {
     });
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
+  updateScenarioCameraAt(timelineTime);
   controls.update();
   renderer.render(scene, camera);
   updateTimelineUI();
