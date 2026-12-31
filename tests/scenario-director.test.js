@@ -8,7 +8,7 @@ test('parses Persian and English scene beats with inferred actions and dialogue'
   assert.deepEqual(scene.beats.map(beat => beat.action), ['walk', 'wave', 'jump']);
   assert.equal(scene.beats[1].speaker, 'Milo');
   assert.equal(scene.beats[1].dialogue, 'Hello!');
-  const emotional = parseScenario('0-2 | walk | Milo smiles and waves\\n2-4 | talk | Milo: I am sad today\\n4-6 | jump | Milo is surprised');
+  const emotional = parseScenario('0-2 | walk | Milo smiles and waves\n2-4 | talk | Milo: I am sad today\n4-6 | jump | Milo is surprised');
   assert.deepEqual(emotional.beats.map(beat => beat.emotion), ['happy', 'sad', 'surprised']);
   const persian = parseScenario('خرگوش وارد می‌شود و راه می‌رود؛ سپس دست تکان می‌دهد؛ بعد می‌پرد');
   assert.equal(persian.beats.length, 3);
