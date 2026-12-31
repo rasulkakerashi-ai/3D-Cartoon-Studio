@@ -11,6 +11,7 @@ import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import { createLocomotionDrive, advanceLocomotionDrive } from './animation/locomotionDrive.js';
+import { createScenarioDirector, parseScenario } from './scenario/scenarioDirector.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
@@ -740,7 +741,8 @@ function saveProject() {
     expression: document.querySelector('[data-expression].active')?.dataset.expression || 'neutral',
     autoKeyEnabled,
     stage: stageController.getState(),
-    characterSource: document.querySelector('#model-source').textContent
+    characterSource: document.querySelector('#model-source').textContent,
+    scenarioScript: document.querySelector('#scenario-script').value
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
   setStatus('Project saved · ' + keyframes.length + ' keyframes');
@@ -785,6 +787,9 @@ function loadProject(project) {
     document.querySelectorAll('[data-action]').forEach(button => button.classList.toggle('active', button.dataset.action === currentAction));
   }
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
+  document.querySelector('#scenario-script').value = typeof project.scenarioScript === 'string' ? project.scenarioScript : '';
+  if (project.scenarioScript) parseScenarioFromUI();
+  else clearScenarioUI();
   if (project.stage && typeof project.stage === 'object') stageController.applyState(project.stage);
   autoKeyEnabled = Boolean(project.autoKeyEnabled);
   document.querySelector('#auto-key').checked = autoKeyEnabled;
@@ -1047,7 +1052,148 @@ function setQuality(next) {
 }
 document.querySelectorAll('[data-quality]').forEach(button => button.addEventListener('click', () => setQuality(button.dataset.quality)));
 let actionStartedAt = 0;
+const scenarioDirector = createScenarioDirector();
+let parsedScenario = null;
+let scenarioPlaying = false;
+function clearScenarioUI() {
+  parsedScenario = null;
+  scenarioDirector.stop();
+  document.querySelector('#scenario-beats').replaceChildren();
+  document.querySelector('#scenario-status').textContent = 'Paste a screenplay or load the sample, then convert it.';
+  document.querySelector('#scenario-play').disabled = true;
+  document.querySelector('#scenario-stop').disabled = true;
+  document.querySelector('#scenario-caption').hidden = true;
+}
+function renderScenarioBeats() {
+  const list = document.querySelector('#scenario-beats');
+  list.replaceChildren();
+  parsedScenario.beats.forEach((beat, index) => {
+    const row = document.createElement('div');
+    row.className = 'scenario-beat';
+    row.dataset.beatId = String(beat.id);
+    const number = document.createElement('span');
+    number.className = 'scenario-beat-index';
+    number.textContent = String(index + 1).padStart(2, '0');
+    const content = document.createElement('span');
+    const heading = document.createElement('b');
+    heading.textContent = beat.kind === 'dialogue'
+      ? beat.character + ' · DIALOGUE'
+      : beat.character + ' · ' + beat.action.toUpperCase();
+    const detail = document.createElement('small');
+    detail.textContent = (beat.text || beat.action).slice(0, 100) + ' · ' + beat.duration.toFixed(1) + 's';
+    content.append(heading, detail);
+    row.append(number, content);
+    list.append(row);
+  });
+}
+function parseScenarioFromUI() {
+  const status = document.querySelector('#scenario-status');
+  try {
+    parsedScenario = parseScenario(document.querySelector('#scenario-script').value);
+    scenarioDirector.load(parsedScenario);
+    renderScenarioBeats();
+    document.querySelector('#scenario-play').disabled = false;
+    document.querySelector('#scenario-stop').disabled = true;
+    const warningText = parsedScenario.warnings.length ? ' · ' + parsedScenario.warnings.length + ' warning(s)' : '';
+    status.textContent = parsedScenario.scenes.length + ' scene(s) · ' + parsedScenario.beats.length +
+      ' animation beat(s) · ' + parsedScenario.duration.toFixed(1) + ' seconds' + warningText;
+    setStatus('Scenario converted into ' + parsedScenario.beats.length + ' animation beats');
+    return true;
+  } catch (error) {
+    parsedScenario = null;
+    scenarioDirector.stop();
+    document.querySelector('#scenario-play').disabled = true;
+    document.querySelector('#scenario-stop').disabled = true;
+    status.textContent = error.message;
+    setStatus('Scenario conversion needs attention');
+    return false;
+  }
+}
+function speakScenarioDialogue(beat) {
+  if (!beat.dialogue && beat.kind !== 'dialogue') return;
+  if (!document.querySelector('#scenario-speak').checked || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(beat.text);
+  const identity = [...beat.character].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  utterance.pitch = 0.82 + (identity % 42) / 100;
+  utterance.rate = 0.94 + (identity % 15) / 100;
+  utterance.lang = /[\u0600-\u06FF]/.test(beat.text) ? 'fa-IR' : 'en-US';
+  const voices = window.speechSynthesis.getVoices();
+  const voice = voices.find(item => item.lang.toLowerCase().startsWith(utterance.lang.slice(0, 2)));
+  if (voice) utterance.voice = voice;
+  window.speechSynthesis.speak(utterance);
+}
+function activateScenarioBeat(beat, index) {
+  const previousAction = currentAction;
+  if (beat.action === 'jump' && ['walk', 'run'].includes(previousAction)) {
+    resetWalkRootMotion();
+    locomotionDrive = createLocomotionDrive();
+  }
+  if (['walk', 'run'].includes(beat.action) && !['walk', 'run'].includes(previousAction)) resetWalkRootMotion();
+  currentAction = beat.action;
+  actionStartedAt = elapsed;
+  setExpression(beat.expression);
+  document.querySelectorAll('[data-action]').forEach(item =>
+    item.classList.toggle('active', item.dataset.action === currentAction));
+  document.querySelectorAll('.scenario-beat').forEach((item, itemIndex) =>
+    item.classList.toggle('active', itemIndex === index));
+  const caption = document.querySelector('#scenario-caption');
+  caption.textContent = beat.kind === 'dialogue'
+    ? beat.character + ': ' + beat.text
+    : beat.character + ' · ' + beat.action.toUpperCase();
+  caption.hidden = false;
+  speakScenarioDialogue(beat);
+  document.querySelector('#scenario-status').textContent =
+    'Scene ' + beat.sceneId + ' · Beat ' + (index + 1) + '/' + parsedScenario.beats.length +
+    ' · ' + beat.action + ' · ' + beat.duration.toFixed(1) + 's';
+}
+function stopScenarioPlayback(resetAction = true) {
+  scenarioPlaying = false;
+  scenarioDirector.stop();
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  document.querySelector('#scenario-play').disabled = !parsedScenario;
+  document.querySelector('#scenario-stop').disabled = true;
+  if (resetAction) {
+    currentAction = 'idle';
+    document.querySelectorAll('[data-action]').forEach(item => item.classList.toggle('active', item.dataset.action === 'idle'));
+  }
+  document.querySelector('#scenario-caption').hidden = true;
+}
+function playScenario() {
+  if (!parsedScenario && !parseScenarioFromUI()) return;
+  const state = scenarioDirector.play();
+  if (!state.beat) return;
+  scenarioPlaying = true;
+  isPlaying = true;
+  document.querySelector('#play-toggle').textContent = 'Ⅱ';
+  document.querySelector('#scenario-play').disabled = true;
+  document.querySelector('#scenario-stop').disabled = false;
+  activateScenarioBeat(state.beat, state.index);
+  setStatus('Scenario playback started');
+}
+document.querySelector('#scenario-sample').addEventListener('click', () => {
+  document.querySelector('#scenario-script').value = `[SCENE: Forest path]
+[CHARACTER: MILO]
+[ACTION: walk]
+Milo walks along the forest path, looking around.
+
+MILO
+(cheerfully)
+I wonder what is beyond those trees!
+
+[ACTION: jump]
+Milo jumps over a small stream.
+
+[EXPRESSION: happy]
+MILO
+We made it!`;
+  parseScenarioFromUI();
+});
+document.querySelector('#scenario-parse').addEventListener('click', parseScenarioFromUI);
+document.querySelector('#scenario-play').addEventListener('click', playScenario);
+document.querySelector('#scenario-stop').addEventListener('click', () => stopScenarioPlayback(true));
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
+  if (scenarioPlaying) stopScenarioPlayback(false);
   const nextAction = button.dataset.action;
   if (nextAction === 'jump' && ['walk', 'run'].includes(currentAction)) {
     resetWalkRootMotion();
@@ -1138,6 +1284,19 @@ function animate() {
       timelineTime = (timelineTime + delta) % timelineDuration;
       if (keyframes.length) applyPoseAt(timelineTime);
       updateTimelineUI();
+    }
+  }
+  if (scenarioPlaying && isPlaying) {
+    const scenarioState = scenarioDirector.update(delta);
+    if (scenarioState.changed && scenarioState.beat) activateScenarioBeat(scenarioState.beat, scenarioState.index);
+    if (scenarioState.finished) {
+      scenarioPlaying = false;
+      currentAction = 'idle';
+      document.querySelectorAll('[data-action]').forEach(item => item.classList.toggle('active', item.dataset.action === 'idle'));
+      document.querySelector('#scenario-play').disabled = false;
+      document.querySelector('#scenario-stop').disabled = true;
+      document.querySelector('#scenario-status').textContent = 'Scenario playback complete · ' + parsedScenario.beats.length + ' beats';
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     }
   }
   const jumpProgress = currentAction === 'jump' ? (elapsed - actionStartedAt) / JUMP_DURATION : 0;
