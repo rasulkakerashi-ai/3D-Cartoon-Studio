@@ -823,6 +823,13 @@ function loadProject(project) {
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
   if (project.stage && typeof project.stage === 'object') stageController.applyState(project.stage);
   activeScenario = project.scenario?.beats?.length ? project.scenario : null;
+  for (const [actor, root] of scenarioActorAssets) {
+    if (project.scenarioActorAssets?.[actor] !== scenarioActorAssetFiles.get(actor)) {
+      disposeScenarioActorAsset(root);
+      scenarioActorAssets.delete(actor);
+      scenarioActorAssetFiles.delete(actor);
+    }
+  }
   scenarioActorAssetRequirements.clear();
   for (const [actor, fileName] of Object.entries(project.scenarioActorAssets || {})) {
     if (typeof fileName === 'string' && fileName) scenarioActorAssetRequirements.set(actor, fileName);
@@ -1092,7 +1099,10 @@ function renderScenarioActorAssetInputs() {
     return;
   }
   const active = new Set(actors);
-  for (const actor of scenarioActorAssets.keys()) if (!active.has(actor)) {
+  const removedAssets = [...scenarioActorAssets.keys()].filter(actor => !active.has(actor));
+  if (removedAssets.length) clearScenarioActors();
+  for (const actor of removedAssets) {
+    disposeScenarioActorAsset(scenarioActorAssets.get(actor));
     scenarioActorAssets.delete(actor);
     scenarioActorAssetFiles.delete(actor);
     scenarioActorAssetRequirements.delete(actor);
