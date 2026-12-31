@@ -1117,10 +1117,18 @@ function animate() {
     // Express the same subtle weight shift through the upper-body pivot.
     characterRoot.rotation.y = 0;
     const idleSway = Math.sin(elapsed * 0.65) * 0.018;
-    animatedParts.torsoRig.rotation.y = walking ? bodyPose.yaw : idleSway;
-    animatedParts.torsoRig.rotation.z = walking ? bodyPose.roll : 0;
-    animatedParts.torsoRig.scale.y = 1 + (walking ? bodyPose.compression : breath * 0.012);
-    animatedParts.body.scale.y = animatedParts.bodyBaseScaleY;
+    if (animatedParts.torsoRig) {
+      animatedParts.torsoRig.rotation.y = walking ? bodyPose.yaw : idleSway;
+      animatedParts.torsoRig.rotation.z = walking ? bodyPose.roll : 0;
+      animatedParts.torsoRig.scale.y = 1 + (walking ? bodyPose.compression : breath * 0.012);
+      animatedParts.body.scale.y = animatedParts.bodyBaseScaleY;
+    } else if (animatedParts.body) {
+      // Photo-built rigs expose a body mesh rather than Milo's torso pivot.
+      // Keep their existing rig valid and apply a conservative local fallback.
+      animatedParts.body.rotation.y = walking ? bodyPose.yaw : idleSway;
+      animatedParts.body.rotation.z = walking ? bodyPose.roll : 0;
+      animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + (walking ? bodyPose.compression : breath * 0.012));
+    }
     const headPose = solveHeadExpression(elapsed, walking, phase);
     animatedParts.head.rotation.x = headPose.pitch;
     animatedParts.head.rotation.y = headPose.yaw;
