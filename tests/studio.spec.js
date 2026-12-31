@@ -383,6 +383,15 @@ test('scenario director assigns a distinct GLB model to an individual character 
   await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
   await expect(page.locator('#scenario-summary')).toContainText('1 custom role model ·');
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const projectDownload = await downloadPromise;
+  const projectPath = await projectDownload.path();
+  await page.reload();
+  await page.locator('#project-file').setInputFiles(projectPath);
+  await expect(page.locator('#status-message')).toContainText('reselect custom GLB models for: Nina');
+  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('Re-select required model · nina.glb');
 });
 
 test('studio stage settings are included in saved project data', async ({ page }) => {
