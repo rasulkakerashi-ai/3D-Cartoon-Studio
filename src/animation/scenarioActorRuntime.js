@@ -4,6 +4,7 @@ import { getScenarioActorPlacement } from './scenarioDirector.js';
 import { sampleDialogueViseme } from './dialogueViseme.js';
 
 const PROCEDURAL_RIG_NAME = /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 function collectRigNodes(root) {
   const nodes = [];
