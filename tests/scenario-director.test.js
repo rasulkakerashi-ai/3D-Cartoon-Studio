@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
+import { loadScenarioActorAsset } from '../src/animation/scenarioActorAssetLoader.js';
 
 test('parses Persian and English scene beats with inferred actions and dialogue', () => {
   const scene = parseScenario('0-3 | walk | Narrator: Milo enters the room\n3-6 | wave | Milo: Hello!\n6-10 | jump');
@@ -114,4 +115,80 @@ test('scenario actor runtime creates independent character rigs and applies sepa
   assert.ok(Math.abs(actors[1].nodes[0].rotation.x) < 1e-10);
   disposeScenarioActorInstances(scene, actors);
   assert.equal(scene.children.length, 0);
+});
+
+test('scenario roles can use different source character assets', () => {
+  const scene = new THREE.Scene();
+  const defaultSource = new THREE.Group();
+  const miloSource = new THREE.Group();
+  const ninaSource = new THREE.Group();
+  const miloJoint = new THREE.Group();
+  const ninaJoint = new THREE.Group();
+  miloJoint.name = 'Head_Rig';
+  ninaJoint.name = 'Head_Rig';
+  miloSource.name = 'MiloModel';
+  ninaSource.name = 'NinaModel';
+  miloSource.add(miloJoint);
+  ninaSource.add(ninaJoint);
+  const actors = createScenarioActorInstances({
+    scene,
+    sourceRoot: defaultSource,
+    actorRoots: new Map([['Milo', miloSource], ['Nina', ninaSource]]),
+    actorNames: ['Milo', 'Nina']
+  });
+  assert.equal(actors[0].sourceRoot, miloSource);
+  assert.equal(actors[1].sourceRoot, ninaSource);
+  assert.notEqual(actors[0].root.name, actors[1].root.name);
+  assert.notEqual(actors[0].nodes[0].uuid, actors[1].nodes[0].uuid);
+  disposeScenarioActorInstances(scene, actors);
+});
+
+test('scenario actor asset loader accepts a valid portable GLB and normalizes its size', async () => {
+  const positions = Buffer.from(new Float32Array([
+    -0.5, 0, 0,
+    0.5, 0, 0,
+    0, 1, 0
+  ]).buffer);
+  const json = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: 'RoleMesh', mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ byteLength: positions.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
+    accessors: [{
+      bufferView: 0,
+      componentType: 5126,
+      count: 3,
+      type: 'VEC3',
+      min: [-0.5, 0, 0],
+      max: [0.5, 1, 0]
+    }]
+  };
+  let jsonChunk = Buffer.from(JSON.stringify(json));
+  const jsonPadding = (4 - jsonChunk.length % 4) % 4;
+  jsonChunk = Buffer.concat([jsonChunk, Buffer.alloc(jsonPadding, 0x20)]);
+  const binPadding = (4 - positions.length % 4) % 4;
+  const binChunk = Buffer.concat([positions, Buffer.alloc(binPadding)]);
+  const totalLength = 12 + 8 + jsonChunk.length + 8 + binChunk.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(totalLength, 8);
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(jsonChunk.length, 0);
+  jsonHeader.writeUInt32LE(0x4e4f534a, 4);
+  const binHeader = Buffer.alloc(8);
+  binHeader.writeUInt32LE(binChunk.length, 0);
+  binHeader.writeUInt32LE(0x004e4942, 4);
+  const glb = new Blob([header, jsonHeader, jsonChunk, binHeader, binChunk], { type: 'model/gltf-binary' });
+  Object.defineProperty(glb, 'name', { value: 'nina.glb' });
+  const loaded = await loadScenarioActorAsset(glb);
+  assert.equal(loaded.fileName, 'nina.glb');
+  assert.equal(loaded.root.name, 'nina');
+  const bounds = new THREE.Box3().setFromObject(loaded.root);
+  const size = bounds.getSize(new THREE.Vector3());
+  assert.ok(Math.abs(Math.max(size.x, size.y, size.z) - 2.45) < 1e-5);
+  await assert.rejects(() => loadScenarioActorAsset({ name: 'model.gltf', arrayBuffer: async () => new ArrayBuffer(0) }), /\.glb/);
 });
