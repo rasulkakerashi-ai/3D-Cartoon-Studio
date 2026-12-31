@@ -43,7 +43,7 @@ The local builder runs in the browser and uses a square crop of the photo as a f
 
 ## Important project-file note
 
-The JSON project file stores editor settings, camera state, action/expression choices and keyframe pose data. It does **not** embed imported GLB/glTF model files or external textures. Re-import the same character before opening a project that was made with that character.
+The JSON project file stores editor settings, camera state, action/expression choices, scenario source/beat data and keyframe pose data. It does **not** embed imported GLB/glTF model files or external textures. Re-import the same character before opening a project that was made with that character.
 
 ## Requirements
 
