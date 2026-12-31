@@ -2,7 +2,7 @@ name: Build and browser checks # verify role model lifecycle and custom project 
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
   pull_request:
     branches: [main]
 
