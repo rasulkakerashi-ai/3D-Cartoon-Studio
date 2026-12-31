@@ -1,4 +1,4 @@
-name: Build and browser checks # verify per-role GLB loading and saved scene restoration # includes scenario director validation and full-body action mapping
+name: Build and browser checks # verify role asset cleanup and custom model project restore # includes scenario director validation and full-body action mapping
 
 on:
   push:
