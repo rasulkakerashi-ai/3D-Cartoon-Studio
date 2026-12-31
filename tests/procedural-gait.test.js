@@ -65,7 +65,7 @@ test('planted foot keeps a fixed stride depth throughout stance', () => {
     if (pose.planted) stanceDepths.push(pose.strideZ);
   }
   assert.ok(stanceDepths.length > 10);
-  for (const depth of stanceDepths) assert.ok(Math.abs(depth - 0.17) < 1e-12);
+  for (const depth of stanceDepths) assert.ok(Math.abs(depth + 0.17) < 1e-12);
 });
 
 test('foot depth is continuous at the swing-to-stance boundary', () => {
