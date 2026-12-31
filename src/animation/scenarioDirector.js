@@ -186,9 +186,19 @@ function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
           if (mapped.role === 'shoulder') next[0] += Math.sin(phase * Math.PI * 4 + sign) * 0.42;
           if (mapped.role === 'knee') next[0] += Math.max(0, Math.sin(phase * Math.PI * 4 + sign)) * 0.28;
           break;
-        case 'look':
-          if (mapped.role === 'head') next[1] += Math.sin(phase * Math.PI) * 0.62;
+        case 'look': {
+          // A listener turns toward the speaker, then holds an attentive pose
+          // instead of snapping back at the end of the dialogue beat.
+          const attention = Math.sin(phase * Math.PI * 0.5);
+          if (mapped.role === 'head') {
+            next[1] += attention * 0.42;
+            next[2] += attention * 0.035;
+          }
+          if (mapped.role === 'torso') next[1] += attention * 0.075;
+          if (mapped.role === 'shoulder') next[2] += attention * 0.045 * sign;
+          if (mapped.role === 'elbow') next[0] -= attention * 0.055;
           break;
+        }
         case 'sit':
           if (mapped.role === 'hip') next[0] -= 0.7;
           if (mapped.role === 'knee') next[0] += 1.05;
