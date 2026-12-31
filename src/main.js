@@ -815,13 +815,14 @@ function loadProject(project) {
   for (const [actor, fileName] of Object.entries(project.scenarioActorAssets || {})) {
     if (typeof fileName === 'string' && fileName) scenarioActorAssetRequirements.set(actor, fileName);
   }
-  renderScenarioActorAssetInputs();
   if (activeScenario) {
     document.querySelector('#scenario-script').value = activeScenario.source || '';
     document.querySelector('#scenario-summary').textContent = activeScenario.beats.length + ' scene beats restored · ' + (activeScenario.actors?.length || 0) + ' character roles';
   } else {
     document.querySelector('#scenario-summary').textContent = 'No scenario loaded';
+    document.querySelector('#scenario-script').value = '';
   }
+  renderScenarioActorAssetInputs();
   scenarioCaptionBeat = null;
   autoKeyEnabled = Boolean(project.autoKeyEnabled);
   document.querySelector('#auto-key').checked = autoKeyEnabled;
