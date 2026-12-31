@@ -3,7 +3,7 @@ const clean = value => String(value || '').trim();
 const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').trim();
 
 const ACTIONS = [
-  { id: 'walk', words: ['walk', 'walking', 'راه بر', 'راه میر', 'قدم'] },
+  { id: 'walk', words: ['walk', 'walking', 'راه بر', 'راه میر', 'راه می رود', 'قدم', 'قدم می زند'] },
   { id: 'run', words: ['run', 'running', 'دو', 'می دود', 'بدو'] },
   { id: 'jump', words: ['jump', 'jumping', 'پرش', 'می پرد', 'بپر'] },
   { id: 'wave', words: ['wave', 'waving', 'دست تکان', 'سلام'] },
@@ -95,7 +95,7 @@ function roleOf(name) {
   return null;
 }
 
-function poseForBeat(nodes, basePose, beat, phase, baseRoot) {
+function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
   const pose = {};
   const root = { position: [...baseRoot.position], yaw: baseRoot.yaw };
   const wave = Math.sin(phase * Math.PI * 2);
