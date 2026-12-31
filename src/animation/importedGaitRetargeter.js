@@ -311,12 +311,41 @@ export function createImportedGaitRetargeter(mapping, root) {
       root.updateMatrixWorld(true);
       applied += 1;
     }
+    // Rotate the imported trunk around the rig-calibrated up/forward axes.
+    // These are additive local deltas, so beginFrame can remove them exactly.
+    const rootWorld = root.getWorldQuaternion(new THREE.Quaternion());
+    const axisRotations = [
+      ['spine', upAxis, Number(dynamics?.yaw) || 0],
+      ['chest', forwardAxis, Number(dynamics?.roll) || 0]
+    ];
+    for (const [role, axisRoot, angle] of axisRotations) {
+      const bone = bones[role];
+      if (!bone || Math.abs(angle) < 1e-8) continue;
+      const axisWorld = axisRoot.clone().applyQuaternion(rootWorld).normalize();
+      const axisLocal = axisWorld.applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+      const delta = new THREE.Quaternion().setFromAxisAngle(axisLocal, angle);
+      bone.quaternion.premultiply(delta).normalize();
+      appliedDeltas.push({ bone, delta });
+      root.updateMatrixWorld(true);
+      applied += 1;
+    }
+
     const head = bones.head;
     const headYaw = Number(dynamics?.headCounterYaw) || 0;
     if (head && Math.abs(headYaw) > 1e-8) {
       const worldUp = upAxis.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
       const localUp = worldUp.applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
       const delta = new THREE.Quaternion().setFromAxisAngle(localUp, headYaw);
+      head.quaternion.premultiply(delta).normalize();
+      appliedDeltas.push({ bone: head, delta });
+      root.updateMatrixWorld(true);
+      applied += 1;
+    }
+    const headRoll = Number(dynamics?.headCounterRoll) || 0;
+    if (head && Math.abs(headRoll) > 1e-8) {
+      const worldForward = forwardAxis.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      const localForward = worldForward.applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+      const delta = new THREE.Quaternion().setFromAxisAngle(localForward, headRoll);
       head.quaternion.premultiply(delta).normalize();
       appliedDeltas.push({ bone: head, delta });
       root.updateMatrixWorld(true);

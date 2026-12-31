@@ -1159,10 +1159,13 @@ function animate() {
     const importedDynamics = {
       bob: blendImported(importedWalkPose.bob, importedRunPose.bob),
       pitch: blendImported(importedWalkPose.pitch, importedRunPose.pitch),
+      yaw: blendImported(importedWalkPose.yaw, importedRunPose.yaw),
+      roll: blendImported(importedWalkPose.roll + importedWalkPose.counterLean, importedRunPose.roll + importedRunPose.counterLean),
       supportShift: blendImported(importedWalkPose.lateralShift, importedRunPose.supportShift),
       counterLean: blendImported(importedWalkPose.counterLean, importedRunPose.counterLean),
       armBoost: importedRunPose.armBoost,
-      headCounterYaw: blendImported(-Math.sin(locomotionPhase) * 0.012, importedRunPose.headCounterYaw)
+      headCounterYaw: blendImported(-Math.sin(locomotionPhase) * 0.012, importedRunPose.headCounterYaw),
+      headCounterRoll: importedRunPose.headCounterRoll
     };
     const gaitResult = characterManager.update(delta, {
       phase: locomotionPhase, walking: overlayWalking, jumpPose,

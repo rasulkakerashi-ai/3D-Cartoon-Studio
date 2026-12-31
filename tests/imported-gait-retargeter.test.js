@@ -453,3 +453,29 @@ test('imported running coordinates pelvis, trunk, head and arm motion without ac
       role + ' should restore the exact source pose');
   }
 });
+
+
+test('imported trunk and head counter-rotation follow calibrated yaw and roll axes reversibly', () => {
+  const root = makeHumanoid();
+  root.rotation.set(0.18, 0.42, -0.11);
+  root.updateMatrixWorld(true);
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const roles = ['spine', 'chest', 'head'];
+  const base = Object.fromEntries(roles.map(role => [role, mapping.bones[role].quaternion.clone()]));
+  const result = retargeter.apply(Math.PI / 4, true, {
+    bob: 0.01, pitch: 0.04, yaw: 0.026, roll: 0.021,
+    supportShift: -0.02, counterLean: 0.018, armBoost: 1.18,
+    headCounterYaw: -0.018, headCounterRoll: -0.01
+  });
+  assert.equal(result.enabled, true);
+  for (const role of roles) {
+    assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(base[role])) > 1e-7,
+      role + ' should receive pitch/yaw/roll coordination');
+  }
+  retargeter.beginFrame();
+  for (const role of roles) {
+    assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(base[role])) < 1e-7,
+      role + ' should restore its exact source rotation');
+  }
+});
