@@ -88,6 +88,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     parent.add(mesh);
     return mesh;
   };
+  const joint = (parent, name, color, radius, position = [0, 0, 0]) => sphere(parent, name, color, position, [radius, radius, radius], { roughness: 0.9 });
   const ring = (parent, name, color, radius, tube, position, rotation = [Math.PI / 2, 0, 0]) => {
     const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 24), mat(color));
     mesh.name = name;
@@ -193,12 +194,14 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     shoulder.position.set(sideSign * 0.4, 1.42, 0);
     root.add(shoulder);
     rig.push(shoulder);
+    joint(shoulder, 'Shoulder_Joint', colors.shirt, 0.118);
     capsule(shoulder, 'UpperArm', colors.shirt, 0.27, 0.105, [0, -0.19, 0]);
     const elbow = new THREE.Group();
     elbow.name = sideSign < 0 ? 'Left_Elbow' : 'Right_Elbow';
     elbow.position.set(0, -0.38, 0);
     shoulder.add(elbow);
     rig.push(elbow);
+    joint(elbow, 'Elbow_Joint', colors.skin, 0.092);
     capsule(elbow, 'Forearm', colors.skin, 0.22, 0.09, [0, -0.15, 0]);
     if (isHuman) {
       ring(shoulder, 'Sleeve_Cuff', 0xaaa4a0, 0.092, 0.018, [0, -0.345, 0]);
@@ -222,18 +225,21 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     hip.position.set(sideSign * 0.2, 0.66, 0);
     root.add(hip);
     rig.push(hip);
+    joint(hip, 'Hip_Joint', isHuman ? colors.pants : colors.shirt, 0.142);
     capsule(hip, 'Thigh', isHuman ? colors.pants : colors.shirt, 0.25, 0.13, [0, -0.16, 0]);
     const knee = new THREE.Group();
     knee.name = sideSign < 0 ? 'Left_Knee' : 'Right_Knee';
     knee.position.set(0, -0.34, 0);
     hip.add(knee);
     rig.push(knee);
+    joint(knee, 'Knee_Joint', isHuman ? colors.pants : colors.shirt, 0.108);
     capsule(knee, 'Shin', isHuman ? colors.pants : colors.shirt, 0.22, 0.10, [0, -0.14, 0]);
     const ankle = new THREE.Group();
     ankle.name = sideSign < 0 ? 'Left_Ankle' : 'Right_Ankle';
     ankle.position.set(0, -0.3, 0.015);
     knee.add(ankle);
     rig.push(ankle);
+    joint(ankle, 'Ankle_Joint', colors.skin, 0.075);
     sphere(ankle, 'Foot', colors.shoes, [0, -0.015, 0.13], [0.14, 0.09, 0.22]);
     sphere(ankle, 'Shoe_Sole', 0x39343a, [0, -0.078, 0.14], [0.145, 0.025, 0.225]);
     sphere(ankle, 'Shoe_Toe_Cap', isHuman ? 0xf4eee5 : 0x65483f, [0, 0.005, 0.265], [0.115, 0.055, 0.095]);
@@ -262,7 +268,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   root.userData.photoCharacter = {
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
-    generation: 'photo-assisted-procedural-v4',
+    generation: 'photo-assisted-procedural-v5',
     faceCrop: {
       x: THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100),
       y: THREE.MathUtils.clamp(Number(framing.y ?? 13), 0, 100),
