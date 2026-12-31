@@ -1,4 +1,4 @@
-name: Build and browser checks # includes scenario director validation and full-body action mapping
+name: Build and browser checks # scenario emotion and dialogue sync verification # includes scenario director validation and full-body action mapping
 
 on:
   push:
