@@ -1,4 +1,4 @@
-name: Build and browser checks # verify actor lifecycle project roundtrip and multi-actor playback # includes scenario director validation and full-body action mapping
+name: Build and browser checks # verify per-role GLB assets and multi-actor project lifecycle # includes scenario director validation and full-body action mapping
 
 on:
   push:
