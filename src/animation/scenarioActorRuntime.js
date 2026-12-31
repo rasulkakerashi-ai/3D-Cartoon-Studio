@@ -37,7 +37,7 @@ export function createScenarioActorInstances({
       const animatedRoot = cloneObject(actorSource);
       if (!animatedRoot) throw new Error('Could not clone actor: ' + actor);
       const root = new THREE.Group();
-      root.name = 'Scenario_Actor_' + actor.replace(/[^\\p{L}\\p{N}_-]/gu, '_');
+      root.name = 'Scenario_Actor_' + actor.replace(/[^A-Za-z0-9_-]/g, '_');
       root.add(animatedRoot);
       const basePosition = root.position.clone();
       const baseYaw = root.rotation.y;
