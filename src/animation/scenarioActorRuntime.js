@@ -48,6 +48,7 @@ export function createScenarioActorInstances({
         node.uuid,
         [node.rotation.x, node.rotation.y, node.rotation.z]
       ]));
+      const animationMixer = actorSource.animations?.length ? new THREE.AnimationMixer(root) : null;
       const face = { mouth: null, eyes: [], brows: [] };
       root.traverse(node => {
         if (node.name === 'Mouth') face.mouth = node;
@@ -55,7 +56,7 @@ export function createScenarioActorInstances({
         else if (node.name === 'Eyebrow') face.brows.push(node);
       });
       scene.add(root);
-      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement, face, sourceRoot: actorSource });
+      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement, face, sourceRoot: actorSource, animationMixer, animationClips: actorSource.animations || [], activeAnimationClip: null, clipDrivenNodes: new Set() });
     });
     return instances;
   } catch (error) {
@@ -79,6 +80,7 @@ export function applyScenarioActorTrack(instance, frames, time) {
     default: break;
   }
   for (const node of instance.nodes) {
+    if (instance.clipDrivenNodes?.has(node)) continue;
     const start = before.pose[node.uuid];
     const end = after.pose[node.uuid];
     if (!start && !end) continue;
@@ -106,6 +108,42 @@ export function applyScenarioActorTrack(instance, frames, time) {
     const yawDelta = THREE.MathUtils.euclideanModulo(end.yaw - start.yaw + Math.PI, Math.PI * 2) - Math.PI;
     instance.root.rotation.y = instance.baseYaw + instance.placement.yaw + start.yaw + yawDelta * alpha;
   }
+  return true;
+}
+
+/**
+ * Evaluate a matching imported GLB clip at an absolute scenario time.
+ * Nodes animated by the clip are excluded from procedural joint writes for
+ * this frame, preventing two animation systems from fighting over rotations.
+ */
+export function applyScenarioActorAnimation(instance, action, time, beatStart = 0) {
+  if (!instance?.animationMixer || !instance.animationClips?.length) return false;
+  const aliases = { enter: 'walk', exit: 'walk', talk: 'talk', look: 'idle' };
+  const wanted = aliases[action] || action || 'idle';
+  const clip = instance.animationClips.find(item => new RegExp('(^|[^a-z])' + wanted + '([^a-z]|$)', 'i').test(item.name || ''));
+  if (!clip) {
+    if (instance.activeAnimationClip) {
+      instance.animationMixer.stopAllAction();
+      instance.activeAnimationClip = null;
+      instance.clipDrivenNodes.clear();
+    }
+    return false;
+  }
+  if (instance.activeAnimationClip !== clip) {
+    instance.animationMixer.stopAllAction();
+    const actionClip = instance.animationMixer.clipAction(clip);
+    actionClip.reset();
+    actionClip.play();
+    instance.activeAnimationClip = clip;
+    instance.clipDrivenNodes.clear();
+    for (const track of clip.tracks) {
+      const match = track.name.match(/^(.*?)(?:\\.bones\\[([^\\]]+)\\])?\\.(?:position|quaternion|rotation|scale)(?:\\[[^\\]]+\\])?$/);
+      const targetName = match?.[2] || match?.[1];
+      const node = targetName ? instance.root.getObjectByName(targetName) : null;
+      if (node) instance.clipDrivenNodes.add(node);
+    }
+  }
+  instance.animationMixer.setTime(Math.max(0, time - beatStart));
   return true;
 }
 
