@@ -439,3 +439,28 @@ test('full AI photo reconstruction stays safely disabled until the local bridge 
   await expect(page.locator('#ai3d-bridge-status')).toContainText('AI bridge offline');
   await expect(page.locator('#ai3d-download')).toBeDisabled();
 });
+
+test('scenario script converts into timed beats and drives the live character preview', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-sample').click();
+  await expect(page.locator('#scenario-status')).toContainText('scene(s)');
+  await expect(page.locator('.scenario-beat')).toHaveCount(4);
+  await page.locator('#scenario-play').click();
+  await expect(page.locator('#scenario-caption')).toBeVisible();
+  await expect(page.locator('#scenario-status')).toContainText('Beat 1/4');
+  await page.locator('#scenario-stop').click();
+  await expect(page.locator('#scenario-caption')).toBeHidden();
+  await expect(page.locator('#scenario-play')).toBeEnabled();
+});
+
+test('scenario text is saved with the editor project', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-sample').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const download = await downloadPromise;
+  const filePath = await download.path();
+  const fs = await import('node:fs/promises');
+  const saved = JSON.parse(await fs.readFile(filePath, 'utf8'));
+  expect(saved.scenarioScript).toContain('[SCENE: Forest path]');
+});
