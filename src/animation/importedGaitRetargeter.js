@@ -225,11 +225,6 @@ export function createImportedGaitRetargeter(mapping, root) {
       }
     }
 
-    for (const side of ['left', 'right']) {
-      const leg = legData[side];
-      if (leg) alignFootToGround(leg.foot, bones[side + 'Toe'], root, upAxis, forwardAxis, appliedDeltas);
-    }
-
     for (const target of targets) {
       const angle = target.angleFor(phase);
       if (!Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
@@ -237,6 +232,10 @@ export function createImportedGaitRetargeter(mapping, root) {
       target.bone.quaternion.premultiply(delta).normalize();
       appliedDeltas.push({ bone: target.bone, delta });
       applied += 1;
+    }
+    for (const side of ['left', 'right']) {
+      const leg = legData[side];
+      if (leg) alignFootToGround(leg.foot, bones[side + 'Toe'], root, upAxis, forwardAxis, appliedDeltas);
     }
     root.updateMatrixWorld(true);
     return { enabled, applied, missing, footPlanting: true };
