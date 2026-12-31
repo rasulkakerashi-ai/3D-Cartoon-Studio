@@ -352,13 +352,28 @@ test('scenario director assigns a distinct GLB model to an individual character 
     scenes: [{ nodes: [0] }],
     nodes: [{ name: 'NinaCharacter', children: [1, 2] }, { name: 'BodyMesh', mesh: 0 }, { name: 'Head_Rig' }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-    buffers: [{ byteLength: positions.length }],
-    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.5, 0, 0], max: [0.5, 1, 0] }]
+    buffers: [{ byteLength: positions.length + 8 + 32 }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: positions.length },
+      { buffer: 0, byteOffset: positions.length, byteLength: 8 },
+      { buffer: 0, byteOffset: positions.length + 8, byteLength: 32 }
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.5, 0, 0], max: [0.5, 1, 0] },
+      { bufferView: 1, componentType: 5126, count: 2, type: 'SCALAR', min: [0], max: [1] },
+      { bufferView: 2, componentType: 5126, count: 2, type: 'VEC4' }
+    ],
+    animations: [{
+      name: 'Talking',
+      samplers: [{ input: 1, output: 2, interpolation: 'LINEAR' }],
+      channels: [{ sampler: 0, target: { node: 2, path: 'rotation' } }]
+    }]
   };
+  const animationTimes = Buffer.from(new Float32Array([0, 1]).buffer);
+  const animationRotations = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0.7071068, 0.7071068]).buffer);
   let jsonChunk = Buffer.from(JSON.stringify(gltf));
   jsonChunk = Buffer.concat([jsonChunk, Buffer.alloc((4 - jsonChunk.length % 4) % 4, 0x20)]);
-  const binChunk = Buffer.concat([positions, Buffer.alloc((4 - positions.length % 4) % 4)]);
+  const binChunk = Buffer.concat([positions, animationTimes, animationRotations]);
   const total = 12 + 8 + jsonChunk.length + 8 + binChunk.length;
   const header = Buffer.alloc(12);
   header.writeUInt32LE(0x46546c67, 0);
@@ -378,10 +393,12 @@ test('scenario director assigns a distinct GLB model to an individual character 
     buffer: glb
   });
   await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('Custom model ready');
+  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('1 animation clips');
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#scenario-summary')).toContainText('2 roles (Milo, Nina)');
   await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
   await expect(page.locator('#scenario-summary')).toContainText('1 custom role model ·');
+  await expect(page.locator('#scenario-summary')).toContainText('1 imported animation clips');
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
 
   const downloadPromise = page.waitForEvent('download');
