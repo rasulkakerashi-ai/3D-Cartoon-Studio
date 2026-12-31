@@ -1,4 +1,4 @@
-name: Build and browser checks
+name: Build and browser checks # includes scenario director validation
 
 on:
   push:
