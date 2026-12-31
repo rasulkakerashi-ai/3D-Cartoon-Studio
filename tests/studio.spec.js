@@ -1,5 +1,17 @@
 import { test, expect } from '@playwright/test';
 
+test('scenario director converts a timed script into timeline poses and dialogue captions', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#play-toggle').click();
+  await page.locator('#scenario-script').fill('0-3 | walk | Narrator: Milo enters the room\n3-7 | wave | Milo: Hello there!\n7-10 | jump');
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#keyframe-count')).toContainText('keys');
+  await expect(page.locator('#scenario-summary')).toContainText('3 scene beats');
+  await expect(page.locator('#status-message')).toContainText('Scenario converted to animation');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '4'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-caption')).toContainText('Hello there!');
+});
+
 test('studio opens with a live 3D viewport', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/3D Cartoon Studio/);
@@ -300,6 +312,126 @@ test('studio stage controls update environment, lighting, camera and character m
   await expect(page.locator('#fur-roughness-value')).toHaveText('0.45');
 });
 
+test('saved multi-character scenarios rebuild independent actor tracks when reopened', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '0-3 | Nina | walk | waits by the door',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\n'));
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  await page.locator('#project-file').setInputFiles(path);
+  await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
+  await expect(page.locator('#status-message')).toContainText('2 independent scenario characters restored');
+});
+
+test('scenario director assigns a distinct GLB model to an individual character role', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '0-3 | Nina | walk | waits by the door',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\n'));
+  await expect(page.locator('.scenario-actor-row')).toHaveCount(2);
+  await expect(page.locator('.scenario-actor-row label')).toHaveText(['Milo', 'Nina']);
+
+  const positions = Buffer.from(new Float32Array([
+    -0.5, 0, 0,
+    0.5, 0, 0,
+    0, 1, 0
+  ]).buffer);
+  const gltf = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: 'NinaCharacter', children: [1, 2] }, { name: 'BodyMesh', mesh: 0 }, { name: 'Head_Rig' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ byteLength: positions.length + 8 + 32 + 32 }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: positions.length },
+      { buffer: 0, byteOffset: positions.length, byteLength: 8 },
+      { buffer: 0, byteOffset: positions.length + 8, byteLength: 32 },
+      { buffer: 0, byteOffset: positions.length + 40, byteLength: 32 }
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.5, 0, 0], max: [0.5, 1, 0] },
+      { bufferView: 1, componentType: 5126, count: 2, type: 'SCALAR', min: [0], max: [1] },
+      { bufferView: 2, componentType: 5126, count: 2, type: 'VEC4' },
+      { bufferView: 3, componentType: 5126, count: 2, type: 'VEC4' }
+    ],
+    animations: [
+      {
+        name: 'Talking',
+        samplers: [{ input: 1, output: 2, interpolation: 'LINEAR' }],
+        channels: [{ sampler: 0, target: { node: 2, path: 'rotation' } }]
+      },
+      {
+        name: 'Walking',
+        samplers: [{ input: 1, output: 3, interpolation: 'LINEAR' }],
+        channels: [{ sampler: 0, target: { node: 2, path: 'rotation' } }]
+      }
+    ]
+  };
+  const animationTimes = Buffer.from(new Float32Array([0, 1]).buffer);
+  const animationRotations = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0.7071068, 0.7071068]).buffer);
+  let jsonChunk = Buffer.from(JSON.stringify(gltf));
+  jsonChunk = Buffer.concat([jsonChunk, Buffer.alloc((4 - jsonChunk.length % 4) % 4, 0x20)]);
+  const walkingRotations = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, -0.7071068, 0.7071068]).buffer);
+  const binChunk = Buffer.concat([positions, animationTimes, animationRotations, walkingRotations]);
+  const total = 12 + 8 + jsonChunk.length + 8 + binChunk.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(total, 8);
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(jsonChunk.length, 0);
+  jsonHeader.writeUInt32LE(0x4e4f534a, 4);
+  const binHeader = Buffer.alloc(8);
+  binHeader.writeUInt32LE(binChunk.length, 0);
+  binHeader.writeUInt32LE(0x004e4942, 4);
+  const glb = Buffer.concat([header, jsonHeader, jsonChunk, binHeader, binChunk]);
+
+  await page.locator('#scenario-actor-assets-list input[data-scenario-actor="Nina"]').setInputFiles({
+    name: 'nina.glb',
+    mimeType: 'model/gltf-binary',
+    buffer: glb
+  });
+  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('Custom model ready');
+  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('2 animation clips');
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toContainText('2 roles (Milo, Nina)');
+  await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
+  await expect(page.locator('#scenario-summary')).toContainText('1 custom role model ·');
+  await expect(page.locator('#scenario-summary')).toContainText('2 imported animation clips');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '8.9'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'reaction');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-subject', 'Milo');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '6.1'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clips', '2');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clip-actors', 'Nina:Walking+Talking');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '6.5'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clips', '1');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clip-actors', 'Nina:Talking');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const projectDownload = await downloadPromise;
+  const projectPath = await projectDownload.path();
+  await page.reload();
+  await page.locator('#project-file').setInputFiles(projectPath);
+  await expect(page.locator('#status-message')).toContainText('reselect custom GLB models for: Nina');
+  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('Re-select required model · nina.glb');
+});
+
 test('studio stage settings are included in saved project data', async ({ page }) => {
   await page.goto('/');
   await page.locator('#environment-preset').selectOption('night');
@@ -438,4 +570,50 @@ test('full AI photo reconstruction stays safely disabled until the local bridge 
   await expect(page.locator('#ai3d-generate')).toBeDisabled();
   await expect(page.locator('#ai3d-bridge-status')).toContainText('AI bridge offline');
   await expect(page.locator('#ai3d-download')).toBeDisabled();
+});
+
+test('scenario director camera cuts to the speaker and listener reaction on timeline scrub', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\n'));
+  await expect(page.locator('#scenario-camera-director')).toBeChecked();
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'medium');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '3.8'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'speaker-close');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-subject', 'Milo');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '5.3'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'reaction');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-subject', 'Nina');
+  await page.locator('#scenario-camera-director').uncheck();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '3.8'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'reaction');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const download = await downloadPromise;
+  const projectPath = await download.path();
+  const fs = await import('node:fs/promises');
+  const project = JSON.parse(await fs.readFile(projectPath, 'utf8'));
+  expect(project.scenarioCameraDirector).toBe(false);
+  await page.reload();
+  await page.locator('#project-file').setInputFiles(projectPath);
+  await expect(page.locator('#scenario-camera-director')).not.toBeChecked();
+});
+
+test('scenario panel reports named character roles and interaction cues', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\n'));
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toContainText('2 roles (Milo, Nina)');
+  await expect(page.locator('#scenario-summary')).toContainText('2 interaction cues');
+  await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-count', '2');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
 });
