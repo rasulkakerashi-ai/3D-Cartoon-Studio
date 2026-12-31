@@ -245,9 +245,33 @@ function makeMilo() {
 makeMilo();
 
 let photoCharacter = null;
+let activePhotoFile = null;
 const photoInput = document.querySelector('#character-photo');
 const photoPreview = document.querySelector('#photo-source-preview');
 const buildPhotoButton = document.querySelector('#build-photo-character');
+const photoFramingControls = document.querySelector('#photo-framing-controls');
+const photoFraming = () => ({
+  x: Number(document.querySelector('#photo-face-x').value),
+  y: Number(document.querySelector('#photo-face-y').value),
+  zoom: Number(document.querySelector('#photo-face-zoom').value) / 100
+});
+for (const [id, output, format] of [
+  ['photo-face-x', 'photo-face-x-value', value => value + '%'],
+  ['photo-face-y', 'photo-face-y-value', value => value + '%'],
+  ['photo-face-zoom', 'photo-face-zoom-value', value => (value / 100).toFixed(2) + '×']
+]) {
+  document.querySelector('#' + id).addEventListener('input', event => {
+    document.querySelector('#' + output).textContent = format(event.target.value);
+  });
+}
+document.querySelector('#photo-face-reset').addEventListener('click', () => {
+  document.querySelector('#photo-face-x').value = '50';
+  document.querySelector('#photo-face-y').value = '13';
+  document.querySelector('#photo-face-zoom').value = '135';
+  for (const id of ['photo-face-x', 'photo-face-y', 'photo-face-zoom']) {
+    document.querySelector('#' + id).dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
 const photoAiBridgeUrl = 'http://127.0.0.1:4174';
 const photoAiGenerateButton = document.querySelector('#ai3d-generate');
 const photoAiDownloadButton = document.querySelector('#ai3d-download');
@@ -335,6 +359,7 @@ photoAiGenerateButton.addEventListener('click', async () => {
 photoInput.addEventListener('change', () => {
   const file = photoInput.files?.[0];
   if (!file) return;
+  activePhotoFile = file;
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     setStatus('Choose a PNG, JPG or WebP image');
     photoInput.value = '';
@@ -347,11 +372,13 @@ photoInput.addEventListener('change', () => {
   }
   photoPreview.src = URL.createObjectURL(file);
   photoPreview.hidden = false;
+  photoFramingControls.hidden = false;
   buildPhotoButton.disabled = false;
   photoAiGenerateButton.disabled = !photoAiBridgeReady;
   setStatus('Photo ready · choose Human or Animal and build');
 });
 function applyPhotoCharacter(next, file) {
+  activePhotoFile = file;
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
   characterRoot.visible = true;
@@ -406,9 +433,16 @@ photoPackageInput.addEventListener('change', async () => {
     }
     const imageBlob = await (await fetch(saved.imageDataUrl)).blob();
     const imageFile = new File([imageBlob], saved.sourceName || 'character-reference.png', { type: imageBlob.type || 'image/png' });
-    const next = await buildPhotoCharacter({ file: imageFile, kind: saved.kind, style: saved.style });
+    const next = await buildPhotoCharacter({ file: imageFile, kind: saved.kind, style: saved.style, framing: saved.framing || {} });
     photoPreview.src = URL.createObjectURL(imageFile);
     photoPreview.hidden = false;
+    photoFramingControls.hidden = false;
+    if (saved.framing) {
+      document.querySelector('#photo-face-x').value = String(saved.framing.x ?? 50);
+      document.querySelector('#photo-face-y').value = String(saved.framing.y ?? 13);
+      document.querySelector('#photo-face-zoom').value = String(Math.round((saved.framing.zoom ?? 1.35) * 100));
+      for (const id of ['photo-face-x', 'photo-face-y', 'photo-face-zoom']) document.querySelector('#' + id).dispatchEvent(new Event('input', { bubbles: true }));
+    }
     applyPhotoCharacter(next, imageFile);
     setStatus('Saved photo character restored · editable rig ready');
   } catch (error) {
@@ -417,7 +451,7 @@ photoPackageInput.addEventListener('change', async () => {
     photoPackageInput.value = '';
   }
 });
-document.querySelector('#save-photo-character').addEventListener('click', () => {
+document.querySelector('#save-photo-character').addEventListener('click', async () => {
   if (!photoCharacter) return;
   const meta = photoCharacter.root.userData.photoCharacter;
   const packageData = {
@@ -426,7 +460,13 @@ document.querySelector('#save-photo-character').addEventListener('click', () => 
     sourceName: meta.sourceName,
     kind: meta.kind,
     style: meta.style,
-    imageDataUrl: photoCharacter.faceTexture.image.toDataURL('image/png')
+    imageDataUrl: await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not package the original reference photo.'));
+      reader.readAsDataURL(activePhotoFile);
+    }),
+    framing: photoFraming()
   };
   const safeName = (meta.sourceName || 'photo-character').replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-');
   downloadFile(new Blob([JSON.stringify(packageData)], { type: 'application/json' }), safeName + '.3dcs-character.json');
@@ -441,7 +481,8 @@ buildPhotoButton.addEventListener('click', async () => {
     const next = await buildPhotoCharacter({
       file,
       kind: document.querySelector('#photo-character-kind').value,
-      style: document.querySelector('#photo-character-style').value
+      style: document.querySelector('#photo-character-style').value,
+      framing: photoFraming()
     });
     applyPhotoCharacter(next, file);
   } catch (error) {

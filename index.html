@@ -74,6 +74,13 @@
             </label>
             <input id="character-photo" type="file" accept="image/png,image/jpeg,image/webp" hidden />
             <img id="photo-source-preview" class="photo-source-preview" alt="Selected character reference" hidden />
+            <div id="photo-framing-controls" class="photo-framing-controls" hidden>
+              <div class="photo-framing-title">FACE FRAMING <small>Adjust the crop before building</small></div>
+              <label>Horizontal <input id="photo-face-x" type="range" min="0" max="100" value="50" /><output id="photo-face-x-value">50%</output></label>
+              <label>Vertical <input id="photo-face-y" type="range" min="0" max="100" value="13" /><output id="photo-face-y-value">13%</output></label>
+              <label>Face zoom <input id="photo-face-zoom" type="range" min="80" max="240" value="135" /><output id="photo-face-zoom-value">1.35×</output></label>
+              <button id="photo-face-reset" type="button">Reset framing</button>
+            </div>
             <label class="studio-field">CHARACTER TYPE
               <select id="photo-character-kind"><option value="human">Human character</option><option value="animal">Animal / creature</option></select>
             </label>

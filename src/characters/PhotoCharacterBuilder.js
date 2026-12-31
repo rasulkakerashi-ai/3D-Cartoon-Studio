@@ -22,7 +22,7 @@ async function decodePhoto(file) {
   }
 }
 
-function photoFaceCrop(bitmap, canvas) {
+function photoFaceCrop(bitmap, canvas, framing = {}) {
   const width = bitmap.width;
   const height = bitmap.height;
   const context = canvas.getContext('2d');
@@ -31,9 +31,13 @@ function photoFaceCrop(bitmap, canvas) {
   // Full-body portrait: take the upper central head region. Landscape and
   // square images use a centered upper crop, suitable for close-up portraits.
   const portrait = height / width > 1.25;
-  const side = Math.min(width * (portrait ? 0.43 : 0.72), height * (portrait ? 0.29 : 0.72));
-  const sx = Math.max(0, (width - side) / 2);
-  const sy = Math.max(0, Math.min(height - side, portrait ? height * 0.012 : height * 0.08));
+  const zoom = THREE.MathUtils.clamp(Number(framing.zoom ?? 1.35), 0.8, 2.4);
+  const centerX = THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100) / 100;
+  const centerY = THREE.MathUtils.clamp(Number(framing.y ?? (portrait ? 13 : 30)), 0, 100) / 100;
+  const baseSide = Math.min(width * (portrait ? 0.43 : 0.72), height * (portrait ? 0.29 : 0.72));
+  const side = Math.min(Math.max(32, baseSide / zoom), width, height);
+  const sx = THREE.MathUtils.clamp(width * centerX - side / 2, 0, width - side);
+  const sy = THREE.MathUtils.clamp(height * centerY - side / 2, 0, height - side);
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.save();
   context.beginPath();
@@ -43,7 +47,7 @@ function photoFaceCrop(bitmap, canvas) {
   context.restore();
 }
 
-export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon' }) {
+export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon', framing = {} }) {
   if (!(file instanceof Blob) || !file.type.startsWith('image/')) {
     throw new Error('Choose a supported image file (PNG, JPG or WebP).');
   }
@@ -118,7 +122,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   const faceCanvas = document.createElement('canvas');
   faceCanvas.width = 512;
   faceCanvas.height = 512;
-  photoFaceCrop(bitmap, faceCanvas);
+  photoFaceCrop(bitmap, faceCanvas, framing);
   bitmap.close?.();
   const faceTexture = new THREE.CanvasTexture(faceCanvas);
   faceTexture.colorSpace = THREE.SRGBColorSpace;
@@ -199,7 +203,11 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
     generation: 'photo-assisted-procedural-v2',
-    faceCrop: 'upper-center portrait crop',
+    faceCrop: {
+      x: THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100),
+      y: THREE.MathUtils.clamp(Number(framing.y ?? 13), 0, 100),
+      zoom: THREE.MathUtils.clamp(Number(framing.zoom ?? 1.35), 0.8, 2.4)
+    },
     limitations: 'The face is photo-textured and the body is a stylized procedural estimate; this is not full single-image 3D reconstruction.'
   };
   return {
