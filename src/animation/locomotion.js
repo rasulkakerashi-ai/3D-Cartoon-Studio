@@ -1,0 +1,22 @@
+/** Shared run and jump motion envelopes for the lightweight preview rig. */
+export const RUN_PHASE_RATE = 10.2;
+export const JUMP_DURATION = 0.96;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = v => { const t = clamp(v, 0, 1); return t * t * (3 - 2 * t); };
+export function solveJumpPose(progress) {
+  const t = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
+  const takeoff = smooth(t / 0.22);
+  const landing = smooth((t - 0.76) / 0.24);
+  const flight = t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t);
+  const impact = Math.exp(-Math.pow((t - 0.86) / 0.075, 2));
+  return { rootY: 0.62 * flight, bodyPitch: -0.10 * takeoff + 0.055 * landing, bodyRoll: 0,
+    hipFold: -0.48 * flight + 0.10 * impact, kneeFold: 0.78 * flight + 0.34 * impact,
+    ankleFold: -0.22 * flight - 0.12 * impact, armRaise: -0.52 * flight,
+    landingCompression: 0.10 * impact, finished: t >= 1 };
+}
+export function solveRunDynamics(phase) {
+  const p = Number.isFinite(phase) ? phase : 0;
+  return { bob: 0.022 * (1 - Math.cos(2 * p)), pitch: 0.052 + Math.sin(p) * 0.014,
+    roll: Math.sin(2 * p) * 0.021, armBoost: 1.18, legBoost: 1.12,
+    supportShift: -Math.cos(p) * 0.031, counterLean: Math.cos(p) * 0.023 };
+}

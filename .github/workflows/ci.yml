@@ -30,6 +30,8 @@ jobs:
         run: npm run test:photo-character
       - name: Test procedural gait solver
         run: npm run test:gait
+      - name: Test run and jump locomotion envelopes
+        run: npm run test:locomotion
       - name: Test upper-body gait solver
         run: npm run test:upper-body-gait
       - name: Test head expression solver

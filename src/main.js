@@ -9,6 +9,7 @@ import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
+import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
@@ -1042,12 +1043,15 @@ function setQuality(next) {
   setStatus(`Render quality: ${next}`);
 }
 document.querySelectorAll('[data-quality]').forEach(button => button.addEventListener('click', () => setQuality(button.dataset.quality)));
+let actionStartedAt = 0;
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
   const nextAction = button.dataset.action;
-  if (currentAction === 'walk' && nextAction !== 'walk') resetWalkRootMotion();
+  if (['walk', 'run'].includes(currentAction) && !['walk', 'run'].includes(nextAction)) resetWalkRootMotion();
+  if (nextAction === 'walk' || nextAction === 'run') resetWalkRootMotion();
   currentAction = nextAction;
+  actionStartedAt = elapsed;
   document.querySelectorAll('[data-action]').forEach(item => item.classList.toggle('active', item === button));
-  setStatus(`Preview action: ${currentAction}`);
+  setStatus('Preview action: ' + currentAction);
 }));
 const cameraViews = {
   perspective: new THREE.Vector3(4.4, 3.1, 6.8),
@@ -1129,17 +1133,28 @@ function animate() {
       updateTimelineUI();
     }
   }
+  const jumpProgress = currentAction === 'jump' ? (elapsed - actionStartedAt) / JUMP_DURATION : 0;
+  const jumpPose = currentAction === 'jump' ? solveJumpPose(jumpProgress) : null;
+  if (jumpPose && jumpPose.finished) {
+    currentAction = 'idle';
+    document.querySelectorAll('[data-action]').forEach(item => item.classList.toggle('active', item.dataset.action === 'idle'));
+  }
   if (characterManager.isImported && isPlaying) {
-    const overlayWalking = currentAction === 'walk' && !keyframes.length;
-    const gaitResult = characterManager.update(delta, { phase: elapsed * 7.2, walking: overlayWalking });
+    const overlayWalking = ['walk', 'run'].includes(currentAction) && !keyframes.length;
+    const phaseRate = currentAction === 'run' ? RUN_PHASE_RATE : 7.2;
+    const gaitResult = characterManager.update(delta, { phase: elapsed * phaseRate, walking: overlayWalking });
+    if (characterManager.object) characterManager.object.position.y = characterManager.basePosition.y + (jumpPose ? jumpPose.rootY : 0);
     if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
   if (!characterManager.isImported && isPlaying && !keyframes.length) {
-    const walking = currentAction === 'walk';
-    const phase = elapsed * 7.2;
+    const walking = currentAction === 'walk' || currentAction === 'run';
+    const running = currentAction === 'run';
+    const phaseRate = running ? RUN_PHASE_RATE : 7.2;
+    const phase = elapsed * phaseRate;
+    const runPose = running ? solveRunDynamics(phase) : null;
     if (walking) {
-      const advance = getWalkRootAdvance(delta, 7.2);
+      const advance = getWalkRootAdvance(delta, phaseRate) * (running ? 1.16 : 1);
       characterRoot.position.z += advance;
       camera.position.z += advance;
       controls.target.z += advance;
@@ -1147,17 +1162,18 @@ function animate() {
     }
     const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
     const bodyPose = solveWalkBodyPose(phase, walking);
-    characterRoot.position.y = walking ? bodyPose.bob : breath * 0.008;
+    const jump = currentAction === 'jump' ? jumpPose : null;
+    characterRoot.position.y = jump ? jump.rootY : (walking ? (running ? runPose.bob : bodyPose.bob) : breath * 0.008);
     // Keep the root (and therefore planted feet) free of decorative yaw.
     // Express the same subtle weight shift through the upper-body pivot.
     characterRoot.rotation.y = 0;
     const idleSway = Math.sin(elapsed * 0.65) * 0.018;
     if (animatedParts.torsoRig) {
-      animatedParts.torsoRig.rotation.x = walking ? bodyPose.pitch : 0;
+      animatedParts.torsoRig.rotation.x = jump ? jump.bodyPitch : (walking ? (running ? runPose.pitch : bodyPose.pitch) : 0);
       animatedParts.torsoRig.rotation.y = walking ? bodyPose.yaw : idleSway;
-      animatedParts.torsoRig.rotation.z = walking ? bodyPose.roll + bodyPose.counterLean : 0;
-      animatedParts.torsoRig.position.x = animatedParts.torsoRigBaseX + (walking ? bodyPose.lateralShift : 0);
-      animatedParts.torsoRig.scale.y = 1 + (walking ? bodyPose.compression : breath * 0.012);
+      animatedParts.torsoRig.rotation.z = jump ? jump.bodyRoll : (walking ? (running ? runPose.roll + runPose.counterLean : bodyPose.roll + bodyPose.counterLean) : 0);
+      animatedParts.torsoRig.position.x = animatedParts.torsoRigBaseX + (jump ? 0 : (walking ? (running ? runPose.supportShift : bodyPose.lateralShift) : 0));
+      animatedParts.torsoRig.scale.y = 1 + (jump ? jump.landingCompression : (walking ? bodyPose.compression : breath * 0.012));
       animatedParts.body.scale.y = animatedParts.bodyBaseScaleY;
     } else if (animatedParts.body) {
       // Photo-built rigs expose a body mesh rather than Milo's torso pivot.
@@ -1194,12 +1210,12 @@ function animate() {
       const offset = index === 0 ? 0 : Math.PI;
       const pose = solveWalkLegPose(phase, offset, leg.upperLength, leg.lowerLength, bodyPose.bob);
       const fullBody = solveFullBodyWalkPose(phase, walking, index === 0 ? -1 : 1);
-      leg.hip.rotation.x = walking ? pose.hip : 0;
+      leg.hip.rotation.x = jump ? jump.hipFold : (walking ? pose.hip * (running ? runPose.legBoost : 1) : 0);
       leg.hip.rotation.y = fullBody.hipTwist;
       leg.hip.rotation.z = fullBody.hipAbduction;
-      leg.knee.rotation.x = walking ? pose.knee : 0;
+      leg.knee.rotation.x = jump ? jump.kneeFold : (walking ? pose.knee * (running ? runPose.legBoost : 1) : 0);
       leg.knee.rotation.y = fullBody.kneeTwist;
-      leg.ankle.rotation.x = walking ? pose.ankle : 0;
+      leg.ankle.rotation.x = jump ? jump.ankleFold : (walking ? pose.ankle : 0);
       leg.ankle.rotation.z = fullBody.ankleRoll;
       if (leg.toe) {
         leg.toe.rotation.x = walking ? pose.toe : 0;
@@ -1210,10 +1226,10 @@ function animate() {
       const offset = index === 0 ? Math.PI : 0;
       const sideSign = index === 0 ? -1 : 1;
       const pose = solveUpperBodyPose(phase, offset, walking, sideSign);
-      arm.shoulder.rotation.x = pose.shoulderX;
+      arm.shoulder.rotation.x = jump ? jump.armRaise : pose.shoulderX * (running ? runPose.armBoost : 1);
       arm.shoulder.rotation.y = walking ? bodyPose.yaw * 0.35 + pose.shoulderTwist : idleSway * 0.35;
       arm.shoulder.rotation.z = pose.shoulderZ;
-      arm.elbow.rotation.x = pose.elbowX;
+      arm.elbow.rotation.x = jump ? -0.16 : pose.elbowX;
       arm.elbow.rotation.z = fullBodyCenter.elbowOut * sideSign;
       if (arm.hand) {
         arm.hand.rotation.x = fullBodyCenter.wristFollow * sideSign;
