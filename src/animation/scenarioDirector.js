@@ -67,13 +67,13 @@ function parseLine(line, index, duration) {
   let dialogueText = explicitActor ? parts.slice(2).join(' | ') : (parts.length > 1 ? parts.slice(1).join(' | ') : '');
   let descriptionText = '';
   let speaker = '';
-  const speakerMatch = dialogueText.match(/^([^:：]{1,32})[:：]\\s*(.*)$/);
+  const speakerMatch = dialogueText.match(/^([^:：]{1,32})[:：]\s*(.*)$/);
   if (speakerMatch) {
     speaker = clean(speakerMatch[1]);
     dialogueText = clean(speakerMatch[2]);
   } else {
-    const inlineSpeaker = actionText.match(/^([^:：]{1,32})[:：]\\s*(.*)$/);
-    if (inlineSpeaker && !/^\\d/.test(inlineSpeaker[1])) {
+    const inlineSpeaker = actionText.match(/^([^:：]{1,32})[:：]\s*(.*)$/);
+    if (inlineSpeaker && !/^\d/.test(inlineSpeaker[1])) {
       speaker = clean(inlineSpeaker[1]);
       actionText = clean(inlineSpeaker[2]);
     }
