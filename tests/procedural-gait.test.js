@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solveWalkLegPose, getWalkRootAdvance, WALK_STRIDE_DISTANCE_PER_CYCLE } from '../src/animation/proceduralGait.js';
 
+test('scaled character legs keep the planted sole on the ground through stance', () => {
+  for (const legScale of [0.94, 1, 1.02]) {
+    const hipHeight = 0.69 - 0.64 * (1 - legScale);
+    const soleOffsetY = -0.12 * legScale;
+    const upperLength = 0.34 * legScale;
+    const lowerLength = 0.30 * legScale;
+    for (let frame = 0; frame <= 20; frame += 1) {
+      const phase = frame / 20 * Math.PI * 2 * 0.62;
+      const pose = solveWalkLegPose(phase, 0, upperLength, lowerLength, 0, hipHeight, soleOffsetY);
+      assert.ok(Math.abs(pose.plantedFootY) < 1e-10, 'stance sole should remain at ground height');
+      assert.ok(Number.isFinite(pose.hip) && Number.isFinite(pose.knee));
+    }
+  }
+});
+
 test('walk gait returns finite, reachable joint rotations for human and animal leg proportions', () => {
   for (const [upper, lower] of [[0.34, 0.30], [0.36, 0.32]]) {
     for (let frame = 0; frame < 120; frame += 1) {
