@@ -33,5 +33,6 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
     (upperLength ** 2 + lowerLength ** 2 - distance ** 2) / (2 * upperLength * lowerLength)));
   const hip = targetAngle - Math.acos(hipCos);
   const knee = Math.PI - Math.acos(kneeCos);
-  const plantedFootY = bodyOffsetY + hipHeight + targetY + soleOffsetY;\n  return { hip, knee, ankle: -(hip + knee), strideZ, lift, targetY, plantedFootY, cycle, planted: cycle < stanceRatio };
+  const plantedFootY = bodyOffsetY + hipHeight + targetY + soleOffsetY;
+  return { hip, knee, ankle: -(hip + knee), strideZ, lift, targetY, plantedFootY, cycle, planted: cycle < stanceRatio };
 }
