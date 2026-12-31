@@ -26,7 +26,7 @@ const characterManager = createCharacterManager({
   scene,
   proceduralRoot: characterRoot,
   setStatus: message => setStatus(message),
-  onCharacterLoaded: ({ fileName, boneCount, clipCount }) => {
+  onCharacterLoaded: ({ fileName, boneCount, clipCount, mappingSummary }) => {
     history.clear();
     updateHistoryControls();
     keyframes = [];
@@ -36,7 +36,7 @@ const characterManager = createCharacterManager({
     refreshRigTree();
     document.querySelector('#model-source').textContent = fileName.length > 18 ? fileName.slice(0, 15) + '…' : fileName;
     document.querySelector('#clip-count').textContent = String(clipCount);
-    document.querySelector('#rig-info').textContent = boneCount ? `${boneCount} bones` : 'No skeletal bones';
+    document.querySelector('#rig-info').textContent = mappingSummary || (boneCount ? `${boneCount} bones` : 'No skeletal bones');
     document.querySelector('#fur-palette').disabled = true;
     document.querySelector('#fur-roughness').disabled = true;
     document.querySelector('.inspector-title b').textContent = fileName.replace(/\\.(glb|gltf)$/i, '');

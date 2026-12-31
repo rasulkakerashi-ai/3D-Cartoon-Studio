@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { analyzeHumanoidSkeleton, getHumanoidMappingSummary } from '../animation/skeletonMapping.js';
 
 /**
  * Character asset lifecycle and animation runtime.
  * Owns imported model replacement, resource disposal, skeleton overlay,
- * normalized root transform, and embedded animation clips.
+ * normalized root transform, semantic bone analysis, and embedded clips.
  */
 export function createCharacterManager({ scene, proceduralRoot, setStatus, onCharacterLoaded }) {
   let object = null;
@@ -14,6 +15,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
   let clips = [];
   let fileName = '';
   let boneCount = 0;
+  let skeletonMapping = analyzeHumanoidSkeleton(null);
   const basePosition = new THREE.Vector3();
   let baseYaw = 0;
 
@@ -24,9 +26,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
       node.geometry?.dispose();
       const materials = Array.isArray(node.material) ? node.material : [node.material];
       materials.filter(Boolean).forEach(material => {
-        for (const value of Object.values(material)) {
-          if (value && value.isTexture) value.dispose();
-        }
+        for (const value of Object.values(material)) if (value && value.isTexture) value.dispose();
         material.dispose();
       });
     });
@@ -50,6 +50,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
     }
     clips = [];
     boneCount = 0;
+    skeletonMapping = analyzeHumanoidSkeleton(null);
     fileName = '';
   }
 
@@ -57,7 +58,6 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
     const file = selectedFiles.find(item => /\.(glb|gltf)$/i.test(item.name));
     if (!file) throw new Error('Choose a .glb or .gltf character file.');
     setStatus(`Loading ${file.name}…`);
-
     const resourceUrls = new Map();
     const objectUrls = [];
     try {
@@ -75,30 +75,29 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
       const gltf = await new GLTFLoader(manager).loadAsync(resourceUrls.get(file.name));
       const model = gltf.scene;
       if (!model) throw new Error('The selected file contains no scene.');
-
       const bounds = new THREE.Box3().setFromObject(model);
       if (bounds.isEmpty()) throw new Error('The selected model has no visible geometry.');
       const size = bounds.getSize(new THREE.Vector3());
       const center = bounds.getCenter(new THREE.Vector3());
       const maxAxis = Math.max(size.x, size.y, size.z);
       if (!Number.isFinite(maxAxis) || maxAxis <= 0) throw new Error('The model dimensions are invalid.');
-
       model.scale.setScalar(2.45 / maxAxis);
       model.position.set(-center.x * model.scale.x, -bounds.min.y * model.scale.y, -center.z * model.scale.z);
       model.name = file.name.replace(/\.(glb|gltf)$/i, '') || 'Imported_Character';
 
-      let nextBoneCount = 0;
+      const nextMapping = analyzeHumanoidSkeleton(model);
+      const nextBoneCount = nextMapping.boneCount;
       model.traverse(node => {
-        if (node.isBone) nextBoneCount += 1;
         if (node.isMesh) {
           node.castShadow = true;
           node.receiveShadow = true;
         }
       });
 
-      // Commit only after the new asset has parsed and passed validation.
+      // Keep the currently loaded character until the replacement is fully validated.
       clearImportedCharacter();
       object = model;
+      skeletonMapping = nextMapping;
       basePosition.copy(model.position);
       baseYaw = model.rotation.y;
       scene.add(model);
@@ -131,9 +130,8 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
         clipSelect.add(new Option('No animation clips found', ''));
         clipSelect.disabled = true;
       }
-
-      onCharacterLoaded?.({ fileName, boneCount, clipCount: clips.length });
-      return { fileName, boneCount, clipCount: clips.length };
+      onCharacterLoaded?.({ fileName, boneCount, clipCount: clips.length, skeletonMapping, mappingSummary: getHumanoidMappingSummary(skeletonMapping) });
+      return { fileName, boneCount, clipCount: clips.length, skeletonMapping, mappingSummary: getHumanoidMappingSummary(skeletonMapping) };
     } finally {
       objectUrls.forEach(url => URL.revokeObjectURL(url));
     }
@@ -148,7 +146,6 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
     activeAction.reset().play();
     return clip;
   }
-
   function restart() {
     if (!mixer || !activeAction) return;
     mixer.stopAllAction();
@@ -175,6 +172,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
     get baseYaw() { return baseYaw; },
     get clips() { return clips; },
     get boneCount() { return boneCount; },
+    get skeletonMapping() { return skeletonMapping; },
     get fileName() { return fileName; }
   };
 }
