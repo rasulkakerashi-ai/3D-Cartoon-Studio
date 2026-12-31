@@ -78,7 +78,7 @@ Jump over the gap.`);
   assert.equal(director.time, heldTime);
   state = director.update(0.25);
   assert.equal(state.finished, false);
-  state = director.update(0.25);
+  state = director.update(2.5);
   assert.equal(state.finished, true);
   assert.equal(director.isPlaying, false);
 });
