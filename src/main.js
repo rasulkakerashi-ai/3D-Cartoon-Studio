@@ -521,6 +521,7 @@ photoInput.addEventListener('change', async () => {
     if (sequence !== photoPreviewSequence) return;
     // Do not block character creation if a browser cannot render the optional
     // crop preview. The builder performs its own decode and reports real errors.
+    photoPreview.hidden = true;
     photoFacePreviewWrap.hidden = true;
     photoFramingControls.hidden = true;
     setStatus('Photo selected · live crop preview unavailable; you can still build the character.');
