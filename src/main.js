@@ -12,6 +12,7 @@ import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from './animation/scenarioActorAssetLoader.js';
+import { compileScenarioCameraShots, applyScenarioCamera } from './animation/scenarioCameraDirector.js';
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import './styles.css';
 
@@ -71,6 +72,7 @@ let scenarioCaptionBeat = null;
 let scenarioFaceBeat = null;
 let scenarioActorInstances = [];
 let scenarioActorTracks = [];
+let scenarioCameraShots = [];
 const scenarioActorAssets = new Map();
 const scenarioActorAssetFiles = new Map();
 const scenarioActorAssetRequirements = new Map();
@@ -106,6 +108,16 @@ function clearScenarioActors() {
   scenarioActorTracks = [];
   scenarioSourceRoot = null;
   characterManager.setSkeletonVisible(document.querySelector('#show-skeleton').checked);
+}
+function updateScenarioCameraAt(time) {
+  const enabled = document.querySelector('#scenario-camera-director')?.checked;
+  if (!activeScenario || !enabled || !scenarioCameraShots.length) return;
+  const pose = applyScenarioCamera(camera, controls, scenarioCameraShots, time);
+  const summary = document.querySelector('#scenario-summary');
+  if (pose && summary) {
+    summary.dataset.cameraShot = pose.type;
+    summary.dataset.cameraSubject = pose.subject || '';
+  }
 }
 const history = createHistoryStack({ limit: 80 });
 let restoringHistory = false;
@@ -786,6 +798,7 @@ function saveProject() {
     stage: stageController.getState(),
     characterSource: document.querySelector('#model-source').textContent,
     scenario: activeScenario,
+    scenarioCameraDirector: document.querySelector('#scenario-camera-director').checked,
     scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles)
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
@@ -834,6 +847,8 @@ function loadProject(project) {
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
   if (project.stage && typeof project.stage === 'object') stageController.applyState(project.stage);
   activeScenario = project.scenario?.beats?.length ? project.scenario : null;
+  if (typeof project.scenarioCameraDirector === 'boolean') document.querySelector('#scenario-camera-director').checked = project.scenarioCameraDirector;
+  scenarioCameraShots = activeScenario ? compileScenarioCameraShots(activeScenario, activeScenario.actors || []) : [];
   for (const [actor, root] of scenarioActorAssets) {
     if (project.scenarioActorAssets?.[actor] !== scenarioActorAssetFiles.get(actor)) {
       disposeScenarioActorAsset(root);
@@ -1211,6 +1226,7 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     }
     checkpointHistory();
     activeScenario = parsed;
+    scenarioCameraShots = compileScenarioCameraShots(parsed, parsed.actors);
     scenarioCaptionBeat = null;
     keyframes = frames;
     timelineTime = 0;
@@ -1250,6 +1266,7 @@ timelineScrubber.addEventListener('input', () => {
   timelineTime = Number(timelineScrubber.value);
   applyPoseAt(timelineTime);
   updateScenarioCaption(timelineTime);
+  updateScenarioCameraAt(timelineTime);
   updateTimelineUI();
 });
 renderKeyframeMarkers();
@@ -1348,6 +1365,8 @@ function setCameraView(view) {
   camera.position.copy(position);
   camera.position.z += walkCameraOffsetZ;
   controls.target.set(0, 1.25, walkCameraOffsetZ);
+  const directorToggle = document.querySelector('#scenario-camera-director');
+  if (directorToggle) directorToggle.checked = false;
   controls.update();
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
   setStatus(`Camera view: ${view}`);
@@ -1373,6 +1392,7 @@ document.querySelector('#stop-button').addEventListener('click', () => {
   resetWalkRootMotion();
   timelineTime = 0;
   applyPoseAt(timelineTime);
+  updateScenarioCameraAt(timelineTime);
   updateTimelineUI();
   characterManager.restart();
   document.querySelector('#play-toggle').textContent = '▶';
@@ -1557,6 +1577,7 @@ function animate() {
     });
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
+  updateScenarioCameraAt(timelineTime);
   controls.update();
   renderer.render(scene, camera);
   updateTimelineUI();
