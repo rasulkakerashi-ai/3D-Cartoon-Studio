@@ -437,6 +437,14 @@ photoAiGenerateButton.addEventListener('click', async () => {
     const baseName = file.name.replace(/\.[^.]+$/, '');
     const modelFile = new File([aiGeneratedBlob], baseName + '-ai.glb', { type: 'model/gltf-binary' });
     await characterManager.loadFiles([modelFile]);
+    clearScenarioActors();
+    activeScenario = null;
+    scenarioCaptionBeat = null;
+    updateScenarioTimelineDuration(defaultTimelineDuration);
+    photoCharacter = null;
+    photoCharacterFile = null;
+    document.querySelector('#save-photo-character').disabled = true;
+    document.querySelector('#export-photo-character').disabled = true;
     document.querySelector('.inspector-title small').textContent = rigged
       ? 'AI 3D character · auto-rigged ' + rigType
       : 'AI 3D character · unrigged mesh';
@@ -492,6 +500,7 @@ function applyPhotoCharacter(next, file) {
   clearScenarioActors();
   activeScenario = null;
   scenarioCaptionBeat = null;
+  updateScenarioTimelineDuration(defaultTimelineDuration);
   activePhotoFile = file;
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
@@ -1475,6 +1484,7 @@ document.querySelector('#model-file').addEventListener('change', async event => 
     clearScenarioActors();
     activeScenario = null;
     scenarioCaptionBeat = null;
+    updateScenarioTimelineDuration(defaultTimelineDuration);
     setStatus(`Imported ${characterManager.fileName} · ${characterManager.boneCount} bones · ${characterManager.clips.length} animation clip(s)`);
   } catch (error) {
     console.error(error);
