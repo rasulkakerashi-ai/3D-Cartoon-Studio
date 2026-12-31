@@ -250,3 +250,27 @@ test('keeps imported foot grounding stable across rotated and uniformly scaled r
     );
   }
 });
+
+
+test('support-aware pelvis transfer follows the stance side and resets without drift', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const hips = mapping.bones.hips;
+  const base = hips.position.clone();
+
+  retargeter.apply(0, true); // left stance
+  const leftShift = hips.position.clone().sub(base);
+  assert.ok(leftShift.x < 0, 'pelvis should shift toward the left support foot');
+  retargeter.beginFrame();
+  assert.ok(hips.position.distanceTo(base) < 1e-8, 'frame boundary should remove previous pelvis offset');
+
+  retargeter.apply(Math.PI, true); // right stance
+  const rightShift = hips.position.clone().sub(base);
+  assert.ok(rightShift.x > 0, 'pelvis should shift toward the right support foot');
+  retargeter.apply(Math.PI, true);
+  assert.ok(hips.position.distanceTo(base.clone().add(rightShift)) < 1e-8, 'repeated phase must not accumulate offset');
+
+  retargeter.reset();
+  assert.ok(hips.position.distanceTo(base) < 1e-8, 'reset should restore the exact source pelvis position');
+});
