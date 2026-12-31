@@ -123,8 +123,7 @@ export function applyScenarioActorTrack(instance, frames, time) {
  * Nodes animated by the clip are excluded from procedural joint writes for
  * this frame, preventing two animation systems from fighting over rotations.
  */
-export function applyScenarioActorAnimation(instance, action, time, beatStart = 0) {
-  if (!instance?.animationMixer || !instance.animationClips?.length) return false;
+function findScenarioClip(instance, action) {
   const aliases = {
     walk: ['walk', 'walking'], run: ['run', 'running'], jump: ['jump', 'jumping'],
     wave: ['wave', 'waving'], talk: ['talk', 'talking', 'speak', 'speaking'],
@@ -134,31 +133,65 @@ export function applyScenarioActorAnimation(instance, action, time, beatStart = 
     exit: ['exit', 'exiting', 'leave', 'leaving', 'walk', 'walking']
   };
   const wanted = aliases[action] || [action || 'idle'];
-  const clip = instance.animationClips.find(item =>
+  return instance.animationClips.find(item =>
     wanted.some(name => new RegExp('(^|[^a-z])' + name + '([^a-z]|$)', 'i').test(item.name || ''))
-  );
-  if (!clip) {
-    if (instance.activeAnimationClip) {
-      instance.animationMixer.stopAllAction();
-      instance.activeAnimationClip = null;
-      instance.clipDrivenNodes.clear();
-    }
+  ) || null;
+}
+
+/**
+ * Evaluate imported GLB animation clips at an absolute scenario time.
+ * Optional previous-beat data enables a deterministic pose crossfade: both
+ * clips are re-evaluated from their absolute local times on every scrub, and
+ * their weights are derived from the current beat's timeline position.
+ */
+export function applyScenarioActorAnimation(
+  instance, action, time, beatStart = 0, previousAction = null, previousBeatStart = 0, transitionDuration = 0.32
+) {
+  if (!instance?.animationMixer || !instance.animationClips?.length) return false;
+  const currentClip = findScenarioClip(instance, action);
+  if (!currentClip) {
+    instance.animationMixer.stopAllAction();
+    instance.activeAnimationClip = null;
+    instance.clipDrivenNodes.clear();
     return false;
   }
-  if (instance.activeAnimationClip !== clip) {
-    instance.animationMixer.stopAllAction();
-    const actionClip = instance.animationMixer.clipAction(clip);
-    actionClip.reset();
-    actionClip.play();
-    instance.activeAnimationClip = clip;
-    instance.clipDrivenNodes.clear();
-    for (const track of clip.tracks) {
+
+  const previousClip = previousAction ? findScenarioClip(instance, previousAction) : null;
+  const rawProgress = previousClip && previousClip !== currentClip && transitionDuration > 0
+    ? THREE.MathUtils.clamp((time - beatStart) / transitionDuration, 0, 1)
+    : 1;
+  const blend = rawProgress * rawProgress * (3 - 2 * rawProgress);
+  const states = previousClip && previousClip !== currentClip && blend < 1
+    ? [
+        {
+          clip: previousClip,
+          localTime: Math.min(Math.max(0, beatStart - previousBeatStart), Math.max(0, previousClip.duration)),
+          weight: 1 - blend
+        },
+        { clip: currentClip, localTime: Math.max(0, time - beatStart), weight: blend }
+      ]
+    : [{ clip: currentClip, localTime: Math.max(0, time - beatStart), weight: 1 }];
+
+  // Rebuild action state from the absolute timeline on every evaluation. This
+  // avoids accumulated fade/update state when users drag the playhead backward.
+  instance.animationMixer.stopAllAction();
+  instance.clipDrivenNodes.clear();
+  for (const state of states) {
+    const clipAction = instance.animationMixer.clipAction(state.clip);
+    clipAction.reset();
+    clipAction.setLoop(THREE.LoopRepeat, Infinity);
+    clipAction.setEffectiveWeight(state.weight);
+    clipAction.play();
+    clipAction.time = state.localTime;
+    for (const track of state.clip.tracks) {
       const targetName = track.name.split('.')[0];
       const node = targetName ? instance.animatedRoot.getObjectByName(targetName) : null;
       if (node) instance.clipDrivenNodes.add(node);
     }
   }
-  instance.animationMixer.setTime(Math.max(0, time - beatStart));
+  instance.animationMixer.setTime(0);
+  instance.activeAnimationClip = currentClip;
+  instance.activeAnimationClips = states.map(state => state.clip);
   return true;
 }
 
