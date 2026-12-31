@@ -12,6 +12,9 @@ test('records a real browser preview GIF of a human photo-generated character an
   await page.locator('#character-photo').setInputFiles({ name: 'preview-portrait.png', mimeType: 'image/png', buffer: portrait });
   await page.locator('#photo-character-kind').selectOption('human');
   await page.locator('#photo-character-style').selectOption('toon');
+  await expect(page.locator('#photo-face-preview')).toBeVisible();
+  await page.locator('#photo-face-x').evaluate(input => { input.value = '62'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#photo-face-preview')).toHaveAttribute('data-crop-x', '62');
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   await page.locator('#play-toggle').click();
