@@ -97,6 +97,7 @@ export function createImportedGaitRetargeter(mapping, root) {
   const missing = REQUIRED.filter(role => !bones[role]);
   const targets = [];
   const appliedDeltas = [];
+  const appliedPositions = [];
   root.updateMatrixWorld(true);
   const toRootLocal = node => node ? root.worldToLocal(node.getWorldPosition(new THREE.Vector3())) : null;
   const hipsPosition = toRootLocal(bones.hips) || new THREE.Vector3();
@@ -164,6 +165,10 @@ export function createImportedGaitRetargeter(mapping, root) {
   }
 
   const enabled = missing.length === 0 && Boolean(legData.left && legData.right);
+  const pelvisShiftScale = enabled
+    ? Math.min((legData.left.upper.getWorldPosition(new THREE.Vector3()).distanceTo(legData.left.lower.getWorldPosition(new THREE.Vector3())) +
+      legData.left.lower.getWorldPosition(new THREE.Vector3()).distanceTo(legData.left.foot.getWorldPosition(new THREE.Vector3()))) * 0.025, 0.035)
+    : 0;
 
   function removePrevious() {
     for (let index = appliedDeltas.length - 1; index >= 0; index -= 1) {
@@ -171,6 +176,12 @@ export function createImportedGaitRetargeter(mapping, root) {
       item.bone.quaternion.premultiply(item.delta.clone().invert()).normalize();
     }
     appliedDeltas.length = 0;
+    for (let index = appliedPositions.length - 1; index >= 0; index -= 1) {
+      const item = appliedPositions[index];
+      item.bone.position.sub(item.delta);
+    }
+    appliedPositions.length = 0;
+    root.updateMatrixWorld(true);
   }
 
   function clearStanceAnchors() {
@@ -218,6 +229,15 @@ export function createImportedGaitRetargeter(mapping, root) {
 
     const phase01 = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
     let applied = 0;
+    // Shift the pelvis toward the supporting side without translating the
+    // model root. The subsequent two-bone IK keeps the planted ankle anchored.
+    const pelvisOffset = rightAxis.clone().multiplyScalar(-Math.cos(phase) * pelvisShiftScale);
+    if (pelvisOffset.lengthSq() > 1e-12) {
+      bones.hips.position.add(pelvisOffset);
+      appliedPositions.push({ bone: bones.hips, delta: pelvisOffset });
+      root.updateMatrixWorld(true);
+      applied += 1;
+    }
     for (const side of ['left', 'right']) {
       const target = applyFootTarget(side, phase01, root);
       if (solveTwoBoneIK(legData[side].upper, legData[side].lower, legData[side].foot, target, root, appliedDeltas, rightAxis, upAxis)) {
@@ -238,7 +258,7 @@ export function createImportedGaitRetargeter(mapping, root) {
       if (leg) alignFootToGround(leg.foot, bones[side + 'Toe'], root, upAxis, forwardAxis, appliedDeltas);
     }
     root.updateMatrixWorld(true);
-    return { enabled, applied, missing, footPlanting: true };
+    return { enabled, applied, missing, footPlanting: true, weightTransfer: true };
   }
 
   return {
