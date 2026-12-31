@@ -3,6 +3,7 @@ import { createStudioRuntime } from './core/createStudioRuntime.js';
 import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
 import { buildPhotoCharacter, renderPhotoFaceCrop, validatePhotoCharacterPackage } from './characters/PhotoCharacterBuilder.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
@@ -432,6 +433,9 @@ photoAiGenerateButton.addEventListener('click', async () => {
     const baseName = file.name.replace(/\.[^.]+$/, '');
     const modelFile = new File([aiGeneratedBlob], baseName + '-ai.glb', { type: 'model/gltf-binary' });
     await characterManager.loadFiles([modelFile]);
+    photoCharacter = null;
+    document.querySelector('#save-photo-character').disabled = true;
+    document.querySelector('#export-photo-character').disabled = true;
     document.querySelector('.inspector-title small').textContent = rigged
       ? 'AI 3D character · auto-rigged ' + rigType
       : 'AI 3D character · unrigged mesh';
@@ -549,6 +553,7 @@ function applyPhotoCharacter(next, file) {
   document.querySelector('#photo-character-kind').value = next.root.userData.photoCharacter.kind;
   document.querySelector('#photo-character-style').value = next.root.userData.photoCharacter.style;
   document.querySelector('#save-photo-character').disabled = false;
+  document.querySelector('#export-photo-character').disabled = false;
   isPlaying = false;
   document.querySelector('#play-toggle').textContent = '▶';
   syncRootControls();
@@ -602,6 +607,33 @@ photoPackageInput.addEventListener('change', async () => {
     photoPackageInput.value = '';
   }
 });
+document.querySelector('#export-photo-character').addEventListener('click', async () => {
+  if (!photoCharacter) return;
+  const button = document.querySelector('#export-photo-character');
+  button.disabled = true;
+  button.textContent = 'Exporting…';
+  try {
+    const exporter = new GLTFExporter();
+    const glb = await exporter.parseAsync(photoCharacter.root, {
+      binary: true,
+      onlyVisible: true,
+      trs: true
+    });
+    const blob = new Blob([glb], { type: 'model/gltf-binary' });
+    const baseName = (photoCharacter.root.userData.photoCharacter.sourceName || 'photo-character')
+      .replace(/\.[^.]+$/, '')
+      .replace(/[^a-z0-9_-]+/gi, '-');
+    downloadFile(blob, baseName + '-character.glb');
+    setStatus('GLB exported · geometry, face texture and editable rigid-part pivots included');
+  } catch (error) {
+    console.error(error);
+    setStatus('Could not export photo character: ' + error.message);
+  } finally {
+    button.textContent = 'Export GLB';
+    button.disabled = !photoCharacter;
+  }
+});
+
 document.querySelector('#save-photo-character').addEventListener('click', async () => {
   if (!photoCharacter || !activePhotoFile) return;
   const meta = photoCharacter.root.userData.photoCharacter;
@@ -1477,6 +1509,9 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   if (!selectedFiles.length) return;
   try {
     await characterManager.loadFiles(selectedFiles);
+    photoCharacter = null;
+    document.querySelector('#save-photo-character').disabled = true;
+    document.querySelector('#export-photo-character').disabled = true;
     clearScenarioActors();
     activeScenario = null;
     scenarioCaptionBeat = null;
