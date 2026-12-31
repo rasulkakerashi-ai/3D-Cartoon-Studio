@@ -10,7 +10,10 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
   let strideZ;
   let lift = 0;
   if (cycle < stanceRatio) {
-    strideZ = 0.17 - 0.34 * (cycle / stanceRatio);
+    // Keep the planted foot at one fixed local/world-space depth for the
+    // entire stance interval. The previous linear sweep made the sole slide
+    // backward even though the foot was marked as planted.
+    strideZ = 0.17;
   } else {
     const swing = (cycle - stanceRatio) / (1 - stanceRatio);
     strideZ = -0.17 + 0.34 * swing;
