@@ -10,7 +10,7 @@ import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
-import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from './animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, applyScenarioCamera } from './animation/scenarioCameraDirector.js';
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
@@ -1057,6 +1057,14 @@ function applyPoseAt(time) {
   if (selectedJoint) showJoint(selectedJoint);
   scenarioActorInstances.forEach(instance => {
     const track = scenarioActorTracks.find(item => item.actor === instance.actor);
+    const ownBeat = activeScenario?.beats.find(item =>
+      time >= item.start && time <= item.end && item.actor === instance.actor
+    );
+    const addressedBeat = activeScenario?.beats.find(item =>
+      time >= item.start && time <= item.end && item.target === instance.actor
+    );
+    const beat = ownBeat || addressedBeat;
+    applyScenarioActorAnimation(instance, ownBeat ? beat?.action : (addressedBeat ? 'look' : 'idle'), time, beat?.start || 0);
     if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
   });
 }
