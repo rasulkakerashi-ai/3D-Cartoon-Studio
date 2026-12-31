@@ -76,6 +76,18 @@ const scenarioActorAssetFiles = new Map();
 const scenarioActorAssetRequirements = new Map();
 let scenarioSourceRoot = null;
 let scenarioSourceWasVisible = true;
+function disposeScenarioActorAsset(root) {
+  if (!root) return;
+  root.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry?.dispose();
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    materials.filter(Boolean).forEach(material => {
+      for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+      material.dispose();
+    });
+  });
+}
 function clearScenarioActors() {
   if (scenarioSourceRoot) scenarioSourceRoot.visible = scenarioSourceWasVisible;
   disposeScenarioActorInstances(scene, scenarioActorInstances);
@@ -1118,8 +1130,11 @@ document.querySelector('#scenario-actor-assets-list').addEventListener('change',
   input.disabled = true;
   try {
     const loaded = await loadScenarioActorAsset(file);
+    clearScenarioActors();
+    const previousRoot = scenarioActorAssets.get(actor);
     scenarioActorAssets.set(actor, loaded.root);
     scenarioActorAssetFiles.set(actor, loaded.fileName);
+    if (previousRoot && previousRoot !== loaded.root) disposeScenarioActorAsset(previousRoot);
     scenarioActorAssetRequirements.delete(actor);
     if (note) {
       note.textContent = 'Custom model ready · ' + loaded.fileName;
