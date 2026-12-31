@@ -164,12 +164,19 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   const faceTexture = new THREE.CanvasTexture(faceCanvas);
   faceTexture.colorSpace = THREE.SRGBColorSpace;
   faceTexture.anisotropy = 4;
+  // Wrap the photograph over the front hemisphere so the identity texture
+  // follows the head volume instead of floating as a flat card.
   const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(isHuman ? 0.57 : 0.47, isHuman ? 0.62 : 0.47),
+    new THREE.SphereGeometry(1, 48, 32, 0, Math.PI, 0, Math.PI),
     new THREE.MeshBasicMaterial({ map: faceTexture, side: THREE.DoubleSide, depthWrite: false })
   );
   face.name = 'Photo_Face_Texture';
-  face.position.set(0, 0.15, isHuman ? 0.292 : 0.405);
+  face.position.set(0, 0.16, 0);
+  face.scale.set(
+    isHuman ? 0.392 : 0.492,
+    isHuman ? 0.492 : 0.512,
+    isHuman ? 0.342 : 0.432
+  );
   head.add(face);
 
   const eyes = [];
