@@ -393,12 +393,12 @@ test('scenario director assigns a distinct GLB model to an individual character 
     buffer: glb
   });
   await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('Custom model ready');
-  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('1 animation clips');
+  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('1 animation clip');
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#scenario-summary')).toContainText('2 roles (Milo, Nina)');
   await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
   await expect(page.locator('#scenario-summary')).toContainText('1 custom role model ·');
-  await expect(page.locator('#scenario-summary')).toContainText('1 imported animation clips');
+  await expect(page.locator('#scenario-summary')).toContainText('1 imported animation clip');
   await page.locator('#timeline-scrubber').evaluate(input => { input.value = '6.5'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clips', '1');
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clip-actors', 'Nina:Talking');
