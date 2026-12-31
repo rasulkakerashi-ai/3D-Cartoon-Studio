@@ -1,4 +1,4 @@
-name: Build and browser checks # verify role asset cleanup and custom model project restore # includes scenario director validation and full-body action mapping
+name: Build and browser checks # verify role model lifecycle and custom project restoration # includes scenario director validation and full-body action mapping
 
 on:
   push:
