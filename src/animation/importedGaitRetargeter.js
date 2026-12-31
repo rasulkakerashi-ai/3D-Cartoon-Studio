@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { alignFootToGround } from './footGrounding.js';
 
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -231,6 +232,10 @@ export function createImportedGaitRetargeter(mapping, root) {
       target.bone.quaternion.premultiply(delta).normalize();
       appliedDeltas.push({ bone: target.bone, delta });
       applied += 1;
+    }
+    for (const side of ['left', 'right']) {
+      const leg = legData[side];
+      if (leg) alignFootToGround(leg.foot, bones[side + 'Toe'], root, upAxis, forwardAxis, appliedDeltas);
     }
     root.updateMatrixWorld(true);
     return { enabled, applied, missing, footPlanting: true };
