@@ -62,7 +62,7 @@ function parseLine(line, index, duration) {
     body = time[3] || '';
   }
   const parts = body.split('|').map(clean).filter(Boolean);
-  const explicitActor = parts.length >= 3 && detectAction(parts[1]) !== 'talk' ? parts[0] : '';
+  const explicitActor = parts.length >= 3 && ACTIONS.some(action => action.words.some(word => normalize(parts[1]).startsWith(normalize(word)))) ? parts[0] : '';
   let actionText = explicitActor ? parts[1] : (parts.length > 1 ? parts[0] : body);
   let dialogueText = explicitActor ? parts.slice(2).join(' | ') : (parts.length > 1 ? parts.slice(1).join(' | ') : '');
   let speaker = '';
