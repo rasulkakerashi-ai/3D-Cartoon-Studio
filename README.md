@@ -14,7 +14,9 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
-- Idle / walk preview and facial-expression presets for the demo character.
+- Idle / walk / run / jump preview and facial-expression presets.
+- Offline screenplay-to-animation conversion with scene, character, action, expression and duration directives.
+- Sequential scenario playback that drives the active character rig, displays role-labelled dialogue captions and can use browser speech voices.
 - 10-second timeline with pose keyframes and interpolated joint rotations.
 - Save and reopen editor projects as JSON.
 - PNG viewport snapshot.
@@ -93,13 +95,17 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 - [x] PNG snapshot and WebM timeline recording
 - [ ] Export photo-generated characters as reusable GLB assets
 - [ ] Robust character asset packaging inside project files
+- [x] First offline screenplay parser and sequential scenario director
+- [ ] Multi-character scene staging and role-to-rig assignment
 - [ ] More reliable animation retargeting and imported-rig controls
 - [ ] Character motion refinement and reusable animation library
 - [ ] Facial controls and lip-sync
 - [ ] Render-quality and export pipeline improvements
 - [ ] Desktop launch packages for Windows and Linux
 
-Scenario-to-animation is intentionally out of scope for the current development phase.
+### Scenario-to-animation status
+
+The first offline scenario director is now implemented. It converts screenplay character cues and explicit English/Persian directives into timed animation beats, then drives idle, walk, run, jump and facial-expression states in sequence. Dialogue stays attached to its named character and can be spoken with the browser's built-in speech synthesis. Current limits: only one character rig is active at a time; multi-actor staging, camera shot planning, phoneme-based lip-sync, and mixing dialogue audio into exported video are not implemented yet.
 
 ## Project boundary
 
