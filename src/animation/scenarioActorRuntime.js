@@ -45,8 +45,14 @@ export function createScenarioActorInstances({
         node.uuid,
         [node.rotation.x, node.rotation.y, node.rotation.z]
       ]));
+      const face = { mouth: null, eyes: [], brows: [] };
+      root.traverse(node => {
+        if (node.name === 'Mouth') face.mouth = node;
+        else if (node.name === 'EyeWhite') face.eyes.push(node);
+        else if (node.name === 'Eyebrow') face.brows.push(node);
+      });
       scene.add(root);
-      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement });
+      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement, face });
     });
     return instances;
   } catch (error) {
