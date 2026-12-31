@@ -112,7 +112,7 @@ export function parseScenario(source) {
       continue;
     }
 
-    const directive = line.match(/^\[(scene|character|action|expression|duration|dialogue)\s*:\s*(.*?)\]$/i);
+    const directive = line.match(/^\[(scene|character|action|expression|duration|dialogue|صحنه|شخصیت|کنش|حالت|مدت|گفتگو)\s*:\s*(.*?)\]$/i);
     if (directive) {
       flushDialogue();
       flushAction();
