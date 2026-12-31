@@ -1472,6 +1472,9 @@ function animate() {
     if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
+  const speakingBeat = activeScenario?.beats.find(item =>
+    timelineTime >= item.start && timelineTime <= item.end && item.dialogue
+  );
   updateScenarioCaption(timelineTime);
   if (animatedParts.mouth) {
     animatedParts.mouth.userData.baseScale ??= animatedParts.mouth.scale.toArray();
