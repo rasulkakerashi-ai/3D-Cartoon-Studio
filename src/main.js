@@ -240,6 +240,7 @@ function makeMilo() {
   animatedParts.arms = arms;
   animatedParts.legs = legs;
   animatedParts.body = torso;
+  animatedParts.bodyBaseScaleY = torso.scale.y;
   animatedParts.tail = tail;
 }
 
