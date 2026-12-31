@@ -547,6 +547,23 @@ test('photo characters can be saved and reopened as reusable Studio packages', a
 });
 
 
+test('photo-built characters export a reusable GLB with the face texture', async ({ page }) => {
+  await page.goto('/');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
+  await page.locator('#character-photo').setInputFiles({ name: 'glb-export-portrait.png', mimeType: 'image/png', buffer: png });
+  await page.locator('#build-photo-character').click();
+  await expect(page.locator('#export-photo-character')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-photo-character').click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const fs = await import('node:fs/promises');
+  const bytes = await fs.readFile(path);
+  expect(bytes.subarray(0, 4).toString('ascii')).toBe('glTF');
+  expect(bytes.readUInt32LE(4)).toBe(2);
+  expect(bytes.readUInt32LE(8)).toBe(bytes.length);
+});
+
 test('full AI photo reconstruction stays safely disabled until the local bridge is ready', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#ai3d-generate')).toBeDisabled();
