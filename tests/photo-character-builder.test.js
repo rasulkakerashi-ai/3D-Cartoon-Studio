@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { buildPhotoCharacter, renderPhotoFaceCrop } from '../src/characters/PhotoCharacterBuilder.js';
 
 test('human photo builds have human anatomy, no tail, and keep the editable rig', async () => {
@@ -38,8 +39,32 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
     assert.equal(human.rig.length, 11);
     assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
-    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v5');
+    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v6');
+    assert.deepEqual(human.root.userData.photoCharacter.proportions, { head: 1, arm: 1, leg: 1 });
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
+
+    const chibi = await buildPhotoCharacter({ file, kind: 'human', style: 'chibi' });
+    const stylized = await buildPhotoCharacter({ file, kind: 'human', style: 'stylized' });
+    for (const [character, expected] of [
+      [chibi, { head: 1.18, arm: 0.90, leg: 0.94 }],
+      [stylized, { head: 0.94, arm: 1.02, leg: 1.02 }]
+    ]) {
+      assert.deepEqual(character.root.userData.photoCharacter.proportions, expected);
+      character.root.updateMatrixWorld(true);
+      for (const side of ['Left', 'Right']) {
+        const hip = character.root.getObjectByName(side + '_Hip');
+        const shoulder = character.root.getObjectByName(side + '_Shoulder');
+        const ankle = character.root.getObjectByName(side + '_Ankle');
+        const ankleWorld = ankle.getWorldPosition(new THREE.Vector3());
+        assert.ok(Math.abs(hip.scale.y - expected.leg) < 1e-8, side + ' leg should use the selected proportion');
+        assert.ok(Math.abs(shoulder.scale.y - expected.arm) < 1e-8, side + ' arm should use the selected proportion');
+        assert.ok(Math.abs(ankleWorld.y - 0.02) < 1e-8, side + ' ankle pivot must remain at the calibrated floor height');
+      }
+      assert.ok(Math.abs(character.parts.legs[0].upperLength - 0.34 * expected.leg) < 1e-8);
+      assert.ok(Math.abs(character.parts.legs[0].lowerLength - 0.30 * expected.leg) < 1e-8);
+      assert.ok(Math.abs(character.parts.legs[0].hipHeight - (0.69 - 0.64 * (1 - expected.leg))) < 1e-8);
+      assert.ok(Math.abs(character.parts.legs[0].soleOffsetY + 0.12 * expected.leg) < 1e-8);
+    }
 
     const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });
     assert.ok(animal.root.getObjectByName('Tail'));

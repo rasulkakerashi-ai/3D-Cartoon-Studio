@@ -55,6 +55,15 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   if (!['human', 'animal'].includes(kind)) throw new Error('Choose Human or Animal character.');
   if (!['toon', 'chibi', 'stylized'].includes(style)) throw new Error('Choose a supported character style.');
 
+  // Keep style proportions explicit and consistent across human and animal rigs.
+  // Leg scaling is compensated at the hip so the ankle pivot stays at the same
+  // world-space floor height and the gait solver receives the measured lengths.
+  const proportions = {
+    toon: { head: 1, arm: 1, leg: 1 },
+    chibi: { head: 1.18, arm: 0.90, leg: 0.94 },
+    stylized: { head: 0.94, arm: 1.02, leg: 1.02 }
+  }[style];
+
   const bitmap = await decodePhoto(file);
   if (!bitmap.width || !bitmap.height) {
     bitmap.close?.();
@@ -192,6 +201,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     const shoulder = new THREE.Group();
     shoulder.name = sideSign < 0 ? 'Left_Shoulder' : 'Right_Shoulder';
     shoulder.position.set(sideSign * 0.4, 1.42, 0);
+    shoulder.scale.y = proportions.arm;
     root.add(shoulder);
     rig.push(shoulder);
     joint(shoulder, 'Shoulder_Joint', colors.shirt, 0.118);
@@ -222,7 +232,8 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
 
     const hip = new THREE.Group();
     hip.name = sideSign < 0 ? 'Left_Hip' : 'Right_Hip';
-    hip.position.set(sideSign * 0.2, 0.66, 0);
+    hip.position.set(sideSign * 0.2, 0.66 - 0.64 * (1 - proportions.leg), 0);
+    hip.scale.y = proportions.leg;
     root.add(hip);
     rig.push(hip);
     joint(hip, 'Hip_Joint', isHuman ? colors.pants : colors.shirt, 0.142);
@@ -248,7 +259,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
         sphere(ankle, 'Shoe_Lace', 0xb9b4ae, [0, 0.045, 0.12 + lace * 0.045], [0.075, 0.009, 0.012]);
       }
     }
-    legs.push({ hip, knee, ankle, upperLength: 0.34, lowerLength: 0.30 });
+    legs.push({ hip, knee, ankle, upperLength: 0.34 * proportions.leg, lowerLength: 0.30 * proportions.leg, hipHeight: 0.69 - 0.64 * (1 - proportions.leg), soleOffsetY: -0.12 * proportions.leg });
   }
 
   let tail = null;
@@ -259,16 +270,17 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   const mouth = isHuman ? null : sphere(head, 'Mouth', colors.hair, [0, -0.18, 0.49], [0.075, 0.025, 0.02]);
 
   if (style === 'chibi') {
-    head.scale.set(isHuman ? 1.12 : 1.18, isHuman ? 1.12 : 1.18, 1.12);
+    head.scale.set(proportions.head, proportions.head, proportions.head);
     head.position.y = 1.82;
   } else if (style === 'stylized') {
-    head.scale.set(0.94, 0.94, 0.96);
+    head.scale.set(proportions.head, proportions.head, proportions.head);
   }
 
   root.userData.photoCharacter = {
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
-    generation: 'photo-assisted-procedural-v5',
+    generation: 'photo-assisted-procedural-v6',
+    proportions: { ...proportions },
     faceCrop: {
       x: THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100),
       y: THREE.MathUtils.clamp(Number(framing.y ?? 13), 0, 100),

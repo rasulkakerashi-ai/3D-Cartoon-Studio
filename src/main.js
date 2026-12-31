@@ -1208,7 +1208,7 @@ function animate() {
 
     animatedParts.legs.forEach((leg, index) => {
       const offset = index === 0 ? 0 : Math.PI;
-      const pose = solveWalkLegPose(phase, offset, leg.upperLength, leg.lowerLength, bodyPose.bob);
+      const pose = solveWalkLegPose(phase, offset, leg.upperLength, leg.lowerLength, bodyPose.bob, leg.hipHeight ?? 0.69, leg.soleOffsetY ?? -0.12);
       const fullBody = solveFullBodyWalkPose(phase, walking, index === 0 ? -1 : 1);
       leg.hip.rotation.x = jump ? jump.hipFold : (walking ? pose.hip * (running ? runPose.legBoost : 1) : 0);
       leg.hip.rotation.y = fullBody.hipTwist;

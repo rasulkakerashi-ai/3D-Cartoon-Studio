@@ -8,7 +8,7 @@ const smoothstep = value => {
   return t * t * (3 - 2 * t);
 };
 
-export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOffsetY = 0) {
+export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOffsetY = 0, hipHeight = 0.69, soleOffsetY = -0.12) {
   const tau = Math.PI * 2;
   const wrapped = ((phase + offset) % tau + tau) % tau;
   const cycle = wrapped / tau;
@@ -41,8 +41,6 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
 
   // The foot mesh sole extends 0.12 units below the ankle pivot.
   // Compensate body bounce exactly during stance and add swing clearance.
-  const hipHeight = 0.69;
-  const soleOffsetY = -0.12;
   const targetY = -hipHeight - soleOffsetY - bodyOffsetY + lift;
   const rawDistance = Math.hypot(targetY, strideZ);
   const minReach = Math.abs(upperLength - lowerLength) + 0.001;
