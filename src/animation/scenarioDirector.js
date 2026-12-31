@@ -17,6 +17,22 @@ const ACTIONS = [
   { id: 'idle', words: ['idle', 'wait', 'waits', 'می ایستد', 'صبر'] }
 ];
 
+const EMOTIONS = [
+  { id: 'happy', words: ['happy', 'happily', 'smile', 'smiles', 'laugh', 'laughs', 'joyful', 'خوشحال', 'می خندد', 'لبخند'] },
+  { id: 'sad', words: ['sad', 'sadly', 'cry', 'cries', 'upset', 'غمگین', 'ناراحت', 'گریه'] },
+  { id: 'angry', words: ['angry', 'angrily', 'furious', 'shout', 'shouts', 'عصبانی', 'خشمگین', 'داد می زند'] },
+  { id: 'surprised', words: ['surprised', 'surprise', 'astonished', 'shocked', 'متعجب', 'شگفت زده', 'تعجب'] },
+  { id: 'curious', words: ['curious', 'wonder', 'wonders', 'پرسشگر', 'کنجکاو'] }
+];
+
+function detectEmotion(text) {
+  const value = normalize(text);
+  for (const emotion of EMOTIONS) {
+    if (emotion.words.some(word => value.includes(normalize(word)))) return emotion.id;
+  }
+  return 'neutral';
+}
+
 function detectAction(text) {
   const value = normalize(text);
   for (const action of ACTIONS) {
@@ -64,7 +80,7 @@ function parseLine(line, index, duration) {
   if (!dialogueText && action === 'talk') {
     dialogueText = actionText.replace(/^(talk|talking|speak|speaks|حرف بزن|صحبت کن)\s*/i, '').trim();
   }
-  return { index, start, end, action, speaker, dialogue: dialogueText, description: actionText || raw, source: raw };
+  return { index, start, end, action, emotion, speaker, dialogue: dialogueText, description: actionText || raw, source: raw };
 }
 
 export function parseScenario(source, duration = 10) {
