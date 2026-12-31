@@ -52,7 +52,7 @@
           </div>
           <div id="viewport" class="viewport">
             <div class="viewport-loading" id="loading-label">Building your 3D scene…</div>
-            <div class="viewport-corner">STUDIO VIEWPORT <span>·</span> 30 FPS TARGET</div>
+            <div id="scenario-caption" class="scenario-caption" aria-live="polite" hidden></div>\n            <div class="viewport-corner">STUDIO VIEWPORT <span>·</span> 30 FPS TARGET</div>
             <div class="viewport-help">Left drag: orbit&nbsp;&nbsp; · &nbsp;&nbsp;Wheel: zoom&nbsp;&nbsp; · &nbsp;&nbsp;Right drag: pan</div>
           </div>
           <div class="transport">
@@ -66,6 +66,15 @@
         <aside class="right-panel panel">
           <div class="panel-heading"><span>INSPECTOR</span><span class="muted">MILO</span></div>
           <div class="inspector-title"><div class="avatar">M</div><div><b>Milo</b><small>Procedural character</small></div></div>
+          <div class="section-title">SCENARIO → ANIMATION</div>
+          <div class="scenario-director">
+            <label class="studio-field" for="scenario-script">SCENE SCRIPT
+              <textarea id="scenario-script" rows="7" placeholder="0-3 | walk | Narrator: Milo enters the room\n3-6 | wave | Milo: Hello!\n6-10 | jump | Milo celebrates"></textarea>
+            </label>
+            <button id="scenario-generate" class="scenario-generate-button" type="button">✦ Generate animation</button>
+            <div id="scenario-summary" class="scenario-summary" aria-live="polite">Describe actions and dialogue. English and Persian action cues are supported.</div>
+            <div class="scenario-hint">Format: start-end seconds | action | Character: dialogue. Actions: walk, run, jump, wave, turn, sit, talk.</div>
+          </div>
           <div class="section-title">PHOTO → 3D CHARACTER</div>
           <div class="photo-builder">
             <label class="photo-upload" for="character-photo">
