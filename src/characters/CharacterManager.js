@@ -173,7 +173,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
     restart,
     update: (delta, gait = null) => {
       // Remove last frame's overlay before the mixer writes this frame's clip pose.
-      gaitRetargeter?.reset();
+      gaitRetargeter?.beginFrame();
       mixer?.update(delta);
       const result = gaitRetargeter?.apply(gait?.phase, Boolean(gait?.walking));
       return result || { enabled: false, applied: 0, missing: [] };
