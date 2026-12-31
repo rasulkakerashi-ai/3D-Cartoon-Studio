@@ -33,7 +33,7 @@ export function createScenarioActorInstances({
       const placement = getScenarioActorPlacement(names, actor, spacing);
       const root = cloneObject(sourceRoot);
       if (!root) throw new Error('Could not clone actor: ' + actor);
-      root.name = 'Scenario_Actor_' + actor.replace(/[^\\p{L}\\p{N}_-]/gu, '_');
+      root.name = 'Scenario_Actor_' + actor.replace(/[^\p{L}\p{N}_-]/gu, '_');
       const basePosition = root.position.clone();
       const baseYaw = root.rotation.y;
       root.position.x += placement.position[0];
