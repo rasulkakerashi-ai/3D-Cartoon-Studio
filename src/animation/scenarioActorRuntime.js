@@ -34,21 +34,23 @@ export function createScenarioActorInstances({
       const placement = getScenarioActorPlacement(names, actor, spacing);
       const actorSource = actorRoots instanceof Map ? (actorRoots.get(actor) || sourceRoot) : (actorRoots?.[actor] || sourceRoot);
       if (!actorSource) throw new Error('No source character is available for actor: ' + actor);
-      const root = cloneObject(actorSource);
-      if (!root) throw new Error('Could not clone actor: ' + actor);
-      root.name = 'Scenario_Actor_' + actor.replace(/[^\p{L}\p{N}_-]/gu, '_');
+      const animatedRoot = cloneObject(actorSource);
+      if (!animatedRoot) throw new Error('Could not clone actor: ' + actor);
+      const root = new THREE.Group();
+      root.name = 'Scenario_Actor_' + actor.replace(/[^\\p{L}\\p{N}_-]/gu, '_');
+      root.add(animatedRoot);
       const basePosition = root.position.clone();
       const baseYaw = root.rotation.y;
       root.position.x += placement.position[0];
       root.position.z += placement.position[2];
       root.rotation.y += placement.yaw;
-      const nodes = collectRigNodes(root);
+      const nodes = collectRigNodes(animatedRoot);
       if (!nodes.length) throw new Error('Actor rig has no editable joints: ' + actor);
       const basePose = Object.fromEntries(nodes.map(node => [
         node.uuid,
         [node.rotation.x, node.rotation.y, node.rotation.z]
       ]));
-      const animationMixer = actorSource.animations?.length ? new THREE.AnimationMixer(root) : null;
+      const animationMixer = actorSource.animations?.length ? new THREE.AnimationMixer(animatedRoot) : null;
       const face = { mouth: null, eyes: [], brows: [] };
       root.traverse(node => {
         if (node.name === 'Mouth') face.mouth = node;
@@ -56,7 +58,7 @@ export function createScenarioActorInstances({
         else if (node.name === 'Eyebrow') face.brows.push(node);
       });
       scene.add(root);
-      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement, face, sourceRoot: actorSource, animationMixer, animationClips: actorSource.animations || [], activeAnimationClip: null, clipDrivenNodes: new Set() });
+      instances.push({ actor, root, animatedRoot, nodes, basePose, basePosition, baseYaw, placement, face, sourceRoot: actorSource, animationMixer, animationClips: actorSource.animations || [], activeAnimationClip: null, clipDrivenNodes: new Set() });
     });
     return instances;
   } catch (error) {
@@ -143,7 +145,7 @@ export function applyScenarioActorAnimation(instance, action, time, beatStart = 
     instance.clipDrivenNodes.clear();
     for (const track of clip.tracks) {
       const targetName = track.name.split('.')[0];
-      const node = targetName ? instance.root.getObjectByName(targetName) : null;
+      const node = targetName ? instance.animatedRoot.getObjectByName(targetName) : null;
       if (node) instance.clipDrivenNodes.add(node);
     }
   }
@@ -156,7 +158,7 @@ export function disposeScenarioActorInstances(scene, instances = []) {
   for (const instance of instances) {
     if (instance?.animationMixer) {
       instance.animationMixer.stopAllAction();
-      instance.animationMixer.uncacheRoot(instance.root);
+      instance.animationMixer.uncacheRoot(instance.animatedRoot);
     }
     if (instance?.root?.parent === scene) scene.remove(instance.root);
     else if (instance?.root) scene.remove(instance.root);
