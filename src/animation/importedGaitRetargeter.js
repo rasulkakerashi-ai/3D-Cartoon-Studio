@@ -36,7 +36,7 @@ function rememberWorldRotation(bone, deltaWorld, root, appliedDeltas) {
   root.updateMatrixWorld(true);
 }
 
-function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas, rigRight, rigUp) {
+function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas, rigRight, rigUp, bendHint = null) {
   root.updateMatrixWorld(true);
   const hip = upper.getWorldPosition(new THREE.Vector3());
   const knee = lower.getWorldPosition(new THREE.Vector3());
@@ -55,6 +55,13 @@ function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas, rigRigh
   const clampedTarget = hip.clone().addScaledVector(direction, distance);
 
   let bend = knee.clone().sub(hip).addScaledVector(direction, -knee.clone().sub(hip).dot(direction));
+  // Prefer the bend plane calibrated from the rest skeleton. A live knee
+  // position can become almost collinear during a stride; using it alone can
+  // make the solver choose the opposite side and visibly snap the knee.
+  if (bendHint && bendHint.lengthSq() > 1e-8) {
+    const preferred = bendHint.clone().addScaledVector(direction, -bendHint.dot(direction));
+    if (preferred.lengthSq() > 1e-8) bend.copy(preferred.normalize());
+  }
   if (bend.lengthSq() < 1e-8) {
     const rootRight = rigRight.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
     bend.crossVectors(direction, rootRight);
@@ -145,8 +152,20 @@ export function createImportedGaitRetargeter(mapping, root) {
     const lowerLength = kneeLocal.distanceTo(footLocal);
     const verticalReach = Math.abs(hipLocal.clone().sub(footLocal).dot(upAxis));
     if (upperLength < 1e-5 || lowerLength < 1e-5) continue;
+    const legAxis = footLocal.clone().sub(hipLocal).normalize();
+    const bendLocal = kneeLocal.clone().sub(hipLocal)
+      .addScaledVector(legAxis, -kneeLocal.clone().sub(hipLocal).dot(legAxis));
+    // Degenerate straight-leg rigs get a deterministic forward-facing hint.
+    if (bendLocal.lengthSq() < 1e-8) {
+      bendLocal.copy(forwardAxis).addScaledVector(legAxis, -forwardAxis.dot(legAxis));
+    }
+    if (bendLocal.lengthSq() < 1e-8) {
+      bendLocal.copy(rightAxis).addScaledVector(legAxis, -rightAxis.dot(legAxis));
+    }
+    bendLocal.normalize();
     legData[side] = {
-      upper, lower, foot, footLocal,
+      upper, lower, foot, footLocal, bendLocal,
+      upperLength, lowerLength,
       stride: Math.min((upperLength + lowerLength) * 0.22, Math.sqrt(Math.max(0, Math.pow((upperLength + lowerLength) * 0.985, 2) - Math.pow(verticalReach, 2))) * 0.55),
       lift: lowerLength * 0.28,
       stanceAnchor: null,
@@ -253,7 +272,11 @@ export function createImportedGaitRetargeter(mapping, root) {
     }
     for (const side of ['left', 'right']) {
       const target = applyFootTarget(side, phase01, root);
-      if (solveTwoBoneIK(legData[side].upper, legData[side].lower, legData[side].foot, target, root, appliedDeltas, rightAxis, upAxis)) {
+      const leg = legData[side];
+      root.updateMatrixWorld(true);
+      const bendOrigin = root.localToWorld(new THREE.Vector3());
+      const bendHint = root.localToWorld(leg.bendLocal.clone()).sub(bendOrigin).normalize();
+      if (solveTwoBoneIK(leg.upper, leg.lower, leg.foot, target, root, appliedDeltas, rightAxis, upAxis, bendHint)) {
         applied += 2;
       }
     }
@@ -346,7 +369,9 @@ export function createImportedGaitRetargeter(mapping, root) {
         // Keep blending while the target is out of reach, but do not report
         // contact until both ankles can physically reach their fixed anchors.
         const target = ankle.clone().lerp(leg.landingAnchor, landingWeight);
-        if (solveTwoBoneIK(leg.upper, leg.lower, leg.foot, target, root, appliedDeltas, rightAxis, upAxis)) {
+        const bendOrigin = root.localToWorld(new THREE.Vector3());
+        const bendHint = root.localToWorld(leg.bendLocal.clone()).sub(bendOrigin).normalize();
+        if (solveTwoBoneIK(leg.upper, leg.lower, leg.foot, target, root, appliedDeltas, rightAxis, upAxis, bendHint)) {
           applied += 2;
         }
         if (landingWeight > 0.98 && reachable) {
