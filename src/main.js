@@ -36,7 +36,7 @@ const characterManager = createCharacterManager({
     refreshRigTree();
     document.querySelector('#model-source').textContent = fileName.length > 18 ? fileName.slice(0, 15) + '…' : fileName;
     document.querySelector('#clip-count').textContent = String(clipCount);
-    document.querySelector('#rig-info').textContent = (mappingSummary || (boneCount ? `${boneCount} bones` : 'No skeletal bones')) + (gaitEnabled ? ' · walk overlay ready' : (gaitMissing?.length ? ' · walk needs core leg bones' : ''));
+    document.querySelector('#rig-info').textContent = (mappingSummary || (boneCount ? `${boneCount} bones` : 'No skeletal bones')) + (gaitEnabled ? ' · walk overlay ready' : (boneCount > 0 && gaitMissing?.length ? ' · walk needs core leg bones' : ''));
     document.querySelector('#fur-palette').disabled = true;
     document.querySelector('#fur-roughness').disabled = true;
     document.querySelector('.inspector-title b').textContent = fileName.replace(/\\.(glb|gltf)$/i, '');
