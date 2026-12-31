@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clone as cloneSkinnedObject } from 'three/addons/utils/SkeletonUtils.js';
 import { getScenarioActorPlacement } from './scenarioDirector.js';
 
 const PROCEDURAL_RIG_NAME = /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/;
@@ -20,7 +21,7 @@ export function createScenarioActorInstances({
   scene,
   sourceRoot,
   actorNames,
-  cloneObject = root => root.clone(true),
+  cloneObject = root => cloneSkinnedObject(root),
   spacing = 2.4
 }) {
   if (!scene?.add || !sourceRoot?.clone) throw new Error('A scene and source character are required.');
