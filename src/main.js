@@ -471,6 +471,9 @@ photoAiGenerateButton.addEventListener('click', async () => {
 photoInput.addEventListener('change', async () => {
   const file = photoInput.files?.[0];
   if (!file) return;
+  const sequence = ++photoPreviewSequence;
+  buildPhotoButton.disabled = true;
+  photoAiGenerateButton.disabled = true;
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     photoInput.value = '';
     buildPhotoButton.disabled = true;
@@ -493,7 +496,6 @@ photoInput.addEventListener('change', async () => {
   photoPreview.hidden = false;
   photoFramingControls.hidden = false;
   photoFacePreviewWrap.hidden = false;
-  const sequence = ++photoPreviewSequence;
   photoPreviewBitmap?.close?.();
   photoPreviewBitmap = null;
   try {
@@ -516,6 +518,7 @@ photoInput.addEventListener('change', async () => {
     photoAiGenerateButton.disabled = !photoAiBridgeReady;
     setStatus('Photo ready · adjust the face crop, choose a style, then build');
   } catch (error) {
+    if (sequence !== photoPreviewSequence) return;
     photoInput.value = '';
     buildPhotoButton.disabled = true;
     photoAiGenerateButton.disabled = true;
