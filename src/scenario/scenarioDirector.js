@@ -6,7 +6,7 @@ function normalizeAction(value) {
   const text = String(value || '').trim().toLowerCase();
   if (ACTIONS.has(text)) return text;
   if (/\b(run|runs|running|sprint|sprints|sprinting)\b|می.?دود|دویدن|با سرعت می.?دود/u.test(text)) return 'run';
-  if (/\b(walk|walks|walking|step|steps|stroll|strolls)\b|راه می.?رود|قدم می.?زند|قدم برمی.?دارد/u.test(text)) return 'walk';
+  if (/\b(walk|walks|walking|step|steps|stroll|strolls)\b|راه می.?رود|راه رفتن|قدم می.?زند|قدم برمی.?دارد/u.test(text)) return 'walk';
   if (/\b(jump|jumps|jumping|leap|leaps|leaping)\b|می.?پرد|می.?جهد|پرش/u.test(text)) return 'jump';
   if (/\b(idle|stand|stands|standing|wait|waits|waiting|sit|sits|sitting)\b|می.?ایستد|می.?نشیند|صبر می.?کند/u.test(text)) return 'idle';
   return 'idle';
