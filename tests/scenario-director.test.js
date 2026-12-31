@@ -39,12 +39,7 @@ test('rejects empty scripts and missing characters', () => {
 });
 
 test('assigns character roles and interaction targets in structured dialogue beats', () => {
-  const scene = parseScenario([
-    '0-3 | Milo | walk | enters the room',
-    '3-6 | Milo | wave | Milo: Hello, Nina! I am happy to see you.',
-    '6-9 | Nina | talk | Nina: Come to me, Milo!'
-  ].join('\\n'));
-  assert.deepEqual(scene.actors, ['Milo', 'Nina']);
+  const scene = parseScenario(`\n    0-3 | Milo | walk | enters the room\n    3-6 | Milo | wave | Milo: Hello, Nina! I am happy to see you.\n    6-9 | Nina | talk | Nina: Come to me, Milo!\n  `.trim());\n  assert.deepEqual(scene.actors, ['Milo', 'Nina']);
   assert.equal(scene.beats[0].actor, 'Milo');
   assert.equal(scene.beats[1].speaker, 'Milo');
   assert.equal(scene.beats[1].target, 'Nina');
