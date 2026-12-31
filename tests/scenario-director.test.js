@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseScenario, compileScenario } from '../src/animation/scenarioDirector.js';
+
+test('parses Persian and English scene beats with inferred actions and dialogue', () => {
+  const scene = parseScenario('0-3 | walk | Narrator: Milo enters the room\n3-6 | wave | Milo: Hello!\n6-10 | jump');
+  assert.equal(scene.beats.length, 3);
+  assert.deepEqual(scene.beats.map(beat => beat.action), ['walk', 'wave', 'jump']);
+  assert.equal(scene.beats[1].speaker, 'Milo');
+  assert.equal(scene.beats[1].dialogue, 'Hello!');
+  const persian = parseScenario('خرگوش وارد می‌شود و راه می‌رود؛ سپس دست تکان می‌دهد؛ بعد می‌پرد');
+  assert.equal(persian.beats.length, 3);
+  assert.deepEqual(persian.beats.map(beat => beat.action), ['walk', 'wave', 'jump']);
+});
+
+test('accepts timestamped beats and creates full-body keyframes', () => {
+  const nodes = ['Left_Hip','Right_Hip','Left_Knee','Right_Knee','Left_Shoulder','Right_Shoulder','Head_Rig'].map((name, i) => ({ name, uuid: String(i) }));
+  const base = Object.fromEntries(nodes.map(node => [node.uuid, [0,0,0]]));
+  const scenario = parseScenario('0-4 | walk\n4-7 | jump\n7-10 | talk | Milo: We did it!', 10);
+  const frames = compileScenario(scenario, nodes, base, { position: [0,0,0], yaw: 0 });
+  assert.ok(frames.length >= 20);
+  assert.equal(frames[0].time, 0);
+  assert.equal(frames.at(-1).time, 10);
+  assert.ok(frames.every(frame => nodes.every(node => Array.isArray(frame.pose[node.uuid]))));
+  assert.ok(frames.some(frame => frame.pose['0'][0] !== 0));
+});
+
+test('rejects empty scripts and missing characters', () => {
+  assert.throws(() => parseScenario('  '), /Write a short scene/);
+  const scenario = parseScenario('0-10 | walk');
+  assert.throws(() => compileScenario(scenario, [], {}, { position:[0,0,0], yaw:0 }), /Load a character/);
+});
