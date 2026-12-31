@@ -194,16 +194,16 @@ test('imported GLB clips crossfade deterministically between scenario beats', ()
     ])
   ];
   const [instance] = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Milo'] });
-  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0), true);
+  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0, 0.32, 0.25), true);
   const blendedPose = instance.nodes[0].rotation.x;
-  assert.ok(blendedPose > 0.3 && blendedPose < 0.5, 'transition pose combines the outgoing and incoming clips');
+  assert.ok(Math.abs(blendedPose - 0.2105712890625) < 1e-5, 'transition starts from the outgoing clip pose at its actual beat end, not after the idle gap');
   assert.equal(instance.activeAnimationClips.length, 2, 'both clips remain active during the blend');
-  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0), true);
+  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0, 0.32, 0.25), true);
   assert.ok(Math.abs(instance.nodes[0].rotation.x - blendedPose) < 1e-6, 'same absolute time produces the same blended pose');
   assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.9, 0.5, 'walk', 0), true);
   assert.equal(instance.activeAnimationClips.length, 1, 'outgoing clip is removed after the transition');
   assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.32) < 1e-5, 'incoming clip continues at its own beat-local time');
-  applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0);
+  applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0, 0.32, 0.25);
   assert.ok(Math.abs(instance.nodes[0].rotation.x - blendedPose) < 1e-6, 'scrubbing backward reconstructs the original blend');
   applyScenarioActorAnimation(instance, 'wave', 2.7, 0.5);
   assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.16) < 1e-5, 'long beats wrap the imported clip to its local loop time');
