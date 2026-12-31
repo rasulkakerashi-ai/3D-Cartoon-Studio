@@ -26,7 +26,7 @@ test('gait wraps cleanly at a complete cycle', () => {
 
 
 test('stance feet compensate for root bounce and stay at a fixed world-space height', () => {
-  const groundTarget = -0.585;
+  const groundTarget = 0;
   for (const bodyOffset of [-0.025, -0.01, 0, 0.01, 0.025]) {
     for (const phase of [0, 0.4, 1.2, 2.8]) {
       const pose = solveWalkLegPose(phase, 0, 0.34, 0.30, bodyOffset);
@@ -42,5 +42,16 @@ test('swing foot lift remains above the planted-foot target while root bounce is
   const bodyOffset = 0.02;
   const swing = solveWalkLegPose(Math.PI * 1.7, 0, 0.34, 0.30, bodyOffset);
   assert.equal(swing.planted, false);
-  assert.ok(swing.plantedFootY > -0.585);
+  assert.ok(swing.plantedFootY > 0);
+});
+
+
+test('stance sole stays on the stage floor across the full supported bounce range', () => {
+  for (const bodyOffset of [-0.04, -0.025, 0, 0.025, 0.04]) {
+    for (let frame = 0; frame < 100; frame += 1) {
+      const phase = frame / 100 * Math.PI * 2;
+      const pose = solveWalkLegPose(phase, 0, 0.36, 0.32, bodyOffset);
+      if (pose.planted) assert.ok(Math.abs(pose.plantedFootY) < 1e-12);
+    }
+  }
 });
