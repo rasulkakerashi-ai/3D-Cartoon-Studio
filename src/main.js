@@ -1067,6 +1067,14 @@ function applyPoseAt(time) {
     applyScenarioActorAnimation(instance, ownBeat ? beat?.action : (addressedBeat ? 'look' : 'idle'), time, beat?.start || 0);
     if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
   });
+  const activeClipInstances = scenarioActorInstances.filter(instance => instance.activeAnimationClip);
+  const scenarioSummary = document.querySelector('#scenario-summary');
+  if (scenarioSummary) {
+    scenarioSummary.dataset.activeImportedClips = String(activeClipInstances.length);
+    scenarioSummary.dataset.activeImportedClipActors = activeClipInstances
+      .map(instance => instance.actor + ':' + instance.activeAnimationClip.name)
+      .join(',');
+  }
 }
 document.querySelector('#auto-key').addEventListener('change', event => {
   autoKeyEnabled = event.target.checked;
