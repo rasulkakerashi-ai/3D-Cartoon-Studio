@@ -90,10 +90,15 @@ export function applyScenarioActorTrack(instance, frames, time) {
   if (before.root && after.root) {
     const start = before.root;
     const end = after.root;
+    const localX = THREE.MathUtils.lerp(start.position[0], end.position[0], alpha);
+    const localY = THREE.MathUtils.lerp(start.position[1], end.position[1], alpha);
+    const localZ = THREE.MathUtils.lerp(start.position[2], end.position[2], alpha);
+    const cos = Math.cos(instance.placement.yaw);
+    const sin = Math.sin(instance.placement.yaw);
     instance.root.position.set(
-      instance.basePosition.x + instance.placement.position[0] + THREE.MathUtils.lerp(start.position[0], end.position[0], alpha),
-      instance.basePosition.y + THREE.MathUtils.lerp(start.position[1], end.position[1], alpha),
-      instance.basePosition.z + instance.placement.position[2] + THREE.MathUtils.lerp(start.position[2], end.position[2], alpha)
+      instance.basePosition.x + instance.placement.position[0] + localX * cos + localZ * sin,
+      instance.basePosition.y + localY,
+      instance.basePosition.z + instance.placement.position[2] - localX * sin + localZ * cos
     );
     const yawDelta = THREE.MathUtils.euclideanModulo(end.yaw - start.yaw + Math.PI, Math.PI * 2) - Math.PI;
     instance.root.rotation.y = instance.baseYaw + instance.placement.yaw + start.yaw + yawDelta * alpha;
