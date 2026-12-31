@@ -22,6 +22,7 @@ export async function loadScenarioActorAsset(file) {
   root.scale.setScalar(2.45 / maxAxis);
   root.position.set(-center.x * root.scale.x, -bounds.min.y * root.scale.y, -center.z * root.scale.z);
   root.name = file.name.replace(/\.glb$/i, '') || 'Scenario_Character';
+  root.animations = gltf.animations || [];
   root.traverse(node => {
     if (node.isMesh) {
       node.castShadow = true;
