@@ -26,6 +26,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test secure photo AI bridge
         run: npm run test:server
+      - name: Test photo character anatomy
+        run: npm run test:photo-character
       - name: Run browser interaction tests
         run: npm run test:e2e
       - name: Upload browser test report and real preview GIF
