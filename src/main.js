@@ -412,7 +412,7 @@ photoAiGenerateButton.addEventListener('click', async () => {
             const image = new Image();
             image.onload = () => resolve(image);
             image.onerror = () => reject(new Error('Could not decode the WebP photo.'));
-            image.src = URL.createObjectURL(file);
+            image.src = photoPreviewUrl;
           });
       try {
         const canvas = document.createElement('canvas');
