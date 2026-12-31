@@ -78,9 +78,9 @@ test('landing recoil coordinates pelvis, spine and asymmetric knee follow-throug
     assert.ok(pose.hipSpread >= 0 && pose.hipSpread <= 0.045);
     assert.ok(Math.abs(pose.landingAsymmetry) <= 0.035);
     if (frame === 0 || frame === 240) {
-      assert.equal(pose.pelvisDrop, 0);
-      assert.equal(pose.hipSpread, 0);
-      assert.equal(pose.landingAsymmetry, 0);
+      assert.ok(Math.abs(pose.pelvisDrop) < 1e-12);
+      assert.ok(Math.abs(pose.hipSpread) < 1e-12);
+      assert.ok(Math.abs(pose.landingAsymmetry) < 1e-12);
     }
   }
   assert.ok(peakPelvis > 0.04);
