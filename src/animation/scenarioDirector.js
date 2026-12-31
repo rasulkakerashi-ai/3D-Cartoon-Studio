@@ -62,8 +62,9 @@ function parseLine(line, index, duration) {
     body = time[3] || '';
   }
   const parts = body.split('|').map(clean).filter(Boolean);
-  let actionText = parts.length > 1 ? parts[0] : body;
-  let dialogueText = parts.length > 1 ? parts.slice(1).join(' | ') : '';
+  const explicitActor = parts.length >= 3 && detectAction(parts[1]) !== 'talk' ? parts[0] : '';
+  let actionText = explicitActor ? parts[1] : (parts.length > 1 ? parts[0] : body);
+  let dialogueText = explicitActor ? parts.slice(2).join(' | ') : (parts.length > 1 ? parts.slice(1).join(' | ') : '');
   let speaker = '';
   const speakerMatch = dialogueText.match(/^([^:：]{1,32})[:：]\s*(.*)$/);
   if (speakerMatch) {
@@ -81,7 +82,14 @@ function parseLine(line, index, duration) {
   if (!dialogueText && action === 'talk') {
     dialogueText = actionText.replace(/^(talk|talking|speak|speaks|حرف بزن|صحبت کن)\s*/i, '').trim();
   }
-  return { index, start, end, action, emotion, speaker, dialogue: dialogueText, description: actionText || raw, source: raw };
+  const inferredActor = actionText.match(/^([\p{L}][\p{L}\d_-]{1,24})\s+(?:enters?|walks?|runs?|waves?|jumps?|turns?|sits?|dances?|looks?|talks?|exits?|leaves?)\b/iu)?.[1] || '';
+  const actor = explicitActor || (speaker && !/^narrator$/i.test(speaker) ? speaker : inferredActor);
+  const targetMatch = [actionText, dialogueText].join(' ').match(/(?:to|toward|towards|at|with|به|با)\s+([\p{L}][\p{L}\d_-]{1,24})/iu);
+  const target = targetMatch?.[1] || '';
+  const stageDirection = target
+    ? (['walk', 'run', 'enter'].includes(action) ? 'approach' : (['wave', 'talk', 'look'].includes(action) ? 'face-and-address' : 'perform-for'))
+    : 'solo';
+  return { index, start, end, action, emotion, actor, target, stageDirection, speaker, dialogue: dialogueText, description: actionText || raw, source: raw };
 }
 
 export function parseScenario(source, duration = 10) {
@@ -103,7 +111,15 @@ export function parseScenario(source, duration = 10) {
     if (beats[i].end <= beats[i].start) throw new Error('Every scene beat needs a positive duration.');
     if (i && beats[i].start < beats[i - 1].start) throw new Error('Scene beats must be ordered by time.');
   }
-  return { version: 1, duration, source: text, beats };
+  const actors = [...new Set(beats.flatMap(beat => [beat.actor, beat.target]).filter(Boolean))];
+  const interactions = beats.filter(beat => beat.target).map(beat => ({
+    time: beat.start,
+    actor: beat.actor || beat.speaker || 'Unassigned',
+    target: beat.target,
+    action: beat.action,
+    direction: beat.stageDirection
+  }));
+  return { version: 2, duration, source: text, actors, interactions, beats };
 }
 
 function roleOf(name) {
