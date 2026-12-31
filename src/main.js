@@ -516,6 +516,7 @@ photoInput.addEventListener('change', async () => {
     photoAiGenerateButton.disabled = !photoAiBridgeReady;
     setStatus('Photo ready · adjust the face crop, choose a style, then build');
   } catch (error) {
+    photoInput.value = '';
     buildPhotoButton.disabled = true;
     photoAiGenerateButton.disabled = true;
     setStatus('Could not preview photo: ' + error.message);
