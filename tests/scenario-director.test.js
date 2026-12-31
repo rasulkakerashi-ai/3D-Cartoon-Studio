@@ -68,6 +68,8 @@ test('compiles separate actor tracks and gives addressed characters reaction bea
     const basePose = Object.fromEntries(nodes.map(node => [node.uuid, [0, 0, 0]]));
     return { actor, nodes, basePose, baseRoot: { position: [0, 0, 0], yaw: 0 } };
   };
+  assert.equal(scenario.beats[0].dialogue, '');
+  assert.equal(scenario.beats[0].description, 'enters the room');
   const tracks = compileScenarioTracks(scenario, [makeRig('Milo'), makeRig('Nina')]);
   assert.deepEqual(tracks.map(track => track.actor), ['Milo', 'Nina']);
   assert.deepEqual(tracks.map(track => track.beatCount), [3, 2]);
