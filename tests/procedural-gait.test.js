@@ -6,7 +6,7 @@ test('walk gait returns finite, reachable joint rotations for human and animal l
   for (const [upper, lower] of [[0.34, 0.30], [0.36, 0.32]]) {
     for (let frame = 0; frame < 120; frame += 1) {
       const pose = solveWalkLegPose(frame / 120 * Math.PI * 2, 0, upper, lower);
-      for (const key of ['hip', 'knee', 'ankle', 'strideZ', 'lift']) assert.ok(Number.isFinite(pose[key]));
+      for (const key of ['hip', 'knee', 'ankle', 'toe', 'strideZ', 'lift']) assert.ok(Number.isFinite(pose[key]));
       assert.ok(pose.lift >= 0 && pose.lift <= 0.14);
       assert.ok(pose.knee >= 0 && pose.knee <= Math.PI);
     }
@@ -75,4 +75,24 @@ test('foot depth is continuous at the swing-to-stance boundary', () => {
   assert.ok(Math.abs(before.strideZ - after.strideZ) < 1e-6);
   assert.equal(before.planted, true);
   assert.equal(after.planted, false);
+});
+
+test('toe push-off is smooth and returns to neutral at the next planted step', () => {
+  const stanceEnd = Math.PI * 2 * 0.62;
+  const before = solveWalkLegPose(stanceEnd - 1e-8, 0, 0.36, 0.32);
+  const after = solveWalkLegPose(stanceEnd + 1e-8, 0, 0.36, 0.32);
+  assert.ok(before.toe < -0.2);
+  assert.ok(Math.abs(before.toe - after.toe) < 1e-5);
+  const landingBefore = solveWalkLegPose(Math.PI * 2 - 1e-8, 0, 0.36, 0.32);
+  const landingAfter = solveWalkLegPose(Math.PI * 2 + 1e-8, 0, 0.36, 0.32);
+  assert.ok(Math.abs(landingBefore.toe - landingAfter.toe) < 1e-5);
+  assert.ok(Math.abs(landingAfter.toe) < 1e-8);
+});
+
+test('toe roll stays within a controlled anatomical range across the full cycle', () => {
+  for (let frame = 0; frame < 500; frame += 1) {
+    const pose = solveWalkLegPose(frame / 500 * Math.PI * 2, 0, 0.36, 0.32);
+    assert.ok(pose.toe >= -0.221 && pose.toe <= 0.141);
+    assert.ok(Number.isFinite(pose.toe));
+  }
 });

@@ -1,43 +1,65 @@
 /**
- * Lightweight two-bone gait solver shared by the demo and photo-built characters.
- * Angles are local X rotations for the hip, knee and ankle pivots.
+ * Two-bone leg IK for the lightweight procedural walk cycle.
+ * Coordinates are local to the hip: Y is vertical and Z is the stride axis.
  */
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const smoothstep = value => {
+  const t = clamp(value, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
 export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOffsetY = 0) {
   const tau = Math.PI * 2;
   const wrapped = ((phase + offset) % tau + tau) % tau;
   const cycle = wrapped / tau;
   const stanceRatio = 0.62;
-  let strideZ;
+  const rearAnchor = -0.17;
+  const strideReach = 0.34;
+  let strideZ = rearAnchor;
   let lift = 0;
+  let toe = 0;
+
   if (cycle < stanceRatio) {
-    // Keep the planted foot at one fixed local/world-space depth for the
-    // entire stance interval. The previous linear sweep made the sole slide
-    // backward even though the foot was marked as planted.
-    strideZ = -0.17;
+    // The stance foot remains at a constant local depth. Toe roll is delayed
+    // until push-off so the sole stays flat for most of the support interval.
+    const pushOff = smoothstep((cycle - stanceRatio * 0.78) / (stanceRatio * 0.22));
+    toe = -0.22 * pushOff;
   } else {
     const swing = (cycle - stanceRatio) / (1 - stanceRatio);
-    // Swing forward and return to the same rear anchor so both phase
-    // boundaries are continuous while stance remains completely fixed.
-    strideZ = -0.17 + 0.34 * Math.sin(swing * Math.PI);
-    lift = Math.sin(swing * Math.PI) * 0.14;
+    const swingEase = smoothstep(swing);
+    strideZ = rearAnchor + strideReach * Math.sin(Math.PI * swing);
+    lift = 0.14 * Math.sin(Math.PI * swing);
+    // Keep the toe tucked just after lift-off, then return it to neutral
+    // before landing. The first and last swing samples remain continuous.
+    const tuck = 1 - smoothstep(swing / 0.18);
+    toe = -0.22 * tuck + 0.14 * Math.sin(Math.PI * swingEase);
   }
-  // The foot mesh extends 0.12 units below its ankle pivot. With the hip pivot
-  // at 0.69, this places the sole exactly on the stage floor during stance.
-  // Counter root bounce so the ankle target compensates one-for-one; swing lift
-  // remains additive and raises the sole clear of the floor.
+
+  // The foot mesh sole extends 0.12 units below the ankle pivot.
+  // Compensate body bounce exactly during stance and add swing clearance.
   const hipHeight = 0.69;
   const soleOffsetY = -0.12;
-  const groundY = 0;
-  const targetY = groundY - hipHeight - soleOffsetY - bodyOffsetY + lift;
-  const distance = Math.min(upperLength + lowerLength - 0.001,
-    Math.max(Math.abs(upperLength - lowerLength) + 0.001, Math.hypot(targetY, strideZ)));
+  const targetY = -hipHeight - soleOffsetY - bodyOffsetY + lift;
+  const rawDistance = Math.hypot(targetY, strideZ);
+  const minReach = Math.abs(upperLength - lowerLength) + 0.001;
+  const maxReach = upperLength + lowerLength - 0.001;
+  const distance = clamp(rawDistance, minReach, maxReach);
   const targetAngle = Math.atan2(-strideZ, -targetY);
-  const hipCos = Math.max(-1, Math.min(1,
-    (upperLength ** 2 + distance ** 2 - lowerLength ** 2) / (2 * upperLength * distance)));
-  const kneeCos = Math.max(-1, Math.min(1,
-    (upperLength ** 2 + lowerLength ** 2 - distance ** 2) / (2 * upperLength * lowerLength)));
+  const hipCos = clamp(
+    (upperLength ** 2 + distance ** 2 - lowerLength ** 2) / (2 * upperLength * distance),
+    -1, 1
+  );
+  const kneeCos = clamp(
+    (upperLength ** 2 + lowerLength ** 2 - distance ** 2) / (2 * upperLength * lowerLength),
+    -1, 1
+  );
   const hip = targetAngle - Math.acos(hipCos);
   const knee = Math.PI - Math.acos(kneeCos);
   const plantedFootY = bodyOffsetY + hipHeight + targetY + soleOffsetY;
-  return { hip, knee, ankle: -(hip + knee), strideZ, lift, targetY, plantedFootY, cycle, planted: cycle < stanceRatio };
+
+  return {
+    hip, knee, ankle: -(hip + knee), toe,
+    strideZ, lift, targetY, plantedFootY, cycle,
+    planted: cycle < stanceRatio
+  };
 }

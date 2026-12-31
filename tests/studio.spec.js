@@ -35,7 +35,7 @@ test('animation clip picker is disabled until a rigged model is imported', async
 
 test('the procedural character exposes its articulated rig', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#rig-info')).toHaveText('Leg IK · 11 pivots');
+  await expect(page.locator('#rig-info')).toHaveText('Leg IK · 14 pivots');
   await expect(page.locator('#viewport canvas')).toHaveAttribute('width', /[1-9]/);
 });
 
@@ -117,7 +117,10 @@ test('facial expression presets update Milo in the live viewport', async ({ page
 test('rig hierarchy exposes selectable joints and editable rotation controls', async ({ page }) => {
   await page.goto('/');
   const tree = page.locator('#rig-tree');
-  await expect(tree.locator('[role="treeitem"]')).toHaveCount(12);
+  await expect(tree.locator('[role="treeitem"]')).toHaveCount(14);
+  await expect(page.locator('[data-joint]').filter({ hasText: 'Left_Toe' })).toBeVisible();
+  await page.locator('[data-joint]').filter({ hasText: 'Left_Toe' }).click();
+  await expect(page.locator('#joint-name')).toHaveText('Left_Toe');
   await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
   await expect(page.locator('#joint-name')).toHaveText('Left_Elbow');
   await page.locator('#joint-x').evaluate(input => { input.value = '32'; input.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -177,7 +180,7 @@ test('project save and reopen preserve keyframes and editor settings', async ({ 
   const saved = JSON.parse(await fs.readFile(filePath, 'utf8'));
   expect(saved.format).toBe('3d-cartoon-studio-project');
   expect(saved.keyframes).toHaveLength(1);
-  expect(saved.keyframes[0].pose).toHaveLength(12);
+  expect(saved.keyframes[0].pose).toHaveLength(14);
   await page.locator('#joint-x').evaluate(input => { input.value = '-20'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#project-file').setInputFiles({ name: 'roundtrip.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) });
   await expect(page.locator('#keyframe-count')).toHaveText('1 key');
@@ -318,7 +321,7 @@ test('a failed character import does not replace the current character', async (
   });
   await expect(page.locator('#status-message')).toContainText('no visible geometry');
   await expect(page.locator('#model-source')).toHaveText('Built-in demo');
-  await expect(page.locator('#rig-info')).toHaveText('Leg IK · 11 pivots');
+  await expect(page.locator('#rig-info')).toHaveText('Leg IK · 14 pivots');
 });
 
 
