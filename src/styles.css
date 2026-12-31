@@ -98,3 +98,14 @@
 .photo-framing-controls input{width:100%;accent-color:#a78bfa}
 .photo-framing-controls output{text-align:right;color:#ded6fa;font-size:8px;font-variant-numeric:tabular-nums}
 .photo-framing-controls button{justify-self:end;padding:5px 8px;border:1px solid #49445f;border-radius:5px;background:#28263a;color:#c9c1e8;font-size:8px;cursor:pointer}
+\n
+.scenario-director{display:grid;gap:8px;margin:0 0 16px;padding:10px;border:1px solid #4b416d;border-radius:8px;background:linear-gradient(145deg,#26233a,#1c2231)}
+#scenario-script{width:100%;min-height:112px;resize:vertical;padding:9px;border:1px solid #41435b;border-radius:6px;background:#151b28;color:#e3e7f2;font:10px/1.55 'DM Sans',sans-serif}
+#scenario-script::placeholder{color:#717b91}
+.scenario-generate-button{padding:10px;border:1px solid #a48af0;border-radius:6px;background:linear-gradient(120deg,#8b75dc,#6555a9);color:#fff;font:700 10px 'DM Sans';cursor:pointer}
+.scenario-generate-button:disabled{opacity:.45;cursor:wait}
+.scenario-summary{color:#b9c3d6;font-size:9px;line-height:1.55}
+.scenario-hint{color:#858da2;font-size:8px;line-height:1.5}
+.scenario-caption{position:absolute;z-index:8;left:50%;bottom:52px;transform:translateX(-50%);width:min(78%,620px);padding:10px 14px;border:1px solid #ffffff38;border-radius:9px;background:#101522d9;color:#fff;text-align:center;font:600 14px/1.45 'DM Sans',sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;backdrop-filter:blur(8px)}
+.scenario-caption strong{display:block;margin-bottom:3px;color:#d4c4ff;font-size:10px;letter-spacing:.8px;text-transform:uppercase}
+.scenario-caption[hidden]{display:none}
