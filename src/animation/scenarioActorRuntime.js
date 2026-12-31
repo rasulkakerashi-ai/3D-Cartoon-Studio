@@ -152,6 +152,7 @@ export function applyScenarioActorAnimation(
   if (!currentClip) {
     instance.animationMixer.stopAllAction();
     instance.activeAnimationClip = null;
+    instance.activeAnimationClips = [];
     instance.clipDrivenNodes.clear();
     return false;
   }
