@@ -109,3 +109,13 @@
 .scenario-caption{position:absolute;z-index:8;left:50%;bottom:52px;transform:translateX(-50%);width:min(78%,620px);padding:10px 14px;border:1px solid #ffffff38;border-radius:9px;background:#101522d9;color:#fff;text-align:center;font:600 14px/1.45 'DM Sans',sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;backdrop-filter:blur(8px)}
 .scenario-caption strong{display:block;margin-bottom:3px;color:#d4c4ff;font-size:10px;letter-spacing:.8px;text-transform:uppercase}
 .scenario-caption[hidden]{display:none}
+
+.scenario-actor-assets{display:grid;gap:7px;padding:8px;border:1px solid #343b51;border-radius:6px;background:#171d2a}
+.scenario-actor-assets-heading{color:#d5c9ff;font-size:8px;font-weight:700;letter-spacing:.7px}
+.scenario-actor-assets-heading small{display:block;margin-top:4px;color:#929db2;font-size:8px;font-weight:400;letter-spacing:0;line-height:1.45}
+.scenario-actor-assets-list{display:grid;gap:6px}
+.scenario-actor-row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px;border:1px solid #30394d;border-radius:5px;background:#20283a}
+.scenario-actor-row label{color:#e1e6f0;font-size:9px;font-weight:700}
+.scenario-actor-row input[type=file]{width:100%;min-width:0;color:#9da9bf;font-size:8px}
+.scenario-actor-row small{color:#94a0b5;font-size:8px;overflow-wrap:anywhere}
+.scenario-actor-row small.ready{color:#8ed6b0}
