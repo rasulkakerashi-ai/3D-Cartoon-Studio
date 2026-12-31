@@ -65,7 +65,7 @@ let autoKeyEnabled = false;
 let mediaRecorder = null;
 let recordedChunks = [];
 let activeScenario = null;
-let scenarioCaptionBeat = null;
+let scenarioCaptionBeat = null;\nlet scenarioFaceBeat = null;
 const history = createHistoryStack({ limit: 80 });
 let restoringHistory = false;
 
@@ -967,9 +967,22 @@ document.querySelector('#auto-key').addEventListener('change', event => {
 addKeyframeButton.addEventListener('click', addKeyframe);
 function updateScenarioCaption(time) {
   const caption = document.querySelector('#scenario-caption');
-  if (!caption || !activeScenario) { if (caption) caption.hidden = true; return; }
-  const beat = activeScenario.beats.find(item => time >= item.start && time <= item.end && item.dialogue);
-  if (!beat) { caption.hidden = true; scenarioCaptionBeat = null; return; }
+  if (!caption || !activeScenario) {
+    if (caption) caption.hidden = true;
+    scenarioCaptionBeat = null;
+    scenarioFaceBeat = null;
+    return;
+  }
+  const beat = activeScenario.beats.find(item => time >= item.start && time <= item.end);
+  if (scenarioFaceBeat !== beat) {
+    setExpression(beat?.emotion || 'neutral');
+    scenarioFaceBeat = beat || null;
+  }
+  if (!beat?.dialogue) {
+    caption.hidden = true;
+    scenarioCaptionBeat = null;
+    return;
+  }
   if (scenarioCaptionBeat !== beat) {
     caption.replaceChildren();
     if (beat.speaker) {
