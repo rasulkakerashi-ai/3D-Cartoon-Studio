@@ -1147,6 +1147,7 @@ function animate() {
     characterRoot.rotation.y = 0;
     const idleSway = Math.sin(elapsed * 0.65) * 0.018;
     if (animatedParts.torsoRig) {
+      animatedParts.torsoRig.rotation.x = walking ? bodyPose.pitch : 0;
       animatedParts.torsoRig.rotation.y = walking ? bodyPose.yaw : idleSway;
       animatedParts.torsoRig.rotation.z = walking ? bodyPose.roll : 0;
       animatedParts.torsoRig.scale.y = 1 + (walking ? bodyPose.compression : breath * 0.012);
@@ -1190,7 +1191,7 @@ function animate() {
       const sideSign = index === 0 ? -1 : 1;
       const pose = solveUpperBodyPose(phase, offset, walking, sideSign);
       arm.shoulder.rotation.x = pose.shoulderX;
-      arm.shoulder.rotation.y = walking ? bodyPose.yaw * 0.35 : idleSway * 0.35;
+      arm.shoulder.rotation.y = walking ? bodyPose.yaw * 0.35 + pose.shoulderTwist : idleSway * 0.35;
       arm.shoulder.rotation.z = pose.shoulderZ;
       arm.elbow.rotation.x = pose.elbowX;
     });
