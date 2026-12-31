@@ -78,6 +78,7 @@ function clearScenarioActors() {
   scenarioActorInstances = [];
   scenarioActorTracks = [];
   scenarioSourceRoot = null;
+  characterManager.setSkeletonVisible(document.querySelector('#show-skeleton').checked);
 }
 const history = createHistoryStack({ limit: 80 });
 let restoringHistory = false;
@@ -1060,6 +1061,7 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
         scenarioSourceRoot = sourceRoot;
         scenarioSourceWasVisible = sourceRoot.visible;
         sourceRoot.visible = false;
+        characterManager.setSkeletonVisible(false);
         frames = tracks[0].frames;
       } catch (error) {
         disposeScenarioActorInstances(scene, instances);
@@ -1113,7 +1115,7 @@ timelineScrubber.addEventListener('input', () => {
 renderKeyframeMarkers();
 updateTimelineUI();
 document.querySelector('#show-skeleton').addEventListener('change', event => {
-  characterManager.setSkeletonVisible(event.target.checked);
+  characterManager.setSkeletonVisible(event.target.checked && !scenarioActorInstances.length);
   setStatus(event.target.checked ? 'Skeleton overlay enabled' : 'Skeleton overlay hidden');
 });
 
