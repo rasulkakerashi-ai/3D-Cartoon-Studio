@@ -70,7 +70,11 @@ export function renderPhotoFaceCrop(bitmap, canvas, framing = {}) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.save();
   context.beginPath();
-  context.roundRect(0, 0, canvas.width, canvas.height, Math.min(canvas.width, canvas.height) * 0.11);
+  if (typeof context.roundRect === 'function') {
+    context.roundRect(0, 0, canvas.width, canvas.height, Math.min(canvas.width, canvas.height) * 0.11);
+  } else {
+    context.rect(0, 0, canvas.width, canvas.height);
+  }
   context.clip();
   context.drawImage(bitmap, sx, sy, side, side, 0, 0, canvas.width, canvas.height);
   context.restore();
