@@ -158,6 +158,9 @@ export function applyScenarioActorAnimation(
   }
 
   const previousClip = previousAction ? findScenarioClip(instance, previousAction) : null;
+  const loopTime = (clip, value) => clip.duration > 0
+    ? ((Math.max(0, value) % clip.duration) + clip.duration) % clip.duration
+    : 0;
   const rawProgress = previousClip && previousClip !== currentClip && transitionDuration > 0
     ? THREE.MathUtils.clamp((time - beatStart) / transitionDuration, 0, 1)
     : 1;
@@ -166,12 +169,12 @@ export function applyScenarioActorAnimation(
     ? [
         {
           clip: previousClip,
-          localTime: Math.min(Math.max(0, beatStart - previousBeatStart), Math.max(0, previousClip.duration)),
+          localTime: loopTime(previousClip, beatStart - previousBeatStart),
           weight: 1 - blend
         },
-        { clip: currentClip, localTime: Math.max(0, time - beatStart), weight: blend }
+        { clip: currentClip, localTime: loopTime(currentClip, time - beatStart), weight: blend }
       ]
-    : [{ clip: currentClip, localTime: Math.max(0, time - beatStart), weight: 1 }];
+    : [{ clip: currentClip, localTime: loopTime(currentClip, time - beatStart), weight: 1 }];
 
   // Rebuild action state from the absolute timeline on every evaluation. This
   // avoids accumulated fade/update state when users drag the playhead backward.
