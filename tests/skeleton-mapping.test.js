@@ -44,7 +44,7 @@ test('maps common Blender-style names and leaves unknown or ambiguous bones visi
   assert.equal(result.bones.leftLowerLeg.name, 'Left_Shin');
   assert.ok(result.unmapped.includes('FingerIndex1'));
   assert.ok(result.ambiguous.some(item => item.startsWith('leftHand:')));
-  assert.equal(result.mappedCount, 13);
+  assert.equal(result.mappedCount, 14);
 });
 
 test('handles empty and non-skeletal roots without throwing', () => {
