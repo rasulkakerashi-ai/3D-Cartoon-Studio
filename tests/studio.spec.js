@@ -105,7 +105,7 @@ test('facial expression presets update Milo in the live viewport', async ({ page
   await page.goto('/');
   await page.locator('[data-expression="happy"]').click();
   await expect(page.locator('[data-expression="happy"]')).toHaveClass(/active/);
-  await expect(page.locator('#status-message')).toContainText('Milo expression: happy');
+  await expect(page.locator('#status-message')).toContainText('Character expression: happy');
   await page.locator('[data-expression="curious"]').click();
   await expect(page.locator('[data-expression="curious"]')).toHaveClass(/active/);
   await page.locator('[data-expression="sad"]').click();
