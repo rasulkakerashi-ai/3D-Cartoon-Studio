@@ -540,7 +540,7 @@ test('scenario director camera cuts to the speaker and listener reaction on time
     '0-3 | Milo | walk | enters the room',
     '3-6 | Milo | wave | Milo: Hello, Nina!',
     '6-10 | Nina | talk | Nina: Hello, Milo!'
-  ].join('\\n'));
+  ].join('\n'));
   await expect(page.locator('#scenario-camera-director')).toBeChecked();
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'medium');
