@@ -399,6 +399,9 @@ test('scenario director assigns a distinct GLB model to an individual character 
   await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
   await expect(page.locator('#scenario-summary')).toContainText('1 custom role model ·');
   await expect(page.locator('#scenario-summary')).toContainText('1 imported animation clips');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '6.5'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clips', '1');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-active-imported-clip-actors', 'Nina:Talking');
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
 
   const downloadPromise = page.waitForEvent('download');
