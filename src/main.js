@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createStudioRuntime } from './core/createStudioRuntime.js';
 import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
-import { buildPhotoCharacter } from './characters/PhotoCharacterBuilder.js';
+import { buildPhotoCharacter, renderPhotoFaceCrop } from './characters/PhotoCharacterBuilder.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import './styles.css';
 
@@ -250,6 +250,19 @@ const photoInput = document.querySelector('#character-photo');
 const photoPreview = document.querySelector('#photo-source-preview');
 const buildPhotoButton = document.querySelector('#build-photo-character');
 const photoFramingControls = document.querySelector('#photo-framing-controls');
+const photoFacePreviewWrap = document.querySelector('#photo-face-preview-wrap');
+const photoFacePreview = document.querySelector('#photo-face-preview');
+let photoPreviewBitmap = null;
+let photoPreviewUrl = null;
+let photoPreviewSequence = 0;
+function updatePhotoFacePreview() {
+  if (!photoPreviewBitmap) return;
+  renderPhotoFaceCrop(photoPreviewBitmap, photoFacePreview, photoFraming());
+  const framing = photoFraming();
+  photoFacePreview.dataset.cropX = String(framing.x);
+  photoFacePreview.dataset.cropY = String(framing.y);
+  photoFacePreview.dataset.cropZoom = String(framing.zoom);
+}
 const photoFraming = () => ({
   x: Number(document.querySelector('#photo-face-x').value),
   y: Number(document.querySelector('#photo-face-y').value),
@@ -262,6 +275,7 @@ for (const [id, output, format] of [
 ]) {
   document.querySelector('#' + id).addEventListener('input', event => {
     document.querySelector('#' + output).textContent = format(event.target.value);
+    updatePhotoFacePreview();
   });
 }
 document.querySelector('#photo-face-reset').addEventListener('click', () => {
@@ -370,9 +384,20 @@ photoInput.addEventListener('change', () => {
     photoInput.value = '';
     return;
   }
-  photoPreview.src = URL.createObjectURL(file);
+  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  photoPreviewUrl = URL.createObjectURL(file);
+  photoPreview.src = photoPreviewUrl;
   photoPreview.hidden = false;
   photoFramingControls.hidden = false;
+  photoFacePreviewWrap.hidden = false;
+  const sequence = ++photoPreviewSequence;
+  if (photoPreviewBitmap?.close) photoPreviewBitmap.close();
+  photoPreviewBitmap = null;
+  createImageBitmap(file).then(bitmap => {
+    if (sequence !== photoPreviewSequence) { bitmap.close?.(); return; }
+    photoPreviewBitmap = bitmap;
+    updatePhotoFacePreview();
+  }).catch(error => setStatus('Could not preview face crop: ' + error.message));
   buildPhotoButton.disabled = false;
   photoAiGenerateButton.disabled = !photoAiBridgeReady;
   setStatus('Photo ready · choose Human or Animal and build');
