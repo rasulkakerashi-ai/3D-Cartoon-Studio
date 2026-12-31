@@ -110,7 +110,7 @@
               <button id="export-photo-character" type="button" disabled>Export GLB</button>
             </div>
             <input id="photo-character-package" type="file" accept=".json,application/json" hidden />
-            <p class="photo-builder-note">Local fallback: uses the photo as a face texture and builds a stylized 3D body with editable pivots. It does not infer hidden anatomy.</p>
+            <p class="photo-builder-note">Local mode keeps the real photo as a curved face texture and builds a stylized, editable 3D body. Export GLB includes its mesh parts and rigid pivots, not skin-weighted bones. Full geometry reconstruction requires the optional cloud AI service.</p>
             <div class="ai3d-divider"><span>FULL AI 3D RECONSTRUCTION</span></div>
             <div class="ai3d-panel">
               <div id="ai3d-bridge-status" class="ai3d-bridge-status">Checking local AI bridge…</div>
