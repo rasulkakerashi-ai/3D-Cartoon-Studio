@@ -1082,9 +1082,11 @@ function applyPoseAt(time) {
   const activeClipInstances = scenarioActorInstances.filter(instance => instance.activeAnimationClip);
   const scenarioSummary = document.querySelector('#scenario-summary');
   if (scenarioSummary) {
-    scenarioSummary.dataset.activeImportedClips = String(activeClipInstances.length);
+    scenarioSummary.dataset.activeImportedClips = String(activeClipInstances.reduce(
+      (count, instance) => count + (instance.activeAnimationClips?.length || (instance.activeAnimationClip ? 1 : 0)), 0
+    ));
     scenarioSummary.dataset.activeImportedClipActors = activeClipInstances
-      .map(instance => instance.actor + ':' + instance.activeAnimationClip.name)
+      .map(instance => instance.actor + ':' + (instance.activeAnimationClips?.map(clip => clip.name).join('+') || instance.activeAnimationClip.name))
       .join(',');
   }
 }
