@@ -1,4 +1,4 @@
-name: Build and browser checks # rerun fixed actor parser tests # includes scenario director validation and full-body action mapping
+name: Build and browser checks # rerun target parsing regression fix # includes scenario director validation and full-body action mapping
 
 on:
   push:
