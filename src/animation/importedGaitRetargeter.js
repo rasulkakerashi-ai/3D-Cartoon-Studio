@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const UP = new THREE.Vector3(0, 1, 0);
-const REQUIRED = ['hips', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg'];
+const RIGHT = new THREE.Vector3(1, 0, 0);
+const REQUIRED = ['hips', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'];
 
 function resolveDirection(bone, fallbackBone, root) {
   const child = bone.children.find(node => node.isBone) || fallbackBone;
@@ -26,30 +27,105 @@ function localSwingAxis(bone, child, root) {
   return axisWorld.applyQuaternion(boneWorld.invert()).normalize();
 }
 
+function rememberWorldRotation(bone, deltaWorld, root, appliedDeltas) {
+  const parentWorld = bone.parent?.getWorldQuaternion(new THREE.Quaternion()) || new THREE.Quaternion();
+  const localDelta = parentWorld.clone().invert().multiply(deltaWorld).multiply(parentWorld).normalize();
+  bone.quaternion.premultiply(localDelta).normalize();
+  appliedDeltas.push({ bone, delta: localDelta });
+  root.updateMatrixWorld(true);
+}
+
+function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas) {
+  root.updateMatrixWorld(true);
+  const hip = upper.getWorldPosition(new THREE.Vector3());
+  const knee = lower.getWorldPosition(new THREE.Vector3());
+  const ankle = foot.getWorldPosition(new THREE.Vector3());
+  const upperLength = hip.distanceTo(knee);
+  const lowerLength = knee.distanceTo(ankle);
+  if (upperLength < 1e-5 || lowerLength < 1e-5) return false;
+
+  const toTarget = target.clone().sub(hip);
+  const rawDistance = toTarget.length();
+  if (rawDistance < 1e-5) return false;
+  const minReach = Math.abs(upperLength - lowerLength) + 1e-4;
+  const maxReach = upperLength + lowerLength - 1e-4;
+  const distance = THREE.MathUtils.clamp(rawDistance, minReach, maxReach);
+  const direction = toTarget.normalize();
+  const clampedTarget = hip.clone().addScaledVector(direction, distance);
+
+  let bend = knee.clone().sub(hip).addScaledVector(direction, -knee.clone().sub(hip).dot(direction));
+  if (bend.lengthSq() < 1e-8) {
+    const rootRight = RIGHT.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    bend.crossVectors(direction, rootRight);
+  }
+  if (bend.lengthSq() < 1e-8) bend.crossVectors(direction, UP);
+  if (bend.lengthSq() < 1e-8) return false;
+  bend.normalize();
+
+  const along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance) / (2 * distance);
+  const height = Math.sqrt(Math.max(0, upperLength * upperLength - along * along));
+  const kneeGoal = hip.clone().addScaledVector(direction, along).addScaledVector(bend, height);
+
+  const upperCurrent = knee.clone().sub(hip).normalize();
+  const upperDesired = kneeGoal.clone().sub(hip).normalize();
+  const upperDelta = new THREE.Quaternion().setFromUnitVectors(upperCurrent, upperDesired);
+  rememberWorldRotation(upper, upperDelta, root, appliedDeltas);
+
+  root.updateMatrixWorld(true);
+  const kneeAfter = lower.getWorldPosition(new THREE.Vector3());
+  const ankleAfter = foot.getWorldPosition(new THREE.Vector3());
+  const lowerCurrent = ankleAfter.clone().sub(kneeAfter).normalize();
+  const lowerDesired = clampedTarget.clone().sub(kneeAfter).normalize();
+  if (lowerCurrent.lengthSq() < 1e-8 || lowerDesired.lengthSq() < 1e-8) return false;
+  const lowerDelta = new THREE.Quaternion().setFromUnitVectors(lowerCurrent, lowerDesired);
+  rememberWorldRotation(lower, lowerDelta, root, appliedDeltas);
+  return true;
+}
+
 /**
- * Conservative additive gait overlay for common humanoid rigs.
- * It never rewrites clips: the previous overlay is removed before the next
- * frame's offset is applied, preserving the pose produced by the mixer.
+ * In-place imported-rig gait with two-bone IK and stance anchors.
+ * The mixer owns the source pose. Each frame removes this solver's previous
+ * local deltas, lets the mixer update, then solves the legs toward world-space
+ * foot targets. Stance anchors remain fixed in world space until lift-off.
  */
 export function createImportedGaitRetargeter(mapping, root) {
   const bones = mapping?.bones || {};
   const missing = REQUIRED.filter(role => !bones[role]);
   const targets = [];
+  const appliedDeltas = [];
   const addTarget = (role, childRole, angleFor) => {
     const bone = bones[role];
     if (!bone || targets.some(target => target.bone === bone)) return;
     const axis = localSwingAxis(bone, bones[childRole], root);
     if (!axis) return;
-    targets.push({ bone, axis, angleFor, previous: new THREE.Quaternion() });
+    targets.push({ bone, axis, angleFor });
   };
 
-  if (!missing.length) {
-    addTarget('leftUpperLeg', 'leftLowerLeg', phase => Math.sin(phase) * 0.30);
-    addTarget('rightUpperLeg', 'rightLowerLeg', phase => Math.sin(phase + Math.PI) * 0.30);
-    addTarget('leftLowerLeg', 'leftFoot', phase => Math.max(0, -Math.sin(phase)) * 0.52);
-    addTarget('rightLowerLeg', 'rightFoot', phase => Math.max(0, -Math.sin(phase + Math.PI)) * 0.52);
-    addTarget('leftFoot', 'leftToe', phase => -Math.sin(phase) * 0.10);
-    addTarget('rightFoot', 'rightToe', phase => -Math.sin(phase + Math.PI) * 0.10);
+  root.updateMatrixWorld(true);
+  const legData = {};
+  for (const side of ['left', 'right']) {
+    const upper = bones[side + 'UpperLeg'];
+    const lower = bones[side + 'LowerLeg'];
+    const foot = bones[side + 'Foot'];
+    if (!upper || !lower || !foot) continue;
+    const hipLocal = root.worldToLocal(upper.getWorldPosition(new THREE.Vector3()));
+    const kneeLocal = root.worldToLocal(lower.getWorldPosition(new THREE.Vector3()));
+    const footLocal = root.worldToLocal(foot.getWorldPosition(new THREE.Vector3()));
+    const upperLength = hipLocal.distanceTo(kneeLocal);
+    const lowerLength = kneeLocal.distanceTo(footLocal);
+    if (upperLength < 1e-5 || lowerLength < 1e-5) continue;
+    legData[side] = {
+      upper, lower, foot, footLocal,
+      stride: Math.min((upperLength + lowerLength) * 0.22, Math.sqrt(Math.max(0, Math.pow((upperLength + lowerLength) * 0.985, 2) - Math.pow(Math.abs(hipLocal.y - footLocal.y), 2))) * 0.55),
+      lift: lowerLength * 0.28,
+      stanceAnchor: null,
+      wasStance: false
+    };
+  }
+
+  if (!missing.length && legData.left && legData.right) {
+    addTarget('leftFoot', 'leftToe', phase => -Math.sin(phase) * 0.06);
+    addTarget('rightFoot', 'rightToe', phase => -Math.sin(phase + Math.PI) * 0.06);
     addTarget('leftUpperArm', 'leftLowerArm', phase => -Math.sin(phase) * 0.22);
     addTarget('rightUpperArm', 'rightLowerArm', phase => -Math.sin(phase + Math.PI) * 0.22);
     addTarget('leftLowerArm', 'leftHand', phase => 0.08 + Math.max(0, Math.sin(phase)) * 0.10);
@@ -57,36 +133,86 @@ export function createImportedGaitRetargeter(mapping, root) {
     addTarget('head', 'neck', phase => Math.cos(phase) * 0.012);
   }
 
-  const enabled = missing.length === 0 && targets.some(target => target.bone === bones.leftUpperLeg)
-    && targets.some(target => target.bone === bones.rightUpperLeg);
+  const enabled = missing.length === 0 && Boolean(legData.left && legData.right);
 
   function removePrevious() {
-    for (const target of targets) {
-      if (target.previous.equals(new THREE.Quaternion())) continue;
-      target.bone.quaternion.multiply(target.previous.clone().invert()).normalize();
-      target.previous.identity();
+    for (let index = appliedDeltas.length - 1; index >= 0; index -= 1) {
+      const item = appliedDeltas[index];
+      item.bone.quaternion.premultiply(item.delta.clone().invert()).normalize();
     }
+    appliedDeltas.length = 0;
+  }
+
+  function clearStanceAnchors() {
+    for (const leg of Object.values(legData)) {
+      leg.stanceAnchor = null;
+      leg.wasStance = false;
+    }
+  }
+
+  function applyFootTarget(side, phase01, root) {
+    const leg = legData[side];
+    const isLeft = side === 'left';
+    const stance = isLeft ? phase01 < 0.5 : phase01 >= 0.5;
+    const forwardOffset = isLeft ? -leg.stride / 2 : leg.stride / 2;
+    const forward = FORWARD.clone();
+    const stanceLocal = leg.footLocal.clone().addScaledVector(forward, forwardOffset);
+
+    if (stance) {
+      if (!leg.wasStance || !leg.stanceAnchor) {
+        root.updateMatrixWorld(true);
+        leg.stanceAnchor = root.localToWorld(stanceLocal.clone());
+      }
+      leg.wasStance = true;
+      return leg.stanceAnchor.clone();
+    }
+
+    leg.wasStance = false;
+    leg.stanceAnchor = null;
+    const progress = isLeft ? (phase01 - 0.5) * 2 : phase01 * 2;
+    const startOffset = isLeft ? -leg.stride / 2 : leg.stride / 2;
+    const endOffset = -startOffset;
+    const offset = THREE.MathUtils.lerp(startOffset, endOffset, progress);
+    const targetLocal = leg.footLocal.clone().addScaledVector(forward, offset);
+    targetLocal.y += Math.sin(Math.PI * progress) * leg.lift;
+    root.updateMatrixWorld(true);
+    return root.localToWorld(targetLocal);
   }
 
   function apply(phase, walking) {
     removePrevious();
-    if (!enabled || !walking || !Number.isFinite(phase)) return { enabled, applied: 0, missing };
+    if (!enabled || !walking || !Number.isFinite(phase)) {
+      clearStanceAnchors();
+      return { enabled, applied: 0, missing };
+    }
+
+    const phase01 = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
     let applied = 0;
+    for (const side of ['left', 'right']) {
+      const target = applyFootTarget(side, phase01, root);
+      if (solveTwoBoneIK(legData[side].upper, legData[side].lower, legData[side].foot, target, root, appliedDeltas)) {
+        applied += 2;
+      }
+    }
+
     for (const target of targets) {
       const angle = target.angleFor(phase);
       if (!Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
-      target.previous.setFromAxisAngle(target.axis, angle);
-      target.bone.quaternion.multiply(target.previous).normalize();
+      const delta = new THREE.Quaternion().setFromAxisAngle(target.axis, angle);
+      target.bone.quaternion.premultiply(delta).normalize();
+      appliedDeltas.push({ bone: target.bone, delta });
       applied += 1;
     }
-    return { enabled, applied, missing };
+    root.updateMatrixWorld(true);
+    return { enabled, applied, missing, footPlanting: true };
   }
 
   return {
     enabled,
     missing,
-    get targetCount() { return targets.length; },
+    get targetCount() { return targets.length + Object.keys(legData).length * 2; },
     apply,
-    reset: removePrevious
+    beginFrame: removePrevious,
+    reset: () => { removePrevious(); clearStanceAnchors(); }
   };
 }

@@ -27,8 +27,10 @@ function makeHumanoid() {
     const upperLeg = makeBone(side + 'UpLeg', -0.15);
     hips.add(upperLeg);
     const lowerLeg = makeBone(side + 'Leg', -0.42);
+    lowerLeg.position.z = side === 'Left' ? 0.12 : -0.12;
     upperLeg.add(lowerLeg);
     const foot = makeBone(side + 'Foot', -0.38);
+    foot.position.z = side === 'Left' ? -0.12 : 0.12;
     lowerLeg.add(foot);
     foot.add(makeBone(side + 'ToeBase', 0.02));
 
@@ -90,4 +92,48 @@ test('incomplete skeletons remain untouched and report missing required roles', 
   assert.ok(retargeter.missing.includes('leftUpperLeg'));
   assert.equal(retargeter.apply(1, true).applied, 0);
   assert.ok(1 - Math.abs(before.dot(hips.quaternion)) < 1e-10);
+});
+
+
+test('stance foot remains fixed in world space while the opposite foot swings', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const leftFoot = mapping.bones.leftFoot;
+  root.updateMatrixWorld(true);
+  const baseline = leftFoot.getWorldPosition(new THREE.Vector3());
+  retargeter.apply(Math.PI * 0.5, true); // left stance
+  root.updateMatrixWorld(true);
+  const plantedA = leftFoot.getWorldPosition(new THREE.Vector3());
+  root.position.x += 0.05; // simulate root translation during stance
+  retargeter.beginFrame(); // mixer frame boundary must not clear the world anchor
+  retargeter.apply(Math.PI * 0.8, true); // still left stance
+  root.updateMatrixWorld(true);
+  const plantedB = leftFoot.getWorldPosition(new THREE.Vector3());
+  assert.ok(plantedA.distanceTo(plantedB) < 1e-4, `planted foot drifted ${plantedA.distanceTo(plantedB)}`);
+  assert.ok(plantedA.distanceTo(baseline) > 1e-4, 'stance target should include a stride offset');
+});
+
+test('swing foot lifts and returning to idle restores the source pose', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const leftFoot = mapping.bones.leftFoot;
+  const leftUpper = mapping.bones.leftUpperLeg;
+  const leftLower = mapping.bones.leftLowerLeg;
+  root.updateMatrixWorld(true);
+  const baselineFoot = leftFoot.getWorldPosition(new THREE.Vector3());
+  const baseUpper = leftUpper.quaternion.clone();
+  const baseLower = leftLower.quaternion.clone();
+  const baseFoot = leftFoot.quaternion.clone();
+
+  retargeter.apply(Math.PI * 1.5, true); // left swing midpoint
+  root.updateMatrixWorld(true);
+  const lifted = leftFoot.getWorldPosition(new THREE.Vector3());
+  assert.ok(lifted.y > baselineFoot.y + 0.01, `swing foot did not lift: ${lifted.y} vs ${baselineFoot.y}`);
+
+  retargeter.reset();
+  assert.ok(1 - Math.abs(leftUpper.quaternion.dot(baseUpper)) < 1e-7);
+  assert.ok(1 - Math.abs(leftLower.quaternion.dot(baseLower)) < 1e-7);
+  assert.ok(1 - Math.abs(leftFoot.quaternion.dot(baseFoot)) < 1e-7);
 });
