@@ -20,6 +20,7 @@ function collectRigNodes(root) {
 export function createScenarioActorInstances({
   scene,
   sourceRoot,
+  actorRoots = {},
   actorNames,
   cloneObject = root => cloneSkinnedObject(root),
   spacing = 2.4
@@ -31,7 +32,9 @@ export function createScenarioActorInstances({
   try {
     names.forEach(actor => {
       const placement = getScenarioActorPlacement(names, actor, spacing);
-      const root = cloneObject(sourceRoot);
+      const actorSource = actorRoots instanceof Map ? (actorRoots.get(actor) || sourceRoot) : (actorRoots?.[actor] || sourceRoot);
+      if (!actorSource) throw new Error('No source character is available for actor: ' + actor);
+      const root = cloneObject(actorSource);
       if (!root) throw new Error('Could not clone actor: ' + actor);
       root.name = 'Scenario_Actor_' + actor.replace(/[^\p{L}\p{N}_-]/gu, '_');
       const basePosition = root.position.clone();
@@ -52,7 +55,7 @@ export function createScenarioActorInstances({
         else if (node.name === 'Eyebrow') face.brows.push(node);
       });
       scene.add(root);
-      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement, face });
+      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement, face, sourceRoot: actorSource });
     });
     return instances;
   } catch (error) {
