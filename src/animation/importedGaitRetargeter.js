@@ -150,6 +150,7 @@ export function createImportedGaitRetargeter(mapping, root) {
       stride: Math.min((upperLength + lowerLength) * 0.22, Math.sqrt(Math.max(0, Math.pow((upperLength + lowerLength) * 0.985, 2) - Math.pow(verticalReach, 2))) * 0.55),
       lift: lowerLength * 0.28,
       stanceAnchor: null,
+      landingAnchor: null,
       wasStance: false
     };
   }
@@ -276,8 +277,15 @@ export function createImportedGaitRetargeter(mapping, root) {
 
   function applyJump(pose = {}) {
     removePrevious();
-    clearStanceAnchors();
-    if (!enabled || !pose || pose.finished) return { enabled, applied: 0, missing, jumping: false };
+    if (!enabled || !pose || pose.finished) {
+      clearStanceAnchors();
+      for (const leg of Object.values(legData)) leg.landingAnchor = null;
+      return { enabled, applied: 0, missing, jumping: false };
+    }
+    const landingWeight = THREE.MathUtils.clamp(Number(pose.landingWeight) || 0, 0, 1);
+    if (landingWeight <= 1e-4) {
+      for (const leg of Object.values(legData)) leg.landingAnchor = null;
+    }
     const entries = [
       ['spine', 'chest', pose.bodyPitch || 0],
       ['chest', 'neck', (pose.bodyPitch || 0) * 0.45],
@@ -304,7 +312,52 @@ export function createImportedGaitRetargeter(mapping, root) {
       applied += 1;
       root.updateMatrixWorld(true);
     }
-    return { enabled, applied, missing, jumping: true, footPlanting: false };
+    // During the final descent, establish world-space ankle targets on the
+    // calibrated floor plane. Blend into two-bone IK so contact is progressive,
+    // then keep both feet fixed while the root completes its descent.
+    if (landingWeight > 1e-4) {
+      root.updateMatrixWorld(true);
+      const rootWorld = root.getWorldQuaternion(new THREE.Quaternion());
+      const upWorld = upAxis.clone().applyQuaternion(rootWorld).normalize();
+      let allContactsReachable = true;
+      for (const side of ['left', 'right']) {
+        const leg = legData[side];
+        if (!leg) {
+          allContactsReachable = false;
+          continue;
+        }
+        const ankle = leg.foot.getWorldPosition(new THREE.Vector3());
+        if (!leg.landingAnchor) {
+          // Derive contact from the calibrated rest-foot location, not the
+          // currently folded ankle. This prevents jump pose rotations from
+          // baking a transient knee/ankle offset into the planted target.
+          const calibratedFoot = root.localToWorld(leg.footLocal.clone());
+          leg.landingAnchor = calibratedFoot.addScaledVector(upWorld, -(Number(pose.rootY) || 0));
+        }
+        const hip = leg.upper.getWorldPosition(new THREE.Vector3());
+        const knee = leg.lower.getWorldPosition(new THREE.Vector3());
+        const upperLength = hip.distanceTo(knee);
+        const lowerLength = knee.distanceTo(ankle);
+        const contactDistance = hip.distanceTo(leg.landingAnchor);
+        const minReach = Math.abs(upperLength - lowerLength) + 1e-4;
+        const maxReach = upperLength + lowerLength - 1e-4;
+        const reachable = contactDistance >= minReach && contactDistance <= maxReach;
+        allContactsReachable = allContactsReachable && reachable;
+        // Keep blending while the target is out of reach, but do not report
+        // contact until both ankles can physically reach their fixed anchors.
+        const target = ankle.clone().lerp(leg.landingAnchor, landingWeight);
+        if (solveTwoBoneIK(leg.upper, leg.lower, leg.foot, target, root, appliedDeltas, rightAxis, upAxis)) {
+          applied += 2;
+        }
+        if (landingWeight > 0.98 && reachable) {
+          alignFootToGround(leg.foot, bones[side + 'Toe'], root, upAxis, forwardAxis, appliedDeltas);
+        }
+      }
+      var footPlanting = landingWeight > 0.98 && allContactsReachable;
+    } else {
+      var footPlanting = false;
+    }
+    return { enabled, applied, missing, jumping: true, footPlanting, landingWeight };
   }
 
   return {
@@ -315,6 +368,10 @@ export function createImportedGaitRetargeter(mapping, root) {
     apply,
     applyJump,
     beginFrame: removePrevious,
-    reset: () => { removePrevious(); clearStanceAnchors(); }
+    reset: () => {
+      removePrevious();
+      clearStanceAnchors();
+      for (const leg of Object.values(legData)) leg.landingAnchor = null;
+    }
   };
 }
