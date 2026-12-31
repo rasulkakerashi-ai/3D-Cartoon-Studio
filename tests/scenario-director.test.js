@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseScenario, compileScenario } from '../src/animation/scenarioDirector.js';
+import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
 
 test('parses Persian and English scene beats with inferred actions and dialogue', () => {
   const scene = parseScenario('0-3 | walk | Narrator: Milo enters the room\n3-6 | wave | Milo: Hello!\n6-10 | jump');
@@ -52,4 +52,32 @@ test('assigns character roles and interaction targets in structured dialogue bea
   assert.equal(scene.beats[2].actor, 'Nina');
   assert.equal(scene.beats[2].target, 'Milo');
   assert.equal(scene.interactions.length, 2);
+});
+
+
+test('compiles separate actor tracks and gives addressed characters reaction beats', () => {
+  const scenario = parseScenario([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-9 | Nina | talk | Nina: Come to me, Milo!'
+  ].join(String.fromCharCode(10)));
+  const makeRig = actor => {
+    const nodes = ['Head_Rig', 'Torso_Rig', 'Left_Shoulder', 'Right_Shoulder'].map((name, i) => ({ name, uuid: actor + '-' + i }));
+    const basePose = Object.fromEntries(nodes.map(node => [node.uuid, [0, 0, 0]]));
+    return { actor, nodes, basePose, baseRoot: { position: [0, 0, 0], yaw: 0 } };
+  };
+  const tracks = compileScenarioTracks(scenario, [makeRig('Milo'), makeRig('Nina')]);
+  assert.deepEqual(tracks.map(track => track.actor), ['Milo', 'Nina']);
+  assert.deepEqual(tracks.map(track => track.beatCount), [3, 2]);
+  assert.deepEqual(tracks.map(track => track.dialogueBeats), [1, 1]);
+  assert.ok(tracks.every(track => track.frames.length > 1));
+  assert.equal(getScenarioActorPlacement(scenario.actors, 'Milo').position[0], -1.2);
+  assert.equal(getScenarioActorPlacement(scenario.actors, 'Nina').position[0], 1.2);
+  assert.ok(getScenarioActorPlacement(scenario.actors, 'Milo').yaw > 0);
+  assert.ok(getScenarioActorPlacement(scenario.actors, 'Nina').yaw < 0);
+});
+
+test('scenario actor placement rejects unknown roles and invalid spacing', () => {
+  assert.throws(() => getScenarioActorPlacement(['Milo'], 'Nina'), /not part/);
+  assert.throws(() => getScenarioActorPlacement(['Milo'], 'Milo', 0), /positive/);
 });
