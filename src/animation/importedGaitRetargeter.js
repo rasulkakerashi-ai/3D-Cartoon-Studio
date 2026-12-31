@@ -349,8 +349,11 @@ export function createImportedGaitRetargeter(mapping, root) {
     for (const [role, childRole, angle] of entries) {
       const bone = bones[role];
       if (!bone || !Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
-      const axis = localSwingAxis(bone, bones[childRole], root, forwardAxis);
-      if (!axis) continue;
+      const axis = localSwingAxis(bone, bones[childRole], root, forwardAxis)
+        || RIGHT.clone()
+          .applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()))
+          .applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert())
+          .normalize();
       const delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
       bone.quaternion.premultiply(delta).normalize();
       appliedDeltas.push({ bone, delta });
