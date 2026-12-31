@@ -144,8 +144,27 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   };
 
   // Torso is deliberately different for humans and animals.
-  sphere(root, 'Body', colors.shirt, [0, 1.08, 0], isHuman ? [0.43, 0.55, 0.27] : [0.43, 0.57, 0.29]);
-  if (!isHuman) sphere(root, 'Belly', 0xe9c9a7, [0, 1.04, 0.255], [0.28, 0.36, 0.075]);
+  const body = sphere(root, 'Body', colors.shirt, [0, 1.08, 0], isHuman ? [0.43, 0.55, 0.27] : [0.43, 0.57, 0.29]);
+  if (!isHuman) {
+    sphere(root, 'Belly', 0xe9c9a7, [0, 1.04, 0.255], [0.28, 0.36, 0.075]);
+    // Small low-poly chest marking gives animal builds a clearer designed silhouette.
+    sphere(root, 'Chest_Patch', 0xf0d9bd, [0, 1.30, 0.258], [0.17, 0.20, 0.035]);
+  } else {
+    // Lightweight clothing accents add readable structure without a heavy texture atlas.
+    const trim = 0x566174;
+    const shirtFront = 0.267;
+    const placket = capsule(root, 'Shirt_Placket', trim, 0.27, 0.012, [0, 1.24, shirtFront]);
+    placket.material.roughness = 0.95;
+    for (const y of [1.32, 1.22, 1.12]) {
+      sphere(root, 'Shirt_Button', 0xd8dce4, [0, y, shirtFront + 0.014], [0.018, 0.018, 0.009]);
+    }
+    const pocket = sphere(root, 'Chest_Pocket', 0x303847, [-0.235, 1.25, 0.235], [0.075, 0.095, 0.025]);
+    pocket.rotation.z = Math.PI;
+    for (const sideSign of [-1, 1]) {
+      const collar = capsule(root, 'Shirt_Collar', 0xc8ced9, 0.13, 0.035, [sideSign * 0.075, 1.48, 0.19]);
+      collar.rotation.z = sideSign * -0.62;
+    }
+  }
   sphere(root, 'Neck', colors.skin, [0, 1.52, 0], [0.17, 0.20, 0.17]);
 
   const head = new THREE.Group();
@@ -231,6 +250,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     root.add(shoulder);
     rig.push(shoulder);
     capsule(shoulder, 'UpperArm', colors.shirt, 0.27, 0.105, [0, -0.19, 0]);
+    sphere(shoulder, 'Sleeve_Cuff', isHuman ? 0x566174 : colors.accent, [0, -0.345, 0], [0.108, 0.035, 0.108]);
     const elbow = new THREE.Group();
     elbow.name = sideSign < 0 ? 'Left_Elbow' : 'Right_Elbow';
     elbow.position.set(0, -0.38, 0);
@@ -267,7 +287,18 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     ankle.position.set(0, -0.3, 0.015);
     knee.add(ankle);
     rig.push(ankle);
+    sphere(ankle, 'Shoe_Sole', 0x343943, [0, -0.078, 0.14], [0.145, 0.026, 0.225]);
     sphere(ankle, 'Foot', colors.shoes, [0, -0.015, 0.13], [0.14, 0.09, 0.22]);
+    if (isHuman) {
+      for (const laceY of [-0.005, -0.035]) {
+        const lace = capsule(ankle, 'Shoe_Lace', 0x777e89, 0.12, 0.009, [0, laceY, 0.285]);
+        lace.rotation.z = Math.PI / 2;
+      }
+    } else {
+      for (const toeX of [-0.065, 0, 0.065]) {
+        sphere(ankle, 'Paw_Toe', colors.shoes, [toeX, -0.01, 0.30], [0.045, 0.045, 0.065]);
+      }
+    }
     legs.push({ hip, knee, ankle, upperLength: 0.34, lowerLength: 0.30 });
   }
 
