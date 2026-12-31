@@ -1080,6 +1080,8 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     renderKeyframeMarkers();
     applyPoseAt(0);
     updateTimelineUI();
+    summary.dataset.actorCount = String(parsed.actors.length);
+    summary.dataset.actorTracks = String(scenarioActorTracks.length);
     summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · dialogue captions synchronized';
     setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses' + (scenarioActorInstances.length ? ' · ' + scenarioActorInstances.length + ' independent characters' : ''));
   } catch (error) {
