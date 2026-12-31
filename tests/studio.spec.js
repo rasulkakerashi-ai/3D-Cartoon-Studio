@@ -623,7 +623,7 @@ test('scenario director expands the timeline for long-form minute-second scripts
   await page.locator('#scenario-script').fill([
     '0:00-1:00 | Milo | walk | enters the forest',
     '1:00-10:00 | Milo | talk | Milo: We have a long journey ahead of us.'
-  ].join('\\n'));
+  ].join('\n'));
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#timeline-scrubber')).toHaveAttribute('max', '600');
   await expect(page.locator('#timeline-duration-label')).toHaveText('600.0 s');
