@@ -154,6 +154,10 @@ export function applyScenarioActorAnimation(instance, action, time, beatStart = 
 /** Remove actor instances without disposing shared geometry/material resources. */
 export function disposeScenarioActorInstances(scene, instances = []) {
   for (const instance of instances) {
+    if (instance?.animationMixer) {
+      instance.animationMixer.stopAllAction();
+      instance.animationMixer.uncacheRoot(instance.root);
+    }
     if (instance?.root?.parent === scene) scene.remove(instance.root);
     else if (instance?.root) scene.remove(instance.root);
   }
