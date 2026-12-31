@@ -10,7 +10,9 @@ test('parses Persian and English scene beats with inferred actions and dialogue'
   assert.equal(scene.beats[1].dialogue, 'Hello!');
   const persian = parseScenario('خرگوش وارد می‌شود و راه می‌رود؛ سپس دست تکان می‌دهد؛ بعد می‌پرد');
   assert.equal(persian.beats.length, 3);
-  assert.deepEqual(persian.beats.map(beat => beat.action), ['walk', 'wave', 'jump']);\n  const prose = parseScenario('Milo enters the room. Then he waves. After that he jumps.');\n  assert.deepEqual(prose.beats.map(beat => beat.action), ['enter', 'wave', 'jump']);
+  assert.deepEqual(persian.beats.map(beat => beat.action), ['walk', 'wave', 'jump']);
+  const prose = parseScenario('Milo enters the room. Then he waves. After that he jumps.');
+  assert.deepEqual(prose.beats.map(beat => beat.action), ['enter', 'wave', 'jump']);
 });
 
 test('accepts timestamped beats and creates full-body keyframes', () => {
@@ -22,7 +24,10 @@ test('accepts timestamped beats and creates full-body keyframes', () => {
   assert.equal(frames[0].time, 0);
   assert.equal(frames.at(-1).time, 10);
   assert.ok(frames.every(frame => nodes.every(node => Array.isArray(frame.pose[node.uuid]))));
-  assert.ok(frames.some(frame => frame.pose['0'][0] !== 0));\n  const walkEnd = frames.find(frame => Math.abs(frame.time - 4) < 0.001);\n  const talkStart = frames.find(frame => Math.abs(frame.time - 7) < 0.001);\n  assert.equal(walkEnd.root.position[2], talkStart.root.position[2]);
+  assert.ok(frames.some(frame => frame.pose['0'][0] !== 0));
+  const walkEnd = frames.find(frame => Math.abs(frame.time - 4) < 0.001);
+  const talkStart = frames.find(frame => Math.abs(frame.time - 7) < 0.001);
+  assert.equal(walkEnd.root.position[2], talkStart.root.position[2]);
 });
 
 test('rejects empty scripts and missing characters', () => {
