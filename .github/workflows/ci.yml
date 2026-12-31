@@ -53,4 +53,5 @@ jobs:
             playwright-report/
             artifacts/studio-preview.gif
             artifacts/photo-character-preview.gif
+            artifacts/imported-humanoid-preview.gif
           if-no-files-found: ignore
