@@ -562,6 +562,11 @@ test('photo-built characters export a reusable GLB with the face texture', async
   expect(bytes.subarray(0, 4).toString('ascii')).toBe('glTF');
   expect(bytes.readUInt32LE(4)).toBe(2);
   expect(bytes.readUInt32LE(8)).toBe(bytes.length);
+  const jsonLength = bytes.readUInt32LE(12);
+  const gltf = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8').trim());
+  expect(gltf.images?.length).toBeGreaterThan(0);
+  expect(gltf.nodes?.some(node => node.name === 'Head_Rig')).toBe(true);
+  expect(gltf.nodes?.some(node => node.name === 'Photo_Face_Texture')).toBe(true);
 });
 
 test('full AI photo reconstruction stays safely disabled until the local bridge is ready', async ({ page }) => {
