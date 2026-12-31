@@ -342,15 +342,13 @@ async function decodePhotoForPreview(file, url) {
   if (typeof createImageBitmap === 'function') {
     try { return await createImageBitmap(file); } catch { /* fall back to HTMLImageElement */ }
   }
-  const image = new Image();
-  image.decoding = 'async';
-  image.src = url;
-  try {
-    await image.decode();
-    return image;
-  } catch {
-    throw new Error('The selected photo could not be decoded.');
-  }
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('The selected photo could not be decoded.'));
+    image.src = url;
+  });
 }
 function updatePhotoFacePreview() {
   if (!photoPreviewBitmap) return;
