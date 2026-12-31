@@ -51,11 +51,12 @@ export function createScenarioActorInstances({
         [node.rotation.x, node.rotation.y, node.rotation.z]
       ]));
       const animationMixer = actorSource.animations?.length ? new THREE.AnimationMixer(animatedRoot) : null;
-      const face = { mouth: null, eyes: [], brows: [] };
+      const face = { mouth: null, eyes: [], brows: [], head: null };
       root.traverse(node => {
         if (node.name === 'Mouth') face.mouth = node;
         else if (node.name === 'EyeWhite') face.eyes.push(node);
         else if (node.name === 'Eyebrow') face.brows.push(node);
+        else if (node.name === 'Head_Rig' || node.name === 'Head') face.head = node;
       });
       scene.add(root);
       instances.push({ actor, root, animatedRoot, nodes, basePose, basePosition, baseYaw, placement, face, sourceRoot: actorSource, animationMixer, animationClips: actorSource.animations || [], activeAnimationClip: null, clipDrivenNodes: new Set() });
@@ -154,6 +155,62 @@ export function applyScenarioActorAnimation(instance, action, time, beatStart = 
     }
   }
   instance.animationMixer.setTime(Math.max(0, time - beatStart));
+  return true;
+}
+
+const ACTOR_EXPRESSIONS = {
+  neutral: { mouth: [1, 1, 1], eyeY: 1, brow: 0, headTilt: 0 },
+  happy: { mouth: [1.18, 1.65, 1.12], eyeY: 0.9, brow: -0.09, headTilt: -0.035 },
+  sad: { mouth: [0.96, 0.78, 1], eyeY: 0.88, brow: 0.18, headTilt: 0.09 },
+  angry: { mouth: [1.08, 1.22, 1.04], eyeY: 0.78, brow: -0.24, headTilt: -0.045 },
+  surprised: { mouth: [0.82, 2.05, 1.08], eyeY: 1.22, brow: 0.22, headTilt: 0.025 },
+  curious: { mouth: [0.9, 1.2, 1], eyeY: 1.12, brow: 0.13, headTilt: 0.11 }
+};
+
+/**
+ * Apply deterministic, timeline-based facial acting. Imported clips retain
+ * ownership of any face/head nodes they animate; procedural expression and
+ * speech motion only touch unclaimed controls.
+ */
+export function applyScenarioActorFace(instance, emotion = 'neutral', speaking = false, time = 0) {
+  if (!instance?.face) return false;
+  const expression = ACTOR_EXPRESSIONS[emotion] || ACTOR_EXPRESSIONS.neutral;
+  const driven = instance.clipDrivenNodes || new Set();
+  const mouth = instance.face.mouth;
+  if (mouth && !driven.has(mouth)) {
+    mouth.userData.baseScale ??= mouth.scale.toArray();
+    const pulse = speaking ? 1 + Math.abs(Math.sin(Math.max(0, time) * 12.5)) * 0.22 : 1;
+    mouth.scale.set(
+      mouth.userData.baseScale[0] * expression.mouth[0],
+      mouth.userData.baseScale[1] * expression.mouth[1] * pulse,
+      mouth.userData.baseScale[2] * expression.mouth[2]
+    );
+  }
+  instance.face.eyes.forEach(eye => {
+    if (driven.has(eye)) return;
+    eye.userData.baseScale ??= eye.scale.toArray();
+    eye.scale.set(
+      eye.userData.baseScale[0],
+      eye.userData.baseScale[1] * expression.eyeY,
+      eye.userData.baseScale[2]
+    );
+  });
+  instance.face.brows.forEach((brow, index) => {
+    if (driven.has(brow)) return;
+    brow.userData.baseRotationZ ??= brow.rotation.z;
+    brow.rotation.z = brow.userData.baseRotationZ + (index === 0 ? 1 : -1) * expression.brow;
+  });
+  const head = instance.face.head;
+  if (head && !driven.has(head)) {
+    head.userData.baseRotation ??= head.rotation.toArray();
+    const nod = speaking ? Math.sin(Math.max(0, time) * 6.2) * 0.025 : 0;
+    head.rotation.set(
+      head.userData.baseRotation[0] + nod,
+      head.userData.baseRotation[1],
+      head.userData.baseRotation[2] + expression.headTilt,
+      head.rotation.order
+    );
+  }
   return true;
 }
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
-import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from '../src/animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, evaluateScenarioCamera } from '../src/animation/scenarioCameraDirector.js';
 
@@ -167,6 +167,41 @@ test('imported GLB clips drive their named joints on the scenario timeline', () 
   assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.4) < 1e-5);
   assert.equal(applyScenarioActorAnimation(instance, 'run', 0.5, 0), false);
   assert.equal(instance.clipDrivenNodes.size, 0);
+  disposeScenarioActorInstances(scene, [instance]);
+});
+
+test('actor facial acting follows absolute timeline time and never overwrites clip-owned face nodes', () => {
+  const scene = new THREE.Scene();
+  const source = new THREE.Group();
+  const head = new THREE.Object3D();
+  head.name = 'Head_Rig';
+  const mouth = new THREE.Object3D();
+  mouth.name = 'Mouth';
+  const eye = new THREE.Object3D();
+  eye.name = 'EyeWhite';
+  const brow = new THREE.Object3D();
+  brow.name = 'Eyebrow';
+  head.add(mouth, eye, brow);
+  source.add(head);
+  source.animations = [new THREE.AnimationClip('Talking', 1, [
+    new THREE.NumberKeyframeTrack('Mouth.scale[y]', [0, 1], [1, 1.4])
+  ])];
+  const [instance] = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Nina'] });
+  assert.equal(applyScenarioActorAnimation(instance, 'talk', 0.5, 0), true);
+  const clipMouthScale = instance.face.mouth.scale.y;
+  applyScenarioActorFace(instance, 'happy', true, 0.5);
+  assert.equal(instance.face.mouth.scale.y, clipMouthScale, 'GLB mouth animation must retain ownership');
+  assert.ok(instance.face.eyes[0].scale.y < 1, 'happy expression narrows the eyes slightly');
+  assert.notEqual(instance.face.brows[0].rotation.z, 0, 'expression moves brows');
+  assert.notEqual(instance.face.head.rotation.z, 0, 'expression adds a restrained head tilt');
+
+  assert.equal(applyScenarioActorAnimation(instance, 'run', 0.5, 0), false);
+  applyScenarioActorFace(instance, 'sad', true, 0.5);
+  const firstPulse = instance.face.mouth.scale.y;
+  applyScenarioActorFace(instance, 'sad', true, 0.5);
+  assert.equal(instance.face.mouth.scale.y, firstPulse, 'scrubbing to the same time is deterministic');
+  applyScenarioActorFace(instance, 'neutral', false, 0.5);
+  assert.equal(instance.face.mouth.scale.y, 1, 'mouth returns to its neutral baseline when dialogue ends');
   disposeScenarioActorInstances(scene, [instance]);
 });
 

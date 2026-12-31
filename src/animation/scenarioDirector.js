@@ -203,6 +203,33 @@ function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
           if (mapped.role === 'torso') next[0] += Math.sin(phase * Math.PI * 2) * 0.012;
       }
     }
+    if (mapped) {
+      switch (beat.emotion) {
+        case 'happy':
+          if (mapped.role === 'shoulder') next[2] -= 0.075 * (mapped.side === 'right' ? -1 : 1);
+          if (mapped.role === 'torso') next[0] -= 0.025;
+          break;
+        case 'sad':
+          if (mapped.role === 'torso') next[0] += 0.095;
+          if (mapped.role === 'head') next[0] += 0.12;
+          if (mapped.role === 'shoulder') next[0] += 0.08;
+          break;
+        case 'angry':
+          if (mapped.role === 'shoulder') next[0] -= 0.12;
+          if (mapped.role === 'torso') next[0] -= 0.045;
+          if (mapped.role === 'head') next[0] -= 0.035;
+          break;
+        case 'surprised':
+          if (mapped.role === 'shoulder') next[0] += 0.16;
+          if (mapped.role === 'head') next[0] -= 0.07;
+          break;
+        case 'curious':
+          if (mapped.role === 'head') next[2] += 0.13;
+          if (mapped.role === 'torso') next[0] -= 0.025;
+          break;
+        default: break;
+      }
+    }
     pose[node.uuid] = next;
   }
   if (['walk', 'enter', 'exit', 'run'].includes(beat.action)) {

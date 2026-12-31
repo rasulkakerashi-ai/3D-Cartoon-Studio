@@ -10,7 +10,7 @@ import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
-import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from './animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, applyScenarioCamera } from './animation/scenarioCameraDirector.js';
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
@@ -1066,6 +1066,7 @@ function applyPoseAt(time) {
     const beat = ownBeat || addressedBeat;
     applyScenarioActorAnimation(instance, ownBeat ? beat?.action : (addressedBeat ? 'look' : 'idle'), time, beat?.start || 0);
     if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
+    applyScenarioActorFace(instance, beat?.emotion || 'neutral', Boolean(ownBeat?.dialogue), time);
   });
   const activeClipInstances = scenarioActorInstances.filter(instance => instance.activeAnimationClip);
   const scenarioSummary = document.querySelector('#scenario-summary');
@@ -1483,27 +1484,6 @@ function animate() {
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
   updateScenarioCaption(timelineTime);
-  const speakingBeat = activeScenario?.beats.find(item => timelineTime >= item.start && timelineTime <= item.end && item.dialogue);
-  scenarioActorInstances.forEach(instance => {
-    const speaking = activeScenario?.beats.some(item =>
-      timelineTime >= item.start && timelineTime <= item.end &&
-      item.dialogue && (item.actor || item.speaker) === instance.actor
-    );
-    const mouth = instance.face?.mouth;
-    if (!mouth) return;
-    mouth.userData.baseScale ??= mouth.scale.toArray();
-    const faceBeat = activeScenario?.beats.find(item =>
-      timelineTime >= item.start && timelineTime <= item.end &&
-      (item.actor === instance.actor || item.target === instance.actor)
-    );
-    const expression = expressions[faceBeat?.emotion || 'neutral'] || expressions.neutral;
-    const speechPulse = speaking ? 1 + Math.abs(Math.sin(elapsed * 13.5)) * 0.2 : 1;
-    mouth.scale.set(
-      mouth.userData.baseScale[0] * expression.mouth[0],
-      mouth.userData.baseScale[1] * expression.mouth[1] * speechPulse,
-      mouth.userData.baseScale[2] * expression.mouth[2]
-    );
-  });
   if (animatedParts.mouth) {
     animatedParts.mouth.userData.baseScale ??= animatedParts.mouth.scale.toArray();
     const expressionMouth = (expressions[currentExpression] || expressions.neutral).mouth;
