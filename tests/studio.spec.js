@@ -318,7 +318,7 @@ test('saved multi-character scenarios rebuild independent actor tracks when reop
     '0-3 | Milo | walk | enters the room',
     '3-6 | Milo | wave | Milo: Hello, Nina!',
     '6-10 | Nina | talk | Nina: Hello, Milo!'
-  ].join('\\n'));
+  ].join('\n'));
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
   const downloadPromise = page.waitForEvent('download');
