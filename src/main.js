@@ -1170,7 +1170,7 @@ function animate() {
     const idleSway = Math.sin(elapsed * 0.65) * 0.018;
     if (animatedParts.torsoRig) {
       animatedParts.torsoRig.rotation.x = jump ? jump.bodyPitch : (walking ? (running ? runPose.pitch : bodyPose.pitch) : 0);
-      animatedParts.torsoRig.rotation.y = walking ? bodyPose.yaw : idleSway;
+      animatedParts.torsoRig.rotation.y = jump ? jump.bodyYaw : (walking ? (running ? runPose.yaw : bodyPose.yaw) : idleSway);
       animatedParts.torsoRig.rotation.z = jump ? jump.bodyRoll : (walking ? (running ? runPose.roll + runPose.counterLean : bodyPose.roll + bodyPose.counterLean) : 0);
       animatedParts.torsoRig.position.x = animatedParts.torsoRigBaseX + (jump ? 0 : (walking ? (running ? runPose.supportShift : bodyPose.lateralShift) : 0));
       animatedParts.torsoRig.scale.y = 1 + (jump ? jump.landingCompression : (walking ? bodyPose.compression : breath * 0.012));
@@ -1178,15 +1178,15 @@ function animate() {
     } else if (animatedParts.body) {
       // Photo-built rigs expose a body mesh rather than Milo's torso pivot.
       // Keep their existing rig valid and apply a conservative local fallback.
-      animatedParts.body.rotation.y = walking ? bodyPose.yaw : idleSway;
-      animatedParts.body.rotation.z = walking ? bodyPose.roll : 0;
+      animatedParts.body.rotation.y = jump ? jump.bodyYaw : (walking ? (running ? runPose.yaw : bodyPose.yaw) : idleSway);
+      animatedParts.body.rotation.z = jump ? jump.bodyRoll : (walking ? (running ? runPose.roll + runPose.counterLean : bodyPose.roll) : 0);
       animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + (walking ? bodyPose.compression : breath * 0.012));
     }
-    const headPose = solveHeadExpression(elapsed, walking, phase);
+    const headPose = solveHeadExpression(elapsed, walking, phase, jump, running);
     const fullBodyCenter = solveFullBodyWalkPose(phase, walking, 1);
     animatedParts.head.rotation.x = headPose.pitch;
-    animatedParts.head.rotation.y = headPose.yaw + fullBodyCenter.headCounterYaw;
-    animatedParts.head.rotation.z = headPose.roll + fullBodyCenter.headCounterRoll;
+    animatedParts.head.rotation.y = headPose.yaw + (running ? runPose.headCounterYaw : fullBodyCenter.headCounterYaw);
+    animatedParts.head.rotation.z = headPose.roll + (running ? runPose.headCounterRoll : fullBodyCenter.headCounterRoll);
     animatedParts.eyes.forEach(eye => {
       eye.userData.openScaleY ??= eye.scale.y;
       const expressionEyeY = (expressions[currentExpression] || expressions.neutral).eyeY;
