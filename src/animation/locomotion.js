@@ -7,7 +7,7 @@ export function solveJumpPose(progress) {
   const t = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
   const takeoff = smooth(t / 0.22);
   const landing = smooth((t - 0.76) / 0.24);
-  const flight = Math.sin(Math.PI * t);
+  const flight = t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t);
   const impact = Math.exp(-Math.pow((t - 0.86) / 0.075, 2));
   return { rootY: 0.62 * flight, bodyPitch: -0.10 * takeoff + 0.055 * landing, bodyRoll: 0,
     hipFold: -0.48 * flight + 0.10 * impact, kneeFold: 0.78 * flight + 0.34 * impact,
