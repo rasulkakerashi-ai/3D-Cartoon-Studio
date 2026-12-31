@@ -132,13 +132,23 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     new THREE.MeshBasicMaterial({ map: faceTexture, side: THREE.DoubleSide, depthWrite: false })
   );
   face.name = 'Photo_Face_Texture';
-  face.position.set(0, 0.15, isHuman ? 0.337 : 0.405);
+  face.position.set(0, 0.15, isHuman ? 0.292 : 0.405);
   head.add(face);
 
   const eyes = [];
   const brows = [];
   const ears = [];
-  if (!isHuman) {
+  if (isHuman) {
+    // Layer subtle cartoon features above the photo texture to add depth.
+    for (const sideSign of [-1, 1]) {
+      const eyeX = sideSign * 0.145;
+      eyes.push(sphere(head, 'Human_Eye_White', 0xf7f3ed, [eyeX, 0.265, 0.354], [0.064, 0.041, 0.022]));
+      sphere(head, 'Human_Iris', 0x59443a, [eyeX, 0.264, 0.375], [0.027, 0.030, 0.012]);
+      sphere(head, 'Human_Pupil', 0x171719, [eyeX, 0.264, 0.385], [0.013, 0.018, 0.008]);
+      brows.push(sphere(head, 'Human_Eyebrow', colors.hair, [eyeX, 0.345, 0.357], [0.075, 0.014, 0.014]));
+    }
+    sphere(head, 'Human_Smile', 0x75463f, [0, -0.105, 0.354], [0.072, 0.012, 0.012]);
+  } else {
     for (const sideSign of [-1, 1]) {
       eyes.push(sphere(head, 'Eye', 0xffffff, [sideSign * 0.19, 0.25, 0.445], [0.07, 0.09, 0.035]));
       brows.push(sphere(head, 'Eyebrow', colors.hair, [sideSign * 0.19, 0.38, 0.455], [0.075, 0.018, 0.018]));
@@ -162,6 +172,16 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     rig.push(elbow);
     capsule(elbow, 'Forearm', colors.skin, 0.22, 0.09, [0, -0.15, 0]);
     sphere(elbow, 'Hand', colors.skin, [0, -0.31, 0.025], [0.11, 0.12, 0.11]);
+    if (isHuman) {
+      // Five individually modeled digits per hand, using low-poly capsules.
+      for (let finger = 0; finger < 4; finger += 1) {
+        const offset = (finger - 1.5) * 0.047;
+        const length = [0.105, 0.125, 0.115, 0.09][finger];
+        capsule(elbow, 'Finger', colors.skin, length, 0.022, [offset, -0.405 - length * 0.38, 0.035]);
+      }
+      const thumb = capsule(elbow, 'Thumb', colors.skin, 0.075, 0.027, [sideSign * 0.105, -0.345, 0.055]);
+      thumb.rotation.z = sideSign * -0.72;
+    }
     arms.push({ shoulder, elbow });
 
     const hip = new THREE.Group();
@@ -202,7 +222,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   root.userData.photoCharacter = {
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
-    generation: 'photo-assisted-procedural-v2',
+    generation: 'photo-assisted-procedural-v3',
     faceCrop: {
       x: THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100),
       y: THREE.MathUtils.clamp(Number(framing.y ?? 13), 0, 100),
