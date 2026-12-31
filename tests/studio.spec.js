@@ -507,6 +507,7 @@ test('photo builder supports an animal character and rejects unsupported image t
   await page.locator('#photo-character-kind').selectOption('animal');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'creature.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
@@ -536,6 +537,7 @@ test('photo character can replace an imported model and restores the procedural 
   await expect(page.locator('#model-source')).toHaveText('temporary.gltf');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'new-portrait.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
@@ -547,6 +549,7 @@ test('photo characters can be saved and reopened as reusable Studio packages', a
   await page.goto('/');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   const downloadPromise = page.waitForEvent('download');
@@ -564,6 +567,29 @@ test('photo characters can be saved and reopened as reusable Studio packages', a
   await expect(page.locator('#status-message')).toContainText('editable rig ready');
 });
 
+
+test('photo-built characters export a reusable GLB with the face texture', async ({ page }) => {
+  await page.goto('/');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
+  await page.locator('#character-photo').setInputFiles({ name: 'glb-export-portrait.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
+  await page.locator('#build-photo-character').click();
+  await expect(page.locator('#export-photo-character')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-photo-character').click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const fs = await import('node:fs/promises');
+  const bytes = await fs.readFile(path);
+  expect(bytes.subarray(0, 4).toString('ascii')).toBe('glTF');
+  expect(bytes.readUInt32LE(4)).toBe(2);
+  expect(bytes.readUInt32LE(8)).toBe(bytes.length);
+  const jsonLength = bytes.readUInt32LE(12);
+  const gltf = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8').trim());
+  expect(gltf.images?.length).toBeGreaterThan(0);
+  expect(gltf.nodes?.some(node => node.name === 'Head_Rig')).toBe(true);
+  expect(gltf.nodes?.some(node => node.name === 'Photo_Face_Texture')).toBe(true);
+});
 
 test('full AI photo reconstruction stays safely disabled until the local bridge is ready', async ({ page }) => {
   await page.goto('/');

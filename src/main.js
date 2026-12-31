@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createStudioRuntime } from './core/createStudioRuntime.js';
 import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
-import { buildPhotoCharacter, renderPhotoFaceCrop } from './characters/PhotoCharacterBuilder.js';
+import { buildPhotoCharacter, renderPhotoFaceCrop, validatePhotoCharacterPackage } from './characters/PhotoCharacterBuilder.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
@@ -327,6 +328,7 @@ makeMilo();
 
 let photoCharacter = null;
 let activePhotoFile = null;
+let photoCharacterFile = null;
 const photoInput = document.querySelector('#character-photo');
 const photoPreview = document.querySelector('#photo-source-preview');
 const buildPhotoButton = document.querySelector('#build-photo-character');
@@ -336,6 +338,18 @@ const photoFacePreview = document.querySelector('#photo-face-preview');
 let photoPreviewBitmap = null;
 let photoPreviewUrl = null;
 let photoPreviewSequence = 0;
+async function decodePhotoForPreview(file, url) {
+  if (typeof createImageBitmap === 'function') {
+    try { return await createImageBitmap(file); } catch { /* fall back to HTMLImageElement */ }
+  }
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('The selected photo could not be decoded.'));
+    image.src = url;
+  });
+}
 function updatePhotoFacePreview() {
   if (!photoPreviewBitmap) return;
   renderPhotoFaceCrop(photoPreviewBitmap, photoFacePreview, photoFraming());
@@ -405,16 +419,20 @@ photoAiGenerateButton.addEventListener('click', async () => {
   try {
     let providerFile = file;
     if (file.type === 'image/webp') {
-      const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const context = canvas.getContext('2d');
-      context.drawImage(bitmap, 0, 0);
-      bitmap.close?.();
-      const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      if (!pngBlob) throw new Error('Could not convert WebP to PNG for the 3D provider.');
-      providerFile = new File([pngBlob], file.name.replace(/\\.webp$/i, '.png'), { type: 'image/png' });
+      const bitmap = await decodePhotoForPreview(file, photoPreviewUrl);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('This browser cannot convert WebP photos.');
+        context.drawImage(bitmap, 0, 0);
+        const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!pngBlob) throw new Error('Could not convert WebP to PNG for the 3D provider.');
+        providerFile = new File([pngBlob], file.name.replace(/\.webp$/i, '.png'), { type: 'image/png' });
+      } finally {
+        bitmap.close?.();
+      }
     }
     const form = new FormData();
     form.append('image', providerFile, providerFile.name);
@@ -432,6 +450,10 @@ photoAiGenerateButton.addEventListener('click', async () => {
     const baseName = file.name.replace(/\.[^.]+$/, '');
     const modelFile = new File([aiGeneratedBlob], baseName + '-ai.glb', { type: 'model/gltf-binary' });
     await characterManager.loadFiles([modelFile]);
+    photoCharacter = null;
+    photoCharacterFile = null;
+    document.querySelector('#save-photo-character').disabled = true;
+    document.querySelector('#export-photo-character').disabled = true;
     document.querySelector('.inspector-title small').textContent = rigged
       ? 'AI 3D character · auto-rigged ' + rigType
       : 'AI 3D character · unrigged mesh';
@@ -451,43 +473,68 @@ photoAiGenerateButton.addEventListener('click', async () => {
   }
 });
 
-photoInput.addEventListener('change', () => {
+photoInput.addEventListener('change', async () => {
   const file = photoInput.files?.[0];
   if (!file) return;
-  activePhotoFile = file;
+  const sequence = ++photoPreviewSequence;
+  buildPhotoButton.disabled = true;
+  photoAiGenerateButton.disabled = true;
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-    setStatus('Choose a PNG, JPG or WebP image');
     photoInput.value = '';
+    buildPhotoButton.disabled = true;
+    photoAiGenerateButton.disabled = true;
+    setStatus('Unsupported image. Choose a PNG, JPG or WebP photo.');
     return;
   }
-  if (file.size > 18 * 1024 * 1024) {
-    setStatus('Photo is larger than 18 MB');
+  if (!file.size || file.size > 18 * 1024 * 1024) {
+    activePhotoFile = null;
     photoInput.value = '';
+    buildPhotoButton.disabled = true;
+    photoAiGenerateButton.disabled = true;
+    setStatus('Choose a non-empty photo no larger than 18 MB.');
     return;
   }
+  activePhotoFile = file;
   if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
   photoPreviewUrl = URL.createObjectURL(file);
   photoPreview.src = photoPreviewUrl;
   photoPreview.hidden = false;
   photoFramingControls.hidden = false;
   photoFacePreviewWrap.hidden = false;
-  const sequence = ++photoPreviewSequence;
-  if (photoPreviewBitmap?.close) photoPreviewBitmap.close();
+  buildPhotoButton.disabled = true;
+  photoAiGenerateButton.disabled = true;
+  photoPreviewBitmap?.close?.();
   photoPreviewBitmap = null;
-  createImageBitmap(file).then(bitmap => {
+  try {
+    const bitmap = await decodePhotoForPreview(file, photoPreviewUrl);
     if (sequence !== photoPreviewSequence) { bitmap.close?.(); return; }
+    if (!bitmap.width || !bitmap.height || bitmap.width > 8192 || bitmap.height > 8192 || bitmap.width * bitmap.height > 32_000_000) {
+      bitmap.close?.();
+      throw new Error('Photo dimensions exceed the safe 32-megapixel processing limit.');
+    }
     photoPreviewBitmap = bitmap;
     updatePhotoFacePreview();
-  }).catch(error => setStatus('Could not preview face crop: ' + error.message));
-  buildPhotoButton.disabled = false;
-  photoAiGenerateButton.disabled = !photoAiBridgeReady;
-  setStatus('Photo ready · choose Human or Animal and build');
+    buildPhotoButton.disabled = false;
+    photoAiGenerateButton.disabled = !photoAiBridgeReady;
+    setStatus('Photo ready · adjust the face crop, choose a style, then build');
+  } catch (error) {
+    if (sequence !== photoPreviewSequence) return;
+    activePhotoFile = null;
+    photoInput.value = '';
+    photoPreview.hidden = true;
+    photoFacePreviewWrap.hidden = true;
+    photoFramingControls.hidden = true;
+    buildPhotoButton.disabled = true;
+    photoAiGenerateButton.disabled = true;
+    setStatus('Could not preview photo: ' + error.message);
+  }
 });
 function applyPhotoCharacter(next, file) {
   clearScenarioActors();
   activeScenario = null;
   scenarioCaptionBeat = null;
   activePhotoFile = file;
+  photoCharacterFile = file;
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
   characterRoot.visible = true;
@@ -526,6 +573,7 @@ function applyPhotoCharacter(next, file) {
   document.querySelector('#photo-character-kind').value = next.root.userData.photoCharacter.kind;
   document.querySelector('#photo-character-style').value = next.root.userData.photoCharacter.style;
   document.querySelector('#save-photo-character').disabled = false;
+  document.querySelector('#export-photo-character').disabled = false;
   isPlaying = false;
   document.querySelector('#play-toggle').textContent = '▶';
   syncRootControls();
@@ -537,22 +585,34 @@ photoPackageInput.addEventListener('change', async () => {
   const packageFile = photoPackageInput.files?.[0];
   if (!packageFile) return;
   try {
-    const saved = JSON.parse(await packageFile.text());
-    if (saved.format !== '3d-cartoon-studio-character' || saved.version !== 1 || typeof saved.imageDataUrl !== 'string') {
-      throw new Error('This is not a supported Studio character package.');
-    }
+    if (packageFile.size > 25 * 1024 * 1024) throw new Error('Character package is larger than 25 MB.');
+    const saved = validatePhotoCharacterPackage(JSON.parse(await packageFile.text()));
     const imageBlob = await (await fetch(saved.imageDataUrl)).blob();
-    const imageFile = new File([imageBlob], saved.sourceName || 'character-reference.png', { type: imageBlob.type || 'image/png' });
-    const next = await buildPhotoCharacter({ file: imageFile, kind: saved.kind, style: saved.style, framing: saved.framing || {} });
-    photoPreview.src = URL.createObjectURL(imageFile);
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(imageBlob.type) || !imageBlob.size || imageBlob.size > 18 * 1024 * 1024) {
+      throw new Error('The package photo is invalid or exceeds 18 MB.');
+    }
+    const imageFile = new File([imageBlob], saved.sourceName || 'character-reference.png', { type: imageBlob.type });
+    const next = await buildPhotoCharacter({ file: imageFile, kind: saved.kind, style: saved.style, framing: saved.framing });
+    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    photoPreviewUrl = URL.createObjectURL(imageFile);
+    photoPreview.src = photoPreviewUrl;
     photoPreview.hidden = false;
     photoFramingControls.hidden = false;
+    const transfer = new DataTransfer();
+    transfer.items.add(imageFile);
+    photoInput.files = transfer.files;
+    activePhotoFile = imageFile;
+    photoPreviewBitmap?.close?.();
+    photoPreviewBitmap = await decodePhotoForPreview(imageFile, photoPreviewUrl);
+    buildPhotoButton.disabled = false;
+    photoAiGenerateButton.disabled = !photoAiBridgeReady;
     if (saved.framing) {
       document.querySelector('#photo-face-x').value = String(saved.framing.x ?? 50);
       document.querySelector('#photo-face-y').value = String(saved.framing.y ?? 13);
       document.querySelector('#photo-face-zoom').value = String(Math.round((saved.framing.zoom ?? 1.35) * 100));
       for (const id of ['photo-face-x', 'photo-face-y', 'photo-face-zoom']) document.querySelector('#' + id).dispatchEvent(new Event('input', { bubbles: true }));
     }
+    updatePhotoFacePreview();
     applyPhotoCharacter(next, imageFile);
     setStatus('Saved photo character restored · editable rig ready');
   } catch (error) {
@@ -561,23 +621,56 @@ photoPackageInput.addEventListener('change', async () => {
     photoPackageInput.value = '';
   }
 });
-document.querySelector('#save-photo-character').addEventListener('click', async () => {
+document.querySelector('#export-photo-character').addEventListener('click', async () => {
   if (!photoCharacter) return;
+  const button = document.querySelector('#export-photo-character');
+  button.disabled = true;
+  button.textContent = 'Exporting…';
+  try {
+    const exporter = new GLTFExporter();
+    const glb = await exporter.parseAsync(photoCharacter.root, {
+      binary: true,
+      onlyVisible: true,
+      trs: true
+    });
+    const blob = new Blob([glb], { type: 'model/gltf-binary' });
+    const baseName = (photoCharacter.root.userData.photoCharacter.sourceName || 'photo-character')
+      .replace(/\.[^.]+$/, '')
+      .replace(/[^a-z0-9_-]+/gi, '-');
+    downloadFile(blob, baseName + '-character.glb');
+    setStatus('GLB exported · geometry, face texture and editable rigid-part pivots included');
+  } catch (error) {
+    console.error(error);
+    setStatus('Could not export photo character: ' + error.message);
+  } finally {
+    button.textContent = 'Export GLB';
+    button.disabled = !photoCharacter;
+  }
+});
+
+document.querySelector('#save-photo-character').addEventListener('click', async () => {
+  if (!photoCharacter || !photoCharacterFile) return;
   const meta = photoCharacter.root.userData.photoCharacter;
-  const packageData = {
-    format: '3d-cartoon-studio-character',
-    version: 1,
-    sourceName: meta.sourceName,
-    kind: meta.kind,
-    style: meta.style,
-    imageDataUrl: await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('Could not package the original reference photo.'));
-      reader.readAsDataURL(activePhotoFile);
-    }),
-    framing: photoFraming()
-  };
+  let packageData;
+  try {
+    packageData = {
+      format: '3d-cartoon-studio-character',
+      version: 2,
+      sourceName: meta.sourceName,
+      kind: meta.kind,
+      style: meta.style,
+      imageDataUrl: await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not package the original reference photo.'));
+        reader.readAsDataURL(photoCharacterFile);
+      }),
+      framing: meta.faceCrop || photoFraming()
+    };
+  } catch (error) {
+    setStatus('Could not save character package: ' + error.message);
+    return;
+  }
   const safeName = (meta.sourceName || 'photo-character').replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-');
   downloadFile(new Blob([JSON.stringify(packageData)], { type: 'application/json' }), safeName + '.3dcs-character.json');
   setStatus('Reusable character package saved · photo and build settings included');
@@ -599,7 +692,7 @@ buildPhotoButton.addEventListener('click', async () => {
     console.error(error);
     setStatus('Photo character build failed: ' + error.message);
   } finally {
-    buildPhotoButton.disabled = !photoInput.files?.length;
+    buildPhotoButton.disabled = !activePhotoFile || !photoPreviewBitmap;
     buildPhotoButton.textContent = '✦ Build 3D character';
   }
 });
@@ -1445,6 +1538,10 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   if (!selectedFiles.length) return;
   try {
     await characterManager.loadFiles(selectedFiles);
+    photoCharacter = null;
+    photoCharacterFile = null;
+    document.querySelector('#save-photo-character').disabled = true;
+    document.querySelector('#export-photo-character').disabled = true;
     clearScenarioActors();
     activeScenario = null;
     scenarioCaptionBeat = null;

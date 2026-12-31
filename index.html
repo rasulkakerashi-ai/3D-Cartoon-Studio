@@ -91,7 +91,7 @@
             <img id="photo-source-preview" class="photo-source-preview" alt="Selected character reference" hidden />
             <div id="photo-face-preview-wrap" class="photo-face-preview-wrap" hidden><div class="photo-face-preview-heading">EXACT FACE CROP <small>What will appear on the 3D character</small></div><canvas id="photo-face-preview" width="320" height="320" aria-label="Live face crop preview"></canvas></div>
             <div id="photo-framing-controls" class="photo-framing-controls" hidden>
-              <div class="photo-framing-title">FACE FRAMING <small>Adjust the crop before building</small></div>
+              <div class="photo-framing-title">FACE FRAMING <small>Adjust the crop, then rebuild to apply</small></div>
               <label>Horizontal <input id="photo-face-x" type="range" min="0" max="100" value="50" /><output id="photo-face-x-value">50%</output></label>
               <label>Vertical <input id="photo-face-y" type="range" min="0" max="100" value="13" /><output id="photo-face-y-value">13%</output></label>
               <label>Face zoom <input id="photo-face-zoom" type="range" min="80" max="240" value="135" /><output id="photo-face-zoom-value">1.35×</output></label>
@@ -105,11 +105,12 @@
             </label>
             <button id="build-photo-character" class="photo-build-button" type="button" disabled>✦ Build 3D character</button>
             <div class="photo-package-actions">
-              <button id="save-photo-character" type="button" disabled>Save character</button>
+              <button id="save-photo-character" type="button" disabled>Save package</button>
               <button id="open-photo-character" type="button">Open saved</button>
+              <button id="export-photo-character" type="button" disabled>Export GLB</button>
             </div>
             <input id="photo-character-package" type="file" accept=".json,application/json" hidden />
-            <p class="photo-builder-note">Local fallback: uses the photo as a face texture and builds a stylized 3D body with editable pivots. It does not infer hidden anatomy.</p>
+            <p class="photo-builder-note">Local mode keeps the real photo as a curved face texture and builds a stylized, editable 3D body. Export GLB includes its mesh parts and rigid pivots, not skin-weighted bones. Full geometry reconstruction requires the optional cloud AI service.</p>
             <div class="ai3d-divider"><span>FULL AI 3D RECONSTRUCTION</span></div>
             <div class="ai3d-panel">
               <div id="ai3d-bridge-status" class="ai3d-bridge-status">Checking local AI bridge…</div>

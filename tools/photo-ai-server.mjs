@@ -13,6 +13,30 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:4174'
 ]);
 
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+async function hasValidImageSignature(file) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (file.type === 'image/png') {
+    return bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value);
+  }
+  if (file.type === 'image/jpeg') return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (file.type === 'image/webp') {
+    return bytes.length >= 12 &&
+      String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' &&
+      String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+  }
+  return false;
+}
+
+function isValidGlb(bytes) {
+  return bytes.length >= 12 &&
+    bytes.toString('ascii', 0, 4) === 'glTF' &&
+    bytes.readUInt32LE(4) === 2 &&
+    bytes.readUInt32LE(8) <= bytes.length;
+}
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function json(res, status, value, headers = {}) {
@@ -129,7 +153,7 @@ export function createPhotoAiServer({
     const modelResponse = await fetchImpl(finalModelUrl);
     if (!modelResponse.ok) throw new Error('Could not download the generated GLB model.');
     const modelBytes = Buffer.from(await modelResponse.arrayBuffer());
-    if (!modelBytes.length) throw new Error('The generated GLB file was empty.');
+    if (!isValidGlb(modelBytes)) throw new Error('The 3D provider returned an invalid or unsupported GLB file.');
     return { modelBytes, rigged, rigType, credits };
   }
 
@@ -169,17 +193,25 @@ export function createPhotoAiServer({
       });
       const form = await webRequest.formData();
       const imageFile = form.get('image');
-      const kind = form.get('kind') === 'animal' ? 'animal' : 'human';
+      const kind = form.get('kind');
       if (!(imageFile instanceof Blob) || !imageFile.size) {
         json(res, 400, { error: 'Attach one PNG, JPG or WebP image.' });
         return;
       }
-      if (imageFile.size > 20 * 1024 * 1024) {
+      if (imageFile.size > MAX_IMAGE_BYTES) {
         json(res, 413, { error: 'The image must be 20 MB or smaller.' });
         return;
       }
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(imageFile.type)) {
+      if (!ALLOWED_IMAGE_TYPES.has(imageFile.type)) {
         json(res, 415, { error: 'Only PNG, JPG and WebP images are supported.' });
+        return;
+      }
+      if (!['human', 'animal'].includes(kind)) {
+        json(res, 400, { error: 'Character kind must be human or animal.' });
+        return;
+      }
+      if (!await hasValidImageSignature(imageFile)) {
+        json(res, 415, { error: 'The file contents do not match the selected image format.' });
         return;
       }
       const result = await generate(imageFile, kind);
