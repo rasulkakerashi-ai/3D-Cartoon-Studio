@@ -179,6 +179,35 @@ test('imported GLB clips drive their named joints on the scenario timeline', () 
   disposeScenarioActorInstances(scene, [instance]);
 });
 
+test('imported GLB clips crossfade deterministically between scenario beats', () => {
+  const scene = new THREE.Scene();
+  const source = new THREE.Group();
+  const head = new THREE.Object3D();
+  head.name = 'Head_Rig';
+  source.add(head);
+  source.animations = [
+    new THREE.AnimationClip('Walking', 1, [
+      new THREE.NumberKeyframeTrack('Head_Rig.rotation[x]', [0, 1], [0, 1])
+    ]),
+    new THREE.AnimationClip('Waving', 1, [
+      new THREE.NumberKeyframeTrack('Head_Rig.rotation[x]', [0, 1], [0, 0.8])
+    ])
+  ];
+  const [instance] = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Milo'] });
+  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0), true);
+  const blendedPose = instance.nodes[0].rotation.x;
+  assert.ok(blendedPose > 0.3 && blendedPose < 0.5, 'transition pose combines the outgoing and incoming clips');
+  assert.equal(instance.activeAnimationClips.length, 2, 'both clips remain active during the blend');
+  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0), true);
+  assert.ok(Math.abs(instance.nodes[0].rotation.x - blendedPose) < 1e-6, 'same absolute time produces the same blended pose');
+  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.9, 0.5, 'walk', 0), true);
+  assert.equal(instance.activeAnimationClips.length, 1, 'outgoing clip is removed after the transition');
+  assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.32) < 1e-5, 'incoming clip continues at its own beat-local time');
+  applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0);
+  assert.ok(Math.abs(instance.nodes[0].rotation.x - blendedPose) < 1e-6, 'scrubbing backward reconstructs the original blend');
+  disposeScenarioActorInstances(scene, [instance]);
+});
+
 test('actor facial acting follows absolute timeline time and never overwrites clip-owned face nodes', () => {
   const scene = new THREE.Scene();
   const source = new THREE.Group();
