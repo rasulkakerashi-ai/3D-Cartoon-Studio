@@ -421,3 +421,35 @@ test('jump landing adds reversible pelvis drop, spine recoil and balanced leg fo
       role + ' should restore the exact source rotation');
   }
 });
+
+
+test('imported running coordinates pelvis, trunk, head and arm motion without accumulating overlays', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const roles = ['hips', 'spine', 'chest', 'head', 'leftUpperArm'];
+  const basePositions = mapping.bones.hips.position.clone();
+  const baseRotations = Object.fromEntries(roles.filter(role => role !== 'hips')
+    .map(role => [role, mapping.bones[role].quaternion.clone()]));
+  const dynamics = {
+    bob: 0.018, pitch: 0.045, supportShift: -0.025,
+    counterLean: 0.02, armBoost: 1.18, headCounterYaw: -0.014
+  };
+
+  const result = retargeter.apply(Math.PI / 3, true, dynamics);
+  assert.equal(result.enabled, true);
+  assert.ok(result.applied > 0);
+  assert.ok(mapping.bones.hips.position.distanceTo(basePositions) > 0.005,
+    'pelvis should follow the blended support shift and vertical bounce');
+  for (const role of ['spine', 'chest', 'head', 'leftUpperArm']) {
+    assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(baseRotations[role])) > 1e-7,
+      role + ' should receive coordinated running motion');
+  }
+
+  retargeter.beginFrame();
+  assert.ok(mapping.bones.hips.position.distanceTo(basePositions) < 1e-8);
+  for (const role of roles.filter(role => role !== 'hips')) {
+    assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(baseRotations[role])) < 1e-7,
+      role + ' should restore the exact source pose');
+  }
+});
