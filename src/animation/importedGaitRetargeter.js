@@ -35,7 +35,7 @@ function rememberWorldRotation(bone, deltaWorld, root, appliedDeltas) {
   root.updateMatrixWorld(true);
 }
 
-function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas) {
+function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas, rigRight, rigUp) {
   root.updateMatrixWorld(true);
   const hip = upper.getWorldPosition(new THREE.Vector3());
   const knee = lower.getWorldPosition(new THREE.Vector3());
@@ -55,10 +55,13 @@ function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas) {
 
   let bend = knee.clone().sub(hip).addScaledVector(direction, -knee.clone().sub(hip).dot(direction));
   if (bend.lengthSq() < 1e-8) {
-    const rootRight = rightAxis.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    const rootRight = rigRight.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
     bend.crossVectors(direction, rootRight);
   }
-  if (bend.lengthSq() < 1e-8) bend.crossVectors(direction, UP);
+  if (bend.lengthSq() < 1e-8) {
+    const rootUp = rigUp.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    bend.crossVectors(direction, rootUp);
+  }
   if (bend.lengthSq() < 1e-8) return false;
   bend.normalize();
 
@@ -216,7 +219,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     let applied = 0;
     for (const side of ['left', 'right']) {
       const target = applyFootTarget(side, phase01, root);
-      if (solveTwoBoneIK(legData[side].upper, legData[side].lower, legData[side].foot, target, root, appliedDeltas)) {
+      if (solveTwoBoneIK(legData[side].upper, legData[side].lower, legData[side].foot, target, root, appliedDeltas, rightAxis, upAxis)) {
         applied += 2;
       }
     }
