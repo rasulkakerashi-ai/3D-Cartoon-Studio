@@ -331,6 +331,60 @@ test('saved multi-character scenarios rebuild independent actor tracks when reop
   await expect(page.locator('#status-message')).toContainText('2 independent scenario characters restored');
 });
 
+test('scenario director assigns a distinct GLB model to an individual character role', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\n'));
+  await expect(page.locator('.scenario-actor-row')).toHaveCount(2);
+  await expect(page.locator('.scenario-actor-row label')).toHaveText(['Milo', 'Nina']);
+
+  const positions = Buffer.from(new Float32Array([
+    -0.5, 0, 0,
+    0.5, 0, 0,
+    0, 1, 0
+  ]).buffer);
+  const gltf = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: 'NinaCharacter', children: [1, 2] }, { name: 'BodyMesh', mesh: 0 }, { name: 'Head_Rig' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ byteLength: positions.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.5, 0, 0], max: [0.5, 1, 0] }]
+  };
+  let jsonChunk = Buffer.from(JSON.stringify(gltf));
+  jsonChunk = Buffer.concat([jsonChunk, Buffer.alloc((4 - jsonChunk.length % 4) % 4, 0x20)]);
+  const binChunk = Buffer.concat([positions, Buffer.alloc((4 - positions.length % 4) % 4)]);
+  const total = 12 + 8 + jsonChunk.length + 8 + binChunk.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(total, 8);
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(jsonChunk.length, 0);
+  jsonHeader.writeUInt32LE(0x4e4f534a, 4);
+  const binHeader = Buffer.alloc(8);
+  binHeader.writeUInt32LE(binChunk.length, 0);
+  binHeader.writeUInt32LE(0x004e4942, 4);
+  const glb = Buffer.concat([header, jsonHeader, jsonChunk, binHeader, binChunk]);
+
+  await page.locator('#scenario-actor-assets-list input[data-scenario-actor="Nina"]').setInputFiles({
+    name: 'nina.glb',
+    mimeType: 'model/gltf-binary',
+    buffer: glb
+  });
+  await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('Custom model ready');
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toContainText('2 roles (Milo, Nina)');
+  await expect(page.locator('#scenario-summary')).toContainText('2 independent characters');
+  await expect(page.locator('#scenario-summary')).toContainText('1 custom role models');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
+});
+
 test('studio stage settings are included in saved project data', async ({ page }) => {
   await page.goto('/');
   await page.locator('#environment-preset').selectOption('night');
