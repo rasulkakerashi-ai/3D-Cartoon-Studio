@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { alignFootToGround } from './footGrounding.js';
 
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -222,6 +223,11 @@ export function createImportedGaitRetargeter(mapping, root) {
       if (solveTwoBoneIK(legData[side].upper, legData[side].lower, legData[side].foot, target, root, appliedDeltas, rightAxis, upAxis)) {
         applied += 2;
       }
+    }
+
+    for (const side of ['left', 'right']) {
+      const leg = legData[side];
+      if (leg) alignFootToGround(leg.foot, bones[side + 'Toe'], root, upAxis, forwardAxis, appliedDeltas);
     }
 
     for (const target of targets) {
