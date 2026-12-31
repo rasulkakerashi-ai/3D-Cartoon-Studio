@@ -73,6 +73,7 @@ let scenarioActorInstances = [];
 let scenarioActorTracks = [];
 const scenarioActorAssets = new Map();
 const scenarioActorAssetFiles = new Map();
+const scenarioActorAssetRequirements = new Map();
 let scenarioSourceRoot = null;
 let scenarioSourceWasVisible = true;
 function clearScenarioActors() {
@@ -761,7 +762,8 @@ function saveProject() {
     autoKeyEnabled,
     stage: stageController.getState(),
     characterSource: document.querySelector('#model-source').textContent,
-    scenario: activeScenario
+    scenario: activeScenario,
+    scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles)
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
   setStatus('Project saved · ' + keyframes.length + ' keyframes');
@@ -809,6 +811,11 @@ function loadProject(project) {
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
   if (project.stage && typeof project.stage === 'object') stageController.applyState(project.stage);
   activeScenario = project.scenario?.beats?.length ? project.scenario : null;
+  scenarioActorAssetRequirements.clear();
+  for (const [actor, fileName] of Object.entries(project.scenarioActorAssets || {})) {
+    if (typeof fileName === 'string' && fileName) scenarioActorAssetRequirements.set(actor, fileName);
+  }
+  renderScenarioActorAssetInputs();
   if (activeScenario) {
     document.querySelector('#scenario-script').value = activeScenario.source || '';
     document.querySelector('#scenario-summary').textContent = activeScenario.beats.length + ' scene beats restored · ' + (activeScenario.actors?.length || 0) + ' character roles';
@@ -823,6 +830,11 @@ function loadProject(project) {
   applyPoseAt(timelineTime);
   updateTimelineUI();
   if (activeScenario?.actors?.length > 1) {
+    const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => !scenarioActorAssets.has(actor));
+    if (missingRoleAssets.length) {
+      setStatus('Project opened · reselect custom GLB models for: ' + missingRoleAssets.map(([actor]) => actor).join(', ') + ' · then generate scenario');
+      return;
+    }
     const restoredTime = timelineTime;
     document.querySelector('#scenario-generate').click();
     if (scenarioActorInstances.length) {
@@ -1070,6 +1082,7 @@ function renderScenarioActorAssetInputs() {
   for (const actor of scenarioActorAssets.keys()) if (!active.has(actor)) {
     scenarioActorAssets.delete(actor);
     scenarioActorAssetFiles.delete(actor);
+    scenarioActorAssetRequirements.delete(actor);
   }
   list.replaceChildren();
   actors.forEach((actor, index) => {
@@ -1085,7 +1098,8 @@ function renderScenarioActorAssetInputs() {
     input.dataset.scenarioActor = actor;
     const note = document.createElement('small');
     const loadedName = scenarioActorAssetFiles.get(actor);
-    note.textContent = loadedName ? 'Custom model · ' + loadedName : 'Using current character · optional custom GLB';
+    const requiredName = scenarioActorAssetRequirements.get(actor);
+    note.textContent = loadedName ? 'Custom model · ' + loadedName : requiredName ? 'Re-select required model · ' + requiredName : 'Using current character · optional custom GLB';
     if (loadedName) note.classList.add('ready');
     row.append(label, input, note);
     list.append(row);
@@ -1105,6 +1119,7 @@ document.querySelector('#scenario-actor-assets-list').addEventListener('change',
     const loaded = await loadScenarioActorAsset(file);
     scenarioActorAssets.set(actor, loaded.root);
     scenarioActorAssetFiles.set(actor, loaded.fileName);
+    scenarioActorAssetRequirements.delete(actor);
     if (note) {
       note.textContent = 'Custom model ready · ' + loaded.fileName;
       note.classList.add('ready');
@@ -1130,6 +1145,8 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
   try {
     const source = document.querySelector('#scenario-script').value;
     const parsed = parseScenario(source, timelineDuration);
+    const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => parsed.actors.includes(actor) && !scenarioActorAssets.has(actor));
+    if (missingRoleAssets.length) throw new Error('Re-select the saved GLB character models for: ' + missingRoleAssets.map(([actor]) => actor).join(', '));
     clearScenarioActors();
     const nodes = rigNodes();
     let frames;
