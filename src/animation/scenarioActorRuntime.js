@@ -137,8 +137,7 @@ export function applyScenarioActorAnimation(instance, action, time, beatStart = 
     instance.activeAnimationClip = clip;
     instance.clipDrivenNodes.clear();
     for (const track of clip.tracks) {
-      const match = track.name.match(/^(.*?)(?:\\.bones\\[([^\\]]+)\\])?\\.(?:position|quaternion|rotation|scale)(?:\\[[^\\]]+\\])?$/);
-      const targetName = match?.[2] || match?.[1];
+      const targetName = track.name.split('.')[0];
       const node = targetName ? instance.root.getObjectByName(targetName) : null;
       if (node) instance.clipDrivenNodes.add(node);
     }
