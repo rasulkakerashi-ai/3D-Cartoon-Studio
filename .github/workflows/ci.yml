@@ -34,6 +34,8 @@ jobs:
         run: npm run test:upper-body-gait
       - name: Test head expression solver
         run: npm run test:head-expression
+      - name: Test walk body dynamics
+        run: npm run test:walk-body
       - name: Run browser interaction tests
         run: npm run test:e2e
       - name: Upload browser test report and real preview GIF
