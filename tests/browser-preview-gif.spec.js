@@ -12,6 +12,8 @@ test('records a real browser preview GIF of a human photo-generated character an
   await expect(page.locator('[data-joint]').filter({ hasText: 'Torso_Rig' })).toBeVisible();
   await page.locator('[data-joint]').filter({ hasText: 'Torso_Rig' }).click();
   await expect(page.locator('#joint-name')).toHaveText('Torso_Rig');
+  const outputDir = path.resolve('artifacts');
+  fs.mkdirSync(outputDir, { recursive: true });
   await expect(page.locator('[data-joint]').filter({ hasText: 'Left_Toe' })).toBeVisible();
   await page.locator('[data-action="walk"]').click();
   for (let frame = 0; frame < 20; frame += 1) {
@@ -49,8 +51,6 @@ test('records a real browser preview GIF of a human photo-generated character an
   await page.locator('#timeline-scrubber').evaluate(input => { input.value = '0'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#play-toggle').click();
 
-  const outputDir = path.resolve('artifacts');
-  fs.mkdirSync(outputDir, { recursive: true });
   for (let frame = 0; frame < 20; frame += 1) {
     if (frame === 0) await page.locator('[data-action="walk"]').click();
     if (frame === 7) await page.locator('[data-expression="happy"]').click();
