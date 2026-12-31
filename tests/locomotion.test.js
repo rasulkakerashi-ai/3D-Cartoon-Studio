@@ -60,3 +60,31 @@ test('run torso counter-rotation and jump body recoil stay bounded and phase-con
     }
   }
 });
+
+
+test('landing recoil coordinates pelvis, spine and asymmetric knee follow-through', () => {
+  let peakPelvis = 0;
+  let peakSpine = 0;
+  let peakSpread = 0;
+  let peakAsymmetry = 0;
+  for (let frame = 0; frame <= 240; frame += 1) {
+    const pose = solveJumpPose(frame / 240);
+    peakPelvis = Math.max(peakPelvis, pose.pelvisDrop);
+    peakSpine = Math.max(peakSpine, Math.abs(pose.spineRecoil));
+    peakSpread = Math.max(peakSpread, pose.hipSpread);
+    peakAsymmetry = Math.max(peakAsymmetry, Math.abs(pose.landingAsymmetry));
+    assert.ok(pose.pelvisDrop >= 0 && pose.pelvisDrop <= 0.055);
+    assert.ok(Math.abs(pose.spineRecoil) <= 0.05);
+    assert.ok(pose.hipSpread >= 0 && pose.hipSpread <= 0.045);
+    assert.ok(Math.abs(pose.landingAsymmetry) <= 0.035);
+    if (frame === 0 || frame === 240) {
+      assert.ok(Math.abs(pose.pelvisDrop) < 1e-12);
+      assert.ok(Math.abs(pose.hipSpread) < 1e-12);
+      assert.ok(Math.abs(pose.landingAsymmetry) < 1e-12);
+    }
+  }
+  assert.ok(peakPelvis > 0.04);
+  assert.ok(peakSpine > 0.02);
+  assert.ok(peakSpread > 0.03);
+  assert.ok(peakAsymmetry > 0.01);
+});

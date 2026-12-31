@@ -309,13 +309,36 @@ export function createImportedGaitRetargeter(mapping, root) {
     if (landingWeight <= 1e-4) {
       for (const leg of Object.values(legData)) leg.landingAnchor = null;
     }
+    let applied = 0;
+    const pelvisDrop = THREE.MathUtils.clamp(Number(pose.pelvisDrop) || 0, 0, 0.08);
+    if (pelvisDrop > 1e-8 && bones.hips) {
+      root.updateMatrixWorld(true);
+      const worldOffset = upAxis.clone().multiplyScalar(-pelvisDrop)
+        .applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
+      const parent = bones.hips.parent;
+      const parentWorldQuaternion = parent?.getWorldQuaternion(new THREE.Quaternion()) || new THREE.Quaternion();
+      const parentWorldScale = parent?.getWorldScale(new THREE.Vector3()) || new THREE.Vector3(1, 1, 1);
+      const localOffset = worldOffset.applyQuaternion(parentWorldQuaternion.invert());
+      localOffset.set(
+        parentWorldScale.x ? localOffset.x / parentWorldScale.x : 0,
+        parentWorldScale.y ? localOffset.y / parentWorldScale.y : 0,
+        parentWorldScale.z ? localOffset.z / parentWorldScale.z : 0
+      );
+      bones.hips.position.add(localOffset);
+      appliedPositions.push({ bone: bones.hips, delta: localOffset });
+      root.updateMatrixWorld(true);
+      applied += 1;
+    }
+    const spineRecoil = THREE.MathUtils.clamp(Number(pose.spineRecoil) || 0, -0.04, 0.05);
+    const hipSpread = THREE.MathUtils.clamp(Number(pose.hipSpread) || 0, 0, 0.08);
+    const landingAsymmetry = THREE.MathUtils.clamp(Number(pose.landingAsymmetry) || 0, -0.05, 0.05);
     const entries = [
-      ['spine', 'chest', pose.bodyPitch || 0],
-      ['chest', 'neck', (pose.bodyPitch || 0) * 0.45],
-      ['leftUpperLeg', 'leftLowerLeg', pose.hipFold || 0],
-      ['rightUpperLeg', 'rightLowerLeg', pose.hipFold || 0],
-      ['leftLowerLeg', 'leftFoot', pose.kneeFold || 0],
-      ['rightLowerLeg', 'rightFoot', pose.kneeFold || 0],
+      ['spine', 'chest', (pose.bodyPitch || 0) + spineRecoil],
+      ['chest', 'neck', (pose.bodyPitch || 0) * 0.45 - spineRecoil * 1.4],
+      ['leftUpperLeg', 'leftLowerLeg', (pose.hipFold || 0) + hipSpread],
+      ['rightUpperLeg', 'rightLowerLeg', (pose.hipFold || 0) - hipSpread],
+      ['leftLowerLeg', 'leftFoot', (pose.kneeFold || 0) + landingAsymmetry],
+      ['rightLowerLeg', 'rightFoot', (pose.kneeFold || 0) - landingAsymmetry],
       ['leftFoot', 'leftToe', pose.ankleFold || 0],
       ['rightFoot', 'rightToe', pose.ankleFold || 0],
       ['leftUpperArm', 'leftLowerArm', pose.armRaise || 0],
@@ -323,12 +346,14 @@ export function createImportedGaitRetargeter(mapping, root) {
       ['leftLowerArm', 'leftHand', pose.elbowFold || 0],
       ['rightLowerArm', 'rightHand', pose.elbowFold || 0]
     ];
-    let applied = 0;
     for (const [role, childRole, angle] of entries) {
       const bone = bones[role];
       if (!bone || !Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
-      const axis = localSwingAxis(bone, bones[childRole], root, forwardAxis);
-      if (!axis) continue;
+      const axis = localSwingAxis(bone, bones[childRole], root, forwardAxis)
+        || RIGHT.clone()
+          .applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()))
+          .applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert())
+          .normalize();
       const delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
       bone.quaternion.premultiply(delta).normalize();
       appliedDeltas.push({ bone, delta });
