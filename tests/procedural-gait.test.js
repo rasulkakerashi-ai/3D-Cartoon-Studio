@@ -55,3 +55,24 @@ test('stance sole stays on the stage floor across the full supported bounce rang
     }
   }
 });
+
+
+test('planted foot keeps a fixed stride depth throughout stance', () => {
+  const stanceDepths = [];
+  for (let frame = 0; frame < 100; frame += 1) {
+    const phase = frame / 100 * Math.PI * 2;
+    const pose = solveWalkLegPose(phase, 0, 0.36, 0.32);
+    if (pose.planted) stanceDepths.push(pose.strideZ);
+  }
+  assert.ok(stanceDepths.length > 10);
+  for (const depth of stanceDepths) assert.ok(Math.abs(depth - 0.17) < 1e-12);
+});
+
+test('foot depth is continuous at the swing-to-stance boundary', () => {
+  const boundary = Math.PI * 2 * 0.62;
+  const before = solveWalkLegPose(boundary - 1e-8, 0, 0.36, 0.32);
+  const after = solveWalkLegPose(boundary + 1e-8, 0, 0.36, 0.32);
+  assert.ok(Math.abs(before.strideZ - after.strideZ) < 1e-6);
+  assert.equal(before.planted, true);
+  assert.equal(after.planted, false);
+});
