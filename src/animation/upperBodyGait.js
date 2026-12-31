@@ -29,7 +29,7 @@ export function solveRunUpperBodyPose(phase, sideSign = 1) {
   const angle = phase + (sideSign < 0 ? Math.PI : 0);
   const swing = Math.sin(angle);
   const cross = Math.cos(angle);
-  const follow = Math.sin(angle * 2);
+  const follow = Math.sin(angle * 2) * swing;
   return {
     shoulderX: swing * 0.43 + follow * 0.035,
     shoulderZ: sideSign * (-0.075 + Math.max(0, cross) * 0.035),
@@ -53,7 +53,7 @@ export function solveJumpUpperBodyPose(jumpPose, phase, sideSign = 1) {
     shoulderZ: sideSign * (0.075 + flight * 0.11 + impact * 0.035),
     shoulderTwist: wave * 0.025,
     elbowX: 0.16 + flight * 0.30 + impact * 0.20 + Math.max(0, wave) * 0.035,
-    wristX: -wave * (0.035 + flight * 0.045) + impact * 0.055,
+    wristX: -wave * (0.03 + flight * 0.025) + impact * 0.025,
     wristZ: -sideSign * (0.012 + flight * 0.025)
   };
 }
