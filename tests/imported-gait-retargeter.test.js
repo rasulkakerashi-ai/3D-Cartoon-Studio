@@ -161,3 +161,30 @@ test('calibrates a humanoid whose local up axis is not world Y', () => {
   const upWorld = axes.up.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
   assert.ok(after.clone().sub(before).dot(upWorld) > 0.01, 'swing clearance should follow the calibrated up axis');
 });
+
+
+test('keeps IK stable for nearly straight imported legs', () => {
+  const root = makeHumanoid();
+  for (const side of ['Left', 'Right']) {
+    const upper = root.getObjectByName(side + 'UpLeg');
+    const lower = root.getObjectByName(side + 'Leg');
+    const foot = root.getObjectByName(side + 'Foot');
+    lower.position.z = 0;
+    foot.position.z = 0;
+    // Keep the chain almost collinear to exercise the solver's bend fallback.
+    lower.position.x = 1e-7;
+    foot.position.x = -1e-7;
+  }
+  root.updateMatrixWorld(true);
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  assert.equal(retargeter.enabled, true);
+  assert.doesNotThrow(() => retargeter.apply(Math.PI * 0.5, true));
+  root.updateMatrixWorld(true);
+  for (const side of ['left', 'right']) {
+    const upper = mapping.bones[side + 'UpperLeg'];
+    const lower = mapping.bones[side + 'LowerLeg'];
+    assert.ok(Number.isFinite(upper.quaternion.x + upper.quaternion.y + upper.quaternion.z + upper.quaternion.w));
+    assert.ok(Number.isFinite(lower.quaternion.x + lower.quaternion.y + lower.quaternion.z + lower.quaternion.w));
+  }
+});
