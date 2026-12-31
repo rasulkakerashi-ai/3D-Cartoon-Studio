@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+import { getScenarioActorPlacement } from './scenarioDirector.js';
+
+const PROCEDURAL_RIG_NAME = /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/;
+
+function collectRigNodes(root) {
+  const nodes = [];
+  root.traverse(node => {
+    if (node.isBone || (node.isGroup && PROCEDURAL_RIG_NAME.test(node.name || ''))) nodes.push(node);
+  });
+  return nodes;
+}
+
+/**
+ * Create independent scene instances from the currently loaded character.
+ * cloneObject should use SkeletonUtils.clone for imported skinned meshes.
+ * Geometry/material assets remain shared; transforms and skeleton bones do not.
+ */
+export function createScenarioActorInstances({
+  scene,
+  sourceRoot,
+  actorNames,
+  cloneObject = root => root.clone(true),
+  spacing = 2.4
+}) {
+  if (!scene?.add || !sourceRoot?.clone) throw new Error('A scene and source character are required.');
+  const names = [...new Set((actorNames || []).map(name => String(name || '').trim()).filter(Boolean))];
+  if (!names.length) throw new Error('At least one named actor is required.');
+  const instances = [];
+  try {
+    names.forEach(actor => {
+      const placement = getScenarioActorPlacement(names, actor, spacing);
+      const root = cloneObject(sourceRoot);
+      if (!root) throw new Error('Could not clone actor: ' + actor);
+      root.name = 'Scenario_Actor_' + actor.replace(/[^\\p{L}\\p{N}_-]/gu, '_');
+      const basePosition = root.position.clone();
+      const baseYaw = root.rotation.y;
+      root.position.x += placement.position[0];
+      root.position.z += placement.position[2];
+      root.rotation.y += placement.yaw;
+      const nodes = collectRigNodes(root);
+      if (!nodes.length) throw new Error('Actor rig has no editable joints: ' + actor);
+      const basePose = Object.fromEntries(nodes.map(node => [
+        node.uuid,
+        [node.rotation.x, node.rotation.y, node.rotation.z]
+      ]));
+      scene.add(root);
+      instances.push({ actor, root, nodes, basePose, basePosition, baseYaw, placement });
+    });
+    return instances;
+  } catch (error) {
+    disposeScenarioActorInstances(scene, instances);
+    throw error;
+  }
+}
+
+/** Apply one actor's independently compiled pose track at an absolute time. */
+export function applyScenarioActorTrack(instance, frames, time) {
+  if (!instance?.root || !Array.isArray(frames) || !frames.length) return false;
+  const before = [...frames].reverse().find(frame => frame.time <= time) || frames[0];
+  const after = frames.find(frame => frame.time >= time) || frames[frames.length - 1];
+  const span = after.time - before.time;
+  let alpha = span > 0 ? THREE.MathUtils.clamp((time - before.time) / span, 0, 1) : 0;
+  switch (before.interpolation || 'linear') {
+    case 'smooth': alpha = alpha * alpha * (3 - 2 * alpha); break;
+    case 'ease-in': alpha *= alpha; break;
+    case 'ease-out': alpha = 1 - (1 - alpha) * (1 - alpha); break;
+    case 'hold': alpha = 0; break;
+    default: break;
+  }
+  for (const node of instance.nodes) {
+    const start = before.pose[node.uuid];
+    const end = after.pose[node.uuid];
+    if (!start && !end) continue;
+    const a = start || end;
+    const b = end || start;
+    const rotation = a.map((value, axis) => {
+      const delta = THREE.MathUtils.euclideanModulo(b[axis] - value + Math.PI, Math.PI * 2) - Math.PI;
+      return value + delta * alpha;
+    });
+    node.rotation.set(rotation[0], rotation[1], rotation[2], node.rotation.order);
+  }
+  if (before.root && after.root) {
+    const start = before.root;
+    const end = after.root;
+    instance.root.position.set(
+      instance.basePosition.x + instance.placement.position[0] + THREE.MathUtils.lerp(start.position[0], end.position[0], alpha),
+      instance.basePosition.y + THREE.MathUtils.lerp(start.position[1], end.position[1], alpha),
+      instance.basePosition.z + instance.placement.position[2] + THREE.MathUtils.lerp(start.position[2], end.position[2], alpha)
+    );
+    const yawDelta = THREE.MathUtils.euclideanModulo(end.yaw - start.yaw + Math.PI, Math.PI * 2) - Math.PI;
+    instance.root.rotation.y = instance.baseYaw + instance.placement.yaw + start.yaw + yawDelta * alpha;
+  }
+  return true;
+}
+
+/** Remove actor instances without disposing shared geometry/material resources. */
+export function disposeScenarioActorInstances(scene, instances = []) {
+  for (const instance of instances) {
+    if (instance?.root?.parent === scene) scene.remove(instance.root);
+    else if (instance?.root) scene.remove(instance.root);
+  }
+}
