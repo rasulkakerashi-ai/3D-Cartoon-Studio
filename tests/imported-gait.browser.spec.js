@@ -83,6 +83,11 @@ test('imports a synthetic humanoid GLTF, enables mapped walk, and records the re
   await expect(page.locator('#rig-info')).toContainText('walk overlay ready');
   await expect(page.locator('[data-joint]').filter({hasText:'LeftUpLeg'})).toBeVisible();
   await page.locator('[data-action="walk"]').click();
+  await page.locator('[data-action="jump"]').click();
+  await expect(page.locator('[data-action="jump"]')).toHaveClass(/active/);
+  await page.waitForTimeout(300);
+  await page.waitForTimeout(800);
+  await page.locator('[data-action="walk"]').click();
 
   const outputDir=path.resolve('artifacts');
   fs.mkdirSync(outputDir,{recursive:true});
