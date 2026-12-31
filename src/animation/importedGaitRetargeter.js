@@ -15,10 +15,10 @@ function resolveDirection(bone, fallbackBone, root) {
   return direction.lengthSq() > 1e-10 ? direction.normalize() : null;
 }
 
-function localSwingAxis(bone, child, root) {
+function localSwingAxis(bone, child, root, forwardLocal) {
   const direction = resolveDirection(bone, child, root);
   if (!direction) return null;
-  const forward = FORWARD.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  const forward = forwardLocal.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
   let axisWorld = new THREE.Vector3().crossVectors(direction, forward);
   if (axisWorld.lengthSq() < 1e-8) axisWorld.crossVectors(direction, UP);
   if (axisWorld.lengthSq() < 1e-8) return null;
@@ -55,7 +55,7 @@ function solveTwoBoneIK(upper, lower, foot, target, root, appliedDeltas) {
 
   let bend = knee.clone().sub(hip).addScaledVector(direction, -knee.clone().sub(hip).dot(direction));
   if (bend.lengthSq() < 1e-8) {
-    const rootRight = RIGHT.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    const rootRight = rightAxis.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
     bend.crossVectors(direction, rootRight);
   }
   if (bend.lengthSq() < 1e-8) bend.crossVectors(direction, UP);
@@ -93,10 +93,35 @@ export function createImportedGaitRetargeter(mapping, root) {
   const missing = REQUIRED.filter(role => !bones[role]);
   const targets = [];
   const appliedDeltas = [];
+  root.updateMatrixWorld(true);
+  const toRootLocal = node => node ? root.worldToLocal(node.getWorldPosition(new THREE.Vector3())) : null;
+  const hipsPosition = toRootLocal(bones.hips) || new THREE.Vector3();
+  const headPosition = toRootLocal(bones.head || bones.chest || bones.spine);
+  const leftSide = toRootLocal(bones.leftUpperLeg);
+  const rightSide = toRootLocal(bones.rightUpperLeg);
+
+  // Infer the rig's own coordinate frame from semantic landmarks instead of
+  // assuming every GLTF uses +Y up and +Z forward.
+  let upAxis = headPosition ? headPosition.sub(hipsPosition).normalize() : UP.clone();
+  if (upAxis.lengthSq() < 1e-8) upAxis.copy(UP);
+  let rightAxis = leftSide && rightSide ? rightSide.sub(leftSide) : RIGHT.clone();
+  rightAxis.addScaledVector(upAxis, -rightAxis.dot(upAxis));
+  if (rightAxis.lengthSq() < 1e-8) {
+    rightAxis.copy(RIGHT).addScaledVector(upAxis, -RIGHT.dot(upAxis));
+  }
+  if (rightAxis.lengthSq() < 1e-8) rightAxis.set(1, 0, 0);
+  rightAxis.normalize();
+  let forwardAxis = new THREE.Vector3().crossVectors(rightAxis, upAxis);
+  if (forwardAxis.lengthSq() < 1e-8) {
+    forwardAxis.copy(FORWARD).addScaledVector(upAxis, -FORWARD.dot(upAxis));
+  }
+  forwardAxis.normalize();
+  // Re-orthogonalize to eliminate accumulated landmark noise.
+  rightAxis.crossVectors(upAxis, forwardAxis).normalize();
   const addTarget = (role, childRole, angleFor) => {
     const bone = bones[role];
     if (!bone || targets.some(target => target.bone === bone)) return;
-    const axis = localSwingAxis(bone, bones[childRole], root);
+    const axis = localSwingAxis(bone, bones[childRole], root, forwardAxis);
     if (!axis) return;
     targets.push({ bone, axis, angleFor });
   };
@@ -113,10 +138,11 @@ export function createImportedGaitRetargeter(mapping, root) {
     const footLocal = root.worldToLocal(foot.getWorldPosition(new THREE.Vector3()));
     const upperLength = hipLocal.distanceTo(kneeLocal);
     const lowerLength = kneeLocal.distanceTo(footLocal);
+    const verticalReach = Math.abs(hipLocal.clone().sub(footLocal).dot(upAxis));
     if (upperLength < 1e-5 || lowerLength < 1e-5) continue;
     legData[side] = {
       upper, lower, foot, footLocal,
-      stride: Math.min((upperLength + lowerLength) * 0.22, Math.sqrt(Math.max(0, Math.pow((upperLength + lowerLength) * 0.985, 2) - Math.pow(Math.abs(hipLocal.y - footLocal.y), 2))) * 0.55),
+      stride: Math.min((upperLength + lowerLength) * 0.22, Math.sqrt(Math.max(0, Math.pow((upperLength + lowerLength) * 0.985, 2) - Math.pow(verticalReach, 2))) * 0.55),
       lift: lowerLength * 0.28,
       stanceAnchor: null,
       wasStance: false
@@ -155,7 +181,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     const isLeft = side === 'left';
     const stance = isLeft ? phase01 < 0.5 : phase01 >= 0.5;
     const forwardOffset = isLeft ? -leg.stride / 2 : leg.stride / 2;
-    const forward = FORWARD.clone();
+    const forward = forwardAxis.clone();
     const stanceLocal = leg.footLocal.clone().addScaledVector(forward, forwardOffset);
 
     if (stance) {
@@ -174,7 +200,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     const endOffset = -startOffset;
     const offset = THREE.MathUtils.lerp(startOffset, endOffset, progress);
     const targetLocal = leg.footLocal.clone().addScaledVector(forward, offset);
-    targetLocal.y += Math.sin(Math.PI * progress) * leg.lift;
+    targetLocal.addScaledVector(upAxis, Math.sin(Math.PI * progress) * leg.lift);
     root.updateMatrixWorld(true);
     return root.localToWorld(targetLocal);
   }
@@ -211,6 +237,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     enabled,
     missing,
     get targetCount() { return targets.length + Object.keys(legData).length * 2; },
+    get axes() { return { forward: forwardAxis.clone(), up: upAxis.clone(), right: rightAxis.clone() }; },
     apply,
     beginFrame: removePrevious,
     reset: () => { removePrevious(); clearStanceAnchors(); }
