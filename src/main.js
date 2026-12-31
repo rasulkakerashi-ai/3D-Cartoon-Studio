@@ -1282,7 +1282,7 @@ function animate() {
       updateTimelineUI();
     } else {
       timelineTime = (timelineTime + delta) % timelineDuration;
-      if (keyframes.length) applyPoseAt(timelineTime);
+      if (keyframes.length && !scenarioPlaying) applyPoseAt(timelineTime);
       updateTimelineUI();
     }
   }
@@ -1310,7 +1310,7 @@ function animate() {
   const locomotionMoving = currentAction !== 'jump' && (['walk', 'run'].includes(currentAction) || locomotionDrive.phaseRate > 0.08);
   if (currentAction === 'idle' && locomotionDrive.phaseRate === 0 && walkCameraOffsetZ) resetWalkRootMotion();
   if (characterManager.isImported && isPlaying) {
-    const overlayWalking = locomotionMoving && !keyframes.length;
+    const overlayWalking = locomotionMoving && (!keyframes.length || scenarioPlaying);
     const importedWalkPose = solveWalkBodyPose(locomotionPhase, overlayWalking);
     const importedRunPose = solveRunDynamics(locomotionPhase);
     const importedRunWeight = locomotionDrive.runBlend;
@@ -1333,8 +1333,8 @@ function animate() {
     if (characterManager.object) characterManager.object.position.y = characterManager.basePosition.y + (jumpPose ? jumpPose.rootY : 0);
     if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
   }
-  if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
-  if (!characterManager.isImported && isPlaying && !keyframes.length) {
+  if (keyframes.length && isPlaying && !scenarioPlaying) applyPoseAt(timelineTime);
+  if (!characterManager.isImported && isPlaying && (!keyframes.length || scenarioPlaying)) {
     const walking = locomotionMoving;
     const runWeight = locomotionDrive.runBlend;
     const running = runWeight > 0.001;
