@@ -324,9 +324,13 @@ export function createImportedGaitRetargeter(mapping, root) {
         if (!leg) continue;
         const ankle = leg.foot.getWorldPosition(new THREE.Vector3());
         if (!leg.landingAnchor) {
-          leg.landingAnchor = ankle.clone().addScaledVector(upWorld, -(Number(pose.rootY) || 0));
+          // Derive contact from the calibrated rest-foot location, not the
+          // currently folded ankle. This prevents jump pose rotations from
+          // baking a transient knee/ankle offset into the planted target.
+          const calibratedFoot = root.localToWorld(leg.footLocal.clone());
+          leg.landingAnchor = calibratedFoot.addScaledVector(upWorld, -(Number(pose.rootY) || 0));
         }
-        const target = ankle.lerp(leg.landingAnchor, landingWeight);
+        const target = ankle.clone().lerp(leg.landingAnchor, landingWeight);
         if (solveTwoBoneIK(leg.upper, leg.lower, leg.foot, target, root, appliedDeltas, rightAxis, upAxis)) {
           applied += 2;
         }
@@ -346,6 +350,10 @@ export function createImportedGaitRetargeter(mapping, root) {
     apply,
     applyJump,
     beginFrame: removePrevious,
-    reset: () => { removePrevious(); clearStanceAnchors(); }
+    reset: () => {
+      removePrevious();
+      clearStanceAnchors();
+      for (const leg of Object.values(legData)) leg.landingAnchor = null;
+    }
   };
 }
