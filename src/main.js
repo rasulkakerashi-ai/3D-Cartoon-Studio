@@ -6,6 +6,7 @@ import { buildPhotoCharacter, renderPhotoFaceCrop } from './characters/PhotoChar
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose } from './animation/proceduralGait.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
+import { solveHeadExpression } from './animation/headExpression.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
@@ -177,6 +178,7 @@ function makeMilo() {
   const ears = [];
   const eyes = [];
   const brows = [];
+  const pupils = [];
   for (const side of [-1, 1]) {
     const ear = ellipsoid(head, 'Ear', fur, [side * 0.34, 0.76, -0.015], [0.15, 0.43, 0.125]);
     ears.push(ear);
@@ -187,7 +189,8 @@ function makeMilo() {
     eyes.push(eye);
     const brow = ellipsoid(head, 'Eyebrow', dark, [side * 0.22, 0.48, 0.43], [0.105, 0.025, 0.025]);
     brows.push(brow);
-    ellipsoid(head, 'Pupil', dark, [side * 0.22, 0.285, 0.468], [0.052, 0.076, 0.034]);
+    const pupil = ellipsoid(head, 'Pupil', dark, [side * 0.22, 0.285, 0.468], [0.052, 0.076, 0.034]);
+    pupils.push(pupil);
     ellipsoid(head, 'EyeSpark', 0xffffff, [side * 0.24, 0.32, 0.495], [0.019, 0.024, 0.012]);
     ellipsoid(head, 'Cheek', 0xf2b7a0, [side * 0.31, 0.045, 0.34], [0.105, 0.065, 0.035]);
   }
@@ -235,6 +238,7 @@ function makeMilo() {
   const tail = ellipsoid(characterRoot, 'Tail', cream, [0, 0.94, -0.37], [0.22, 0.22, 0.22]);
   animatedParts.eyes = eyes;
   animatedParts.brows = brows;
+  animatedParts.pupils = pupils;
   animatedParts.ears = ears;
   animatedParts.mouth = mouth;
   animatedParts.head = head;
@@ -1090,7 +1094,22 @@ function animate() {
     characterRoot.rotation.y = walking ? Math.sin(phase) * 0.035 : Math.sin(elapsed * 0.65) * 0.018;
     animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + breath * 0.012);
     animatedParts.body.rotation.z = walking ? Math.sin(phase * 2) * 0.022 : 0;
-    animatedParts.head.rotation.z = isPlaying ? Math.sin(elapsed * (walking ? 3.6 : 0.8)) * (walking ? 0.018 : 0.025) : 0;
+    const headPose = solveHeadExpression(elapsed, walking, phase);
+    animatedParts.head.rotation.x = headPose.pitch;
+    animatedParts.head.rotation.y = headPose.yaw;
+    animatedParts.head.rotation.z = headPose.roll;
+    animatedParts.eyes.forEach(eye => {
+      eye.scale.y = eye.userData.openScaleY ??= eye.scale.y;
+      eye.scale.y = eye.userData.openScaleY * (1 - headPose.blink * 0.92);
+    });
+    animatedParts.pupils?.forEach(pupil => {
+      pupil.position.x = (pupil.userData.baseX ??= pupil.position.x) + headPose.gazeX;
+      pupil.position.y = (pupil.userData.baseY ??= pupil.position.y) + headPose.gazeY;
+    });
+    animatedParts.brows?.forEach((brow, index) => {
+      const side = index === 0 ? -1 : 1;
+      brow.rotation.z = side * (0.012 + headPose.blink * 0.025);
+    });
     if (animatedParts.tail) animatedParts.tail.rotation.x = walking ? Math.sin(phase * 2) * 0.16 : Math.sin(elapsed * 1.7) * 0.08;
 
     animatedParts.legs.forEach((leg, index) => {
