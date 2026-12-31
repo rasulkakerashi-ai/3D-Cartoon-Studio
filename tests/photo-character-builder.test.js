@@ -77,3 +77,15 @@ test('photo builder rejects unsupported image MIME types before decoding', async
     /PNG, JPG or WebP/
   );
 });
+
+
+test('photo crop preview falls back when canvas roundRect is unavailable', () => {
+  let drew = false;
+  const context = {
+    clearRect() {}, save() {}, beginPath() {}, rect() {}, clip() {},
+    drawImage() { drew = true; }, restore() {}
+  };
+  const canvas = { width: 128, height: 128, getContext: () => context };
+  renderPhotoFaceCrop({ width: 400, height: 600 }, canvas);
+  assert.equal(drew, true);
+});
