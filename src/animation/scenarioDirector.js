@@ -65,19 +65,24 @@ function parseLine(line, index, duration) {
   const explicitActor = parts.length >= 3 && ACTIONS.some(action => action.words.some(word => normalize(parts[1]).startsWith(normalize(word)))) ? parts[0] : '';
   let actionText = explicitActor ? parts[1] : (parts.length > 1 ? parts[0] : body);
   let dialogueText = explicitActor ? parts.slice(2).join(' | ') : (parts.length > 1 ? parts.slice(1).join(' | ') : '');
+  let descriptionText = '';
   let speaker = '';
-  const speakerMatch = dialogueText.match(/^([^:：]{1,32})[:：]\s*(.*)$/);
+  const speakerMatch = dialogueText.match(/^([^:：]{1,32})[:：]\\s*(.*)$/);
   if (speakerMatch) {
     speaker = clean(speakerMatch[1]);
     dialogueText = clean(speakerMatch[2]);
   } else {
-    const inlineSpeaker = actionText.match(/^([^:：]{1,32})[:：]\s*(.*)$/);
-    if (inlineSpeaker && !/^\d/.test(inlineSpeaker[1])) {
+    const inlineSpeaker = actionText.match(/^([^:：]{1,32})[:：]\\s*(.*)$/);
+    if (inlineSpeaker && !/^\\d/.test(inlineSpeaker[1])) {
       speaker = clean(inlineSpeaker[1]);
       actionText = clean(inlineSpeaker[2]);
     }
   }
   const action = detectAction(actionText);
+  if (explicitActor && dialogueText && !speaker && action !== 'talk') {
+    descriptionText = dialogueText;
+    dialogueText = '';
+  }
   const emotion = detectEmotion([actionText, dialogueText].join(' '));
   if (!dialogueText && action === 'talk') {
     dialogueText = actionText.replace(/^(talk|talking|speak|speaks|حرف بزن|صحبت کن)\s*/i, '').trim();
@@ -92,7 +97,7 @@ function parseLine(line, index, duration) {
   const stageDirection = target
     ? (['walk', 'run', 'enter'].includes(action) ? 'approach' : (['wave', 'talk', 'look'].includes(action) ? 'face-and-address' : 'perform-for'))
     : 'solo';
-  return { index, start, end, action, emotion, actor, target, stageDirection, speaker, dialogue: dialogueText, description: actionText || raw, source: raw };
+  return { index, start, end, action, emotion, actor, target, stageDirection, speaker, dialogue: dialogueText, description: descriptionText || actionText || raw, source: raw };
 }
 
 export function parseScenario(source, duration = 10) {
