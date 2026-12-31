@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
-import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from '../src/animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, evaluateScenarioCamera } from '../src/animation/scenarioCameraDirector.js';
 
@@ -137,6 +137,30 @@ test('scenario actor runtime creates independent character rigs and applies sepa
   assert.ok(Math.abs(actors[1].nodes[0].rotation.x) < 1e-10);
   disposeScenarioActorInstances(scene, actors);
   assert.equal(scene.children.length, 0);
+});
+
+test('imported GLB clips drive their named joints on the scenario timeline', () => {
+  const scene = new THREE.Scene();
+  const source = new THREE.Group();
+  const head = new THREE.Object3D();
+  head.name = 'Head_Rig';
+  source.add(head);
+  source.animations = [new THREE.AnimationClip('wave', 1, [
+    new THREE.NumberKeyframeTrack('Head_Rig.rotation[x]', [0, 1], [0, 1])
+  ])];
+  const [instance] = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Milo'] });
+  assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.5, 0), true);
+  assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.5) < 1e-5);
+  assert.ok(instance.clipDrivenNodes.has(instance.nodes[0]));
+  const frames = [
+    { time: 0, pose: { [instance.nodes[0].uuid]: [2, 0, 0] }, root: { position: [0, 0, 0], yaw: 0 } },
+    { time: 1, pose: { [instance.nodes[0].uuid]: [2, 0, 0] }, root: { position: [0, 0, 0], yaw: 0 } }
+  ];
+  applyScenarioActorTrack(instance, frames, 0.5);
+  assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.5) < 1e-5);
+  assert.equal(applyScenarioActorAnimation(instance, 'run', 0.5, 0), false);
+  assert.equal(instance.clipDrivenNodes.size, 0);
+  disposeScenarioActorInstances(scene, [instance]);
 });
 
 test('scenario roles can use different source character assets', () => {
