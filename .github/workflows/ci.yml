@@ -34,6 +34,8 @@ jobs:
         run: npm run test:locomotion
       - name: Test smooth locomotion transitions
         run: npm run test:locomotion-drive
+      - name: Test screenplay-to-animation director
+        run: npm run test:scenario
       - name: Test upper-body gait solver
         run: npm run test:upper-body-gait
       - name: Test head expression solver
