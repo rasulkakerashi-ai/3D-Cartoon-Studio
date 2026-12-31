@@ -426,3 +426,31 @@ test('full AI photo reconstruction stays safely disabled until the local bridge 
   await expect(page.locator('#ai3d-bridge-status')).toContainText('AI bridge offline');
   await expect(page.locator('#ai3d-download')).toBeDisabled();
 });
+
+
+test('human photo characters use human anatomy with no animal muzzle or tail', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const { buildPhotoCharacter } = await import('/src/characters/PhotoCharacterBuilder.js');
+    const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC'), c => c.charCodeAt(0));
+    const file = new File([bytes], 'portrait.png', { type: 'image/png' });
+    const human = await buildPhotoCharacter({ file, kind: 'human', style: 'toon' });
+    const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });
+    return {
+      humanTail: Boolean(human.root.getObjectByName('Tail')),
+      humanMuzzle: Boolean(human.root.getObjectByName('Muzzle')),
+      humanNoseBridge: Boolean(human.root.getObjectByName('Nose_Bridge')),
+      humanRigCount: human.rig.length,
+      animalTail: Boolean(animal.root.getObjectByName('Tail')),
+      animalMuzzle: Boolean(animal.root.getObjectByName('Muzzle')),
+      faceCrop: human.root.userData.photoCharacter.faceCrop
+    };
+  });
+  expect(result.humanTail).toBe(false);
+  expect(result.humanMuzzle).toBe(false);
+  expect(result.humanNoseBridge).toBe(true);
+  expect(result.humanRigCount).toBe(11);
+  expect(result.animalTail).toBe(true);
+  expect(result.animalMuzzle).toBe(true);
+  expect(result.faceCrop).toBe('upper-center portrait crop');
+});
