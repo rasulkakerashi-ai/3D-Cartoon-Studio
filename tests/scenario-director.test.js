@@ -36,6 +36,19 @@ test('accepts timestamped beats and creates full-body keyframes', () => {
   assert.equal(walkEnd.root.position[2], talkStart.root.position[2]);
 });
 
+test('dialogue beats add restrained alternating arm gestures', () => {
+  const nodes = ['Head_Rig', 'Torso_Rig', 'Left_Shoulder', 'Right_Shoulder', 'Left_Elbow', 'Right_Elbow']
+    .map((name, i) => ({ name, uuid: String(i) }));
+  const base = Object.fromEntries(nodes.map(node => [node.uuid, [0, 0, 0]]));
+  const scenario = parseScenario('0-4 | talk | Milo: Let me explain this.', 4);
+  const frames = compileScenario(scenario, nodes, base, { position: [0, 0, 0], yaw: 0 });
+  const gesture = frames.find(frame => Math.abs(frame.time - 0.5) < 0.001);
+  assert.ok(gesture.pose['2'][2] > 0.15, 'left shoulder opens during its emphasis beat');
+  assert.ok(gesture.pose['4'][0] < -0.15, 'left elbow bends to support the gesture');
+  assert.ok(gesture.pose['3'][2] < 0, 'right shoulder stays in a softer counter-pose');
+  assert.equal(gesture.root.position[2], 0, 'speaking gestures do not move the character root');
+});
+
 test('rejects empty scripts and missing characters', () => {
   assert.throws(() => parseScenario('  '), /Write a short scene/);
   const scenario = parseScenario('0-10 | walk');
