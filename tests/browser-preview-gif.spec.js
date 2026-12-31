@@ -8,6 +8,10 @@ test('records a real browser preview GIF of a human photo-generated character an
   await page.setViewportSize({ width: 1100, height: 720 });
   await page.goto('/');
   await expect(page.locator('#viewport canvas')).toBeVisible();
+  // The demo's independent torso pivot must be editable before switching to a photo-built rig.
+  await expect(page.locator('[data-joint]').filter({ hasText: 'Torso_Rig' })).toBeVisible();
+  await page.locator('[data-joint]').filter({ hasText: 'Torso_Rig' }).click();
+  await expect(page.locator('#joint-name')).toHaveText('Torso_Rig');
   const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'preview-portrait.png', mimeType: 'image/png', buffer: portrait });
   await page.locator('#photo-character-kind').selectOption('human');

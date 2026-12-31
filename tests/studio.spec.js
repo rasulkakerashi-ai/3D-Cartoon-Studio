@@ -117,7 +117,7 @@ test('facial expression presets update Milo in the live viewport', async ({ page
 test('rig hierarchy exposes selectable joints and editable rotation controls', async ({ page }) => {
   await page.goto('/');
   const tree = page.locator('#rig-tree');
-  await expect(tree.locator('[role="treeitem"]')).toHaveCount(11);
+  await expect(tree.locator('[role="treeitem"]')).toHaveCount(12);
   await page.locator('[data-joint]').filter({ hasText: 'Left_Elbow' }).click();
   await expect(page.locator('#joint-name')).toHaveText('Left_Elbow');
   await page.locator('#joint-x').evaluate(input => { input.value = '32'; input.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -177,7 +177,7 @@ test('project save and reopen preserve keyframes and editor settings', async ({ 
   const saved = JSON.parse(await fs.readFile(filePath, 'utf8'));
   expect(saved.format).toBe('3d-cartoon-studio-project');
   expect(saved.keyframes).toHaveLength(1);
-  expect(saved.keyframes[0].pose).toHaveLength(11);
+  expect(saved.keyframes[0].pose).toHaveLength(12);
   await page.locator('#joint-x').evaluate(input => { input.value = '-20'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.locator('#project-file').setInputFiles({ name: 'roundtrip.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) });
   await expect(page.locator('#keyframe-count')).toHaveText('1 key');
