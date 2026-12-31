@@ -406,16 +406,27 @@ photoAiGenerateButton.addEventListener('click', async () => {
   try {
     let providerFile = file;
     if (file.type === 'image/webp') {
-      const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const context = canvas.getContext('2d');
-      context.drawImage(bitmap, 0, 0);
-      bitmap.close?.();
-      const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      if (!pngBlob) throw new Error('Could not convert WebP to PNG for the 3D provider.');
-      providerFile = new File([pngBlob], file.name.replace(/\\.webp$/i, '.png'), { type: 'image/png' });
+      const bitmap = typeof createImageBitmap === 'function'
+        ? await createImageBitmap(file)
+        : await new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error('Could not decode the WebP photo.'));
+            image.src = URL.createObjectURL(file);
+          });
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('This browser cannot convert WebP photos.');
+        context.drawImage(bitmap, 0, 0);
+        const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!pngBlob) throw new Error('Could not convert WebP to PNG for the 3D provider.');
+        providerFile = new File([pngBlob], file.name.replace(/\.webp$/i, '.png'), { type: 'image/png' });
+      } finally {
+        bitmap.close?.();
+      }
     }
     const form = new FormData();
     form.append('image', providerFile, providerFile.name);
