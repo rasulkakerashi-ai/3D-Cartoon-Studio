@@ -431,7 +431,7 @@ test('full AI photo reconstruction stays safely disabled until the local bridge 
 test('human photo characters use human anatomy with no animal muzzle or tail', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async () => {
-    const { buildPhotoCharacter } = await import('/src/characters/PhotoCharacterBuilder.js');
+    const { buildPhotoCharacter } = await import('/3D-Cartoon-Studio/src/characters/PhotoCharacterBuilder.js');
     const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC'), c => c.charCodeAt(0));
     const file = new File([bytes], 'portrait.png', { type: 'image/png' });
     const human = await buildPhotoCharacter({ file, kind: 'human', style: 'toon' });
