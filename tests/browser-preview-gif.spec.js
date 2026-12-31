@@ -3,15 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-test('records a real browser preview GIF of a photo-generated character and its rig', async ({ page }) => {
+test('records a real browser preview GIF of a human photo-generated character and its rig', async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1100, height: 720 });
   await page.goto('/');
   await expect(page.locator('#viewport canvas')).toBeVisible();
   const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'preview-portrait.png', mimeType: 'image/png', buffer: portrait });
-  await page.locator('#photo-character-kind').selectOption('animal');
-  await page.locator('#photo-character-style').selectOption('chibi');
+  await page.locator('#photo-character-kind').selectOption('human');
+  await page.locator('#photo-character-style').selectOption('toon');
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   await page.locator('#play-toggle').click();
