@@ -1074,7 +1074,9 @@ function applyPoseAt(time) {
       time,
       beat?.start || 0,
       previousBeat?.action || null,
-      previousBeat?.start || 0
+      previousBeat?.start || 0,
+      0.32,
+      previousBeat?.end ?? null
     );
     if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
     applyScenarioActorFace(instance, beat?.emotion || 'neutral', Boolean(ownBeat?.dialogue), time);
