@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
 
 test('parses Persian and English scene beats with inferred actions and dialogue', () => {
   const scene = parseScenario('0-3 | walk | Narrator: Milo enters the room\n3-6 | wave | Milo: Hello!\n6-10 | jump');
@@ -80,4 +82,33 @@ test('compiles separate actor tracks and gives addressed characters reaction bea
 test('scenario actor placement rejects unknown roles and invalid spacing', () => {
   assert.throws(() => getScenarioActorPlacement(['Milo'], 'Nina'), /not part/);
   assert.throws(() => getScenarioActorPlacement(['Milo'], 'Milo', 0), /positive/);
+});
+
+
+test('scenario actor runtime creates independent character rigs and applies separate tracks', () => {
+  const scene = new THREE.Scene();
+  const source = new THREE.Group();
+  source.name = 'Source';
+  const joint = new THREE.Group();
+  joint.name = 'Head_Rig';
+  source.add(joint);
+  const actors = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Milo', 'Nina'] });
+  assert.equal(actors.length, 2);
+  assert.equal(scene.children.length, 2);
+  assert.notEqual(actors[0].root, actors[1].root);
+  assert.notEqual(actors[0].nodes[0], actors[1].nodes[0]);
+  assert.notEqual(actors[0].nodes[0].uuid, actors[1].nodes[0].uuid);
+  assert.ok(actors[0].root.position.x < 0);
+  assert.ok(actors[1].root.position.x > 0);
+  const first = actors[0];
+  const frames = [
+    { time: 0, pose: { [first.nodes[0].uuid]: [0, 0, 0] }, root: { position: [0, 0, 0], yaw: 0 }, interpolation: 'linear' },
+    { time: 2, pose: { [first.nodes[0].uuid]: [1, 0, 0] }, root: { position: [0, 0, 2], yaw: 0.5 }, interpolation: 'linear' }
+  ];
+  assert.equal(applyScenarioActorTrack(first, frames, 1), true);
+  assert.ok(Math.abs(first.nodes[0].rotation.x - 0.5) < 1e-8);
+  assert.ok(Math.abs(first.root.position.z - 1) < 1e-8);
+  assert.equal(actors[1].nodes[0].rotation.x, 0);
+  disposeScenarioActorInstances(scene, actors);
+  assert.equal(scene.children.length, 0);
 });
