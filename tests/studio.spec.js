@@ -380,8 +380,8 @@ test('scenario director assigns a distinct GLB model to an individual character 
   await expect(page.locator('.scenario-actor-row').nth(1).locator('small')).toContainText('Custom model ready');
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#scenario-summary')).toContainText('2 roles (Milo, Nina)');
-  await expect(page.locator('#scenario-summary')).toContainText('2 independent characters');
-  await expect(page.locator('#scenario-summary')).toContainText('1 custom role models');
+  await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
+  await expect(page.locator('#scenario-summary')).toContainText('1 custom role model ·');
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
 });
 
