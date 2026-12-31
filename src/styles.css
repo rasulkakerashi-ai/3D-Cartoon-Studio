@@ -85,3 +85,12 @@
 .ai3d-generate-button:disabled,.ai3d-download-button:disabled{opacity:.42;cursor:not-allowed}
 .ai3d-doc-link{color:#b7a9ef;font-size:8px;text-decoration:none}
 .ai3d-doc-link:hover{text-decoration:underline}
+
+.photo-framing-controls{display:grid;gap:7px;padding:9px;border:1px solid #3b3852;border-radius:6px;background:#191c29}
+.photo-framing-controls[hidden]{display:none}
+.photo-framing-title{display:flex;justify-content:space-between;gap:8px;color:#c9c1e8;font-size:8px;font-weight:700;letter-spacing:.8px}
+.photo-framing-title small{color:#858ba0;font-size:7px;font-weight:400;letter-spacing:0}
+.photo-framing-controls label{display:grid;grid-template-columns:66px 1fr 34px;align-items:center;gap:7px;color:#aab1c4;font-size:8px}
+.photo-framing-controls input{width:100%;accent-color:#a78bfa}
+.photo-framing-controls output{text-align:right;color:#ded6fa;font-size:8px;font-variant-numeric:tabular-nums}
+.photo-framing-controls button{justify-self:end;padding:5px 8px;border:1px solid #49445f;border-radius:5px;background:#28263a;color:#c9c1e8;font-size:8px;cursor:pointer}
