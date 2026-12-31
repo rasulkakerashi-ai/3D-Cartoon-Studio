@@ -201,6 +201,22 @@ export function applyScenarioActorAnimation(
   return true;
 }
 
+/**
+ * Deterministic blink envelope derived from absolute timeline time and actor
+ * identity. This keeps preview playback and timeline scrubbing in sync.
+ */
+export function sampleActorBlink(time = 0, actor = '') {
+  const safeTime = Math.max(0, Number.isFinite(Number(time)) ? Number(time) : 0);
+  let hash = 0;
+  for (const character of String(actor)) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  const period = 3.15 + (hash % 1000) / 1000 * 0.9;
+  const offset = (hash % 997) / 997 * period;
+  const phase = (safeTime + offset) % period;
+  const duration = 0.17;
+  if (phase >= duration) return 0;
+  return Math.sin(Math.PI * phase / duration) ** 2;
+}
+
 const ACTOR_EXPRESSIONS = {
   neutral: { mouth: [1, 1, 1], eyeY: 1, brow: 0, headTilt: 0 },
   happy: { mouth: [1.18, 1.65, 1.12], eyeY: 0.9, brow: -0.09, headTilt: -0.035 },
@@ -232,9 +248,10 @@ export function applyScenarioActorFace(instance, emotion = 'neutral', speaking =
   instance.face.eyes.forEach(eye => {
     if (driven.has(eye)) return;
     eye.userData.baseScale ??= eye.scale.toArray();
+    const blink = sampleActorBlink(time, instance.actor);
     eye.scale.set(
       eye.userData.baseScale[0],
-      eye.userData.baseScale[1] * expression.eyeY,
+      eye.userData.baseScale[1] * expression.eyeY * (1 - 0.94 * blink),
       eye.userData.baseScale[2]
     );
   });

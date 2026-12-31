@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
-import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances, sampleActorBlink } from '../src/animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from '../src/animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, evaluateScenarioCamera } from '../src/animation/scenarioCameraDirector.js';
 
@@ -234,6 +234,23 @@ test('actor facial acting follows absolute timeline time and never overwrites cl
   assert.ok(instance.face.eyes[0].scale.y < 1, 'happy expression narrows the eyes slightly');
   assert.notEqual(instance.face.brows[0].rotation.z, 0, 'expression moves brows');
   assert.notEqual(instance.face.head.rotation.z, 0, 'expression adds a restrained head tilt');
+
+  const blinkPeriod = 3.15 + (() => {
+    let hash = 0;
+    for (const character of 'Nina') hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+    return (hash % 1000) / 1000 * 0.9;
+  })();
+  let blinkOffsetHash = 0;
+  for (const character of 'Nina') blinkOffsetHash = (blinkOffsetHash * 31 + character.charCodeAt(0)) >>> 0;
+  const blinkOffset = (blinkOffsetHash % 997) / 997 * blinkPeriod;
+  const blinkTime = blinkPeriod - blinkOffset + 0.085;
+  assert.ok(sampleActorBlink(blinkTime, 'Nina') > 0.99, 'blink reaches a full close at its deterministic peak');
+  assert.equal(sampleActorBlink(blinkTime, 'Nina'), sampleActorBlink(blinkTime, 'Nina'), 'same timeline time gives same blink');
+  assert.notEqual(sampleActorBlink(blinkTime, 'Nina'), sampleActorBlink(blinkTime, 'Milo'), 'actors receive staggered blink timing');
+  applyScenarioActorFace(instance, 'neutral', false, blinkTime);
+  assert.ok(instance.face.eyes[0].scale.y < 0.1, 'eyes close briefly at the blink peak');
+  applyScenarioActorFace(instance, 'neutral', false, blinkTime + 0.3);
+  assert.equal(instance.face.eyes[0].scale.y, 1, 'eyes reopen after the blink');
 
   assert.equal(applyScenarioActorAnimation(instance, 'run', 0.5, 0), false);
   applyScenarioActorFace(instance, 'sad', true, 0.5);
