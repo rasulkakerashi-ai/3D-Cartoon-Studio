@@ -91,6 +91,7 @@ function disposeScenarioActorAsset(root) {
 function pruneScenarioActorAssets(actorNames) {
   const active = new Set(actorNames);
   const removed = [...scenarioActorAssets.keys()].filter(actor => !active.has(actor));
+  if (removed.length) clearScenarioActors();
   for (const actor of removed) {
     disposeScenarioActorAsset(scenarioActorAssets.get(actor));
     scenarioActorAssets.delete(actor);
