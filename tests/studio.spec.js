@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('scenario director converts a timed script into timeline poses and dialogue captions', async ({ page }) => {
   await page.goto('/');
   await page.locator('#play-toggle').click();
-  await page.locator('#scenario-script').fill('0-3 | walk | Narrator: Milo enters the room\\n3-7 | wave | Milo: Hello there!\\n7-10 | jump');
+  await page.locator('#scenario-script').fill('0-3 | walk | Narrator: Milo enters the room\n3-7 | wave | Milo: Hello there!\n7-10 | jump');
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#keyframe-count')).toContainText('keys');
   await expect(page.locator('#scenario-summary')).toContainText('3 scene beats');
