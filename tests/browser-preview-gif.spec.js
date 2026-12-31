@@ -12,6 +12,18 @@ test('records a real browser preview GIF of a human photo-generated character an
   await expect(page.locator('[data-joint]').filter({ hasText: 'Torso_Rig' })).toBeVisible();
   await page.locator('[data-joint]').filter({ hasText: 'Torso_Rig' }).click();
   await expect(page.locator('#joint-name')).toHaveText('Torso_Rig');
+  await expect(page.locator('[data-joint]').filter({ hasText: 'Left_Toe' })).toBeVisible();
+  await page.locator('[data-action="walk"]').click();
+  for (let frame = 0; frame < 20; frame += 1) {
+    await page.waitForTimeout(100);
+    fs.writeFileSync(path.join(outputDir, `milo-frame-${String(frame).padStart(2, '0')}.png`), await page.screenshot({ type: 'png' }));
+  }
+  const miloFrames = path.join(outputDir, 'milo-frame-%02d.png');
+  const miloPalette = path.join(outputDir, 'milo-palette.png');
+  const miloGif = path.join(outputDir, 'studio-preview.gif');
+  execFileSync('ffmpeg', ['-y', '-framerate', '10', '-i', miloFrames, '-vf', 'palettegen=stats_mode=diff', miloPalette]);
+  execFileSync('ffmpeg', ['-y', '-framerate', '10', '-i', miloFrames, '-i', miloPalette, '-lavfi', 'paletteuse=dither=bayer:bayer_scale=3', '-loop', '0', miloGif]);
+  expect(fs.statSync(miloGif).size).toBeGreaterThan(10000);
   const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'preview-portrait.png', mimeType: 'image/png', buffer: portrait });
   await page.locator('#photo-character-kind').selectOption('human');
@@ -51,7 +63,7 @@ test('records a real browser preview GIF of a human photo-generated character an
 
   const frames = path.join(outputDir, 'frame-%02d.png');
   const palette = path.join(outputDir, 'palette.png');
-  const gif = path.join(outputDir, 'studio-preview.gif');
+  const gif = path.join(outputDir, 'photo-character-preview.gif');
   execFileSync('ffmpeg', ['-y', '-framerate', '10', '-i', frames, '-vf', 'palettegen=stats_mode=diff', palette]);
   execFileSync('ffmpeg', ['-y', '-framerate', '10', '-i', frames, '-i', palette, '-lavfi', 'paletteuse=dither=bayer:bayer_scale=3', '-loop', '0', gif]);
   expect(fs.statSync(gif).size).toBeGreaterThan(10000);
