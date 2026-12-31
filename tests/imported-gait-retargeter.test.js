@@ -206,3 +206,47 @@ test('keeps IK stable for nearly straight imported legs', () => {
     assert.ok(Number.isFinite(lower.quaternion.x + lower.quaternion.y + lower.quaternion.z + lower.quaternion.w));
   }
 });
+
+
+test('keeps imported foot grounding stable across rotated and uniformly scaled roots', () => {
+  const cases = [
+    { axis: new THREE.Vector3(0, 1, 0), angle: Math.PI / 3, scale: 0.65 },
+    { axis: new THREE.Vector3(1, 0, 0), angle: -Math.PI / 4, scale: 1.7 },
+    { axis: new THREE.Vector3(1, 2, 3).normalize(), angle: Math.PI * 0.72, scale: 1.0 }
+  ];
+
+  for (const { axis, angle, scale } of cases) {
+    const root = makeHumanoid();
+    root.position.set(1.3, -0.4, 2.1);
+    root.quaternion.setFromAxisAngle(axis, angle);
+    root.scale.setScalar(scale);
+    root.updateMatrixWorld(true);
+
+    const mapping = analyzeHumanoidSkeleton(root);
+    const retargeter = createImportedGaitRetargeter(mapping, root);
+    assert.equal(retargeter.enabled, true);
+
+    const foot = mapping.bones.leftFoot;
+    const toe = mapping.bones.leftToe;
+    const base = foot.quaternion.clone();
+    assert.doesNotThrow(() => retargeter.apply(Math.PI * 0.5, true));
+    root.updateMatrixWorld(true);
+
+    const footPosition = foot.getWorldPosition(new THREE.Vector3());
+    const toePosition = toe.getWorldPosition(new THREE.Vector3());
+    const toeDirection = toePosition.sub(footPosition).normalize();
+    const upWorld = retargeter.axes.up
+      .applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()))
+      .normalize();
+    assert.ok(
+      Math.abs(toeDirection.dot(upWorld)) < 1e-5,
+      `toe should stay in transformed ground plane (scale=${scale}, angle=${angle})`
+    );
+
+    retargeter.reset();
+    assert.ok(
+      1 - Math.abs(foot.quaternion.dot(base)) < 1e-7,
+      'transformed-root reset should restore the original foot rotation'
+    );
+  }
+});
