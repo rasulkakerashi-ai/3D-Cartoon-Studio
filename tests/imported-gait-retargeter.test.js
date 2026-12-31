@@ -163,6 +163,24 @@ test('calibrates a humanoid whose local up axis is not world Y', () => {
 });
 
 
+test('aligns imported toe direction to the calibrated ground plane and resets cleanly', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const foot = mapping.bones.leftFoot;
+  const toe = mapping.bones.leftToe;
+  const base = foot.quaternion.clone();
+  retargeter.apply(Math.PI * 0.5, true);
+  root.updateMatrixWorld(true);
+  const footPosition = foot.getWorldPosition(new THREE.Vector3());
+  const toePosition = toe.getWorldPosition(new THREE.Vector3());
+  const toeDirection = toePosition.sub(footPosition).normalize();
+  const upWorld = retargeter.axes.up.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  assert.ok(Math.abs(toeDirection.dot(upWorld)) < 1e-5, 'toe direction should lie in the ground plane');
+  retargeter.reset();
+  assert.ok(1 - Math.abs(foot.quaternion.dot(base)) < 1e-7, 'reset should restore the original foot rotation');
+});
+
 test('keeps IK stable for nearly straight imported legs', () => {
   const root = makeHumanoid();
   for (const side of ['Left', 'Right']) {
