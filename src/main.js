@@ -26,7 +26,7 @@ const characterManager = createCharacterManager({
   scene,
   proceduralRoot: characterRoot,
   setStatus: message => setStatus(message),
-  onCharacterLoaded: ({ fileName, boneCount, clipCount }) => {
+  onCharacterLoaded: ({ fileName, boneCount, clipCount, mappingSummary }) => {
     history.clear();
     updateHistoryControls();
     keyframes = [];
