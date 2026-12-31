@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from '../src/animation/scenarioActorAssetLoader.js';
+import { compileScenarioCameraShots, evaluateScenarioCamera } from '../src/animation/scenarioCameraDirector.js';
 
 test('parses Persian and English scene beats with inferred actions and dialogue', () => {
   const scene = parseScenario('0-3 | walk | Narrator: Milo enters the room\n3-6 | wave | Milo: Hello!\n6-10 | jump');
@@ -80,6 +81,27 @@ test('compiles separate actor tracks and gives addressed characters reaction bea
   assert.equal(getScenarioActorPlacement(scenario.actors, 'Nina').position[0], 1.2);
   assert.ok(getScenarioActorPlacement(scenario.actors, 'Milo').yaw > 0);
   assert.ok(getScenarioActorPlacement(scenario.actors, 'Nina').yaw < 0);
+});
+
+test('scenario camera director creates wide, speaker and listener reaction shots with smooth scrubbing', () => {
+  const scenario = parseScenario([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join(String.fromCharCode(10)));
+  const shots = compileScenarioCameraShots(scenario, scenario.actors);
+  assert.ok(shots.some(item => item.type === 'wide' && item.subject === 'Milo+Nina'));
+  assert.ok(shots.some(item => item.type === 'speaker-close' && item.subject === 'Milo'));
+  assert.ok(shots.some(item => item.type === 'reaction' && item.subject === 'Nina'));
+  const speaker = evaluateScenarioCamera(shots, 3.8);
+  const listener = evaluateScenarioCamera(shots, 5.3);
+  assert.equal(speaker.type, 'speaker-close');
+  assert.equal(speaker.subject, 'Milo');
+  assert.equal(listener.type, 'reaction');
+  assert.equal(listener.subject, 'Nina');
+  assert.notDeepEqual(speaker.position, listener.position);
+  const halfway = evaluateScenarioCamera(shots, 4.4);
+  assert.ok(halfway.position.every(Number.isFinite));
 });
 
 test('scenario actor placement rejects unknown roles and invalid spacing', () => {
