@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { parseScenario, compileScenario, compileScenarioTracks, getScenarioActorPlacement } from '../src/animation/scenarioDirector.js';
-import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, applyScenarioActorGaze, disposeScenarioActorInstances } from '../src/animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from '../src/animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, evaluateScenarioCamera } from '../src/animation/scenarioCameraDirector.js';
 
@@ -243,6 +243,28 @@ test('actor facial acting follows absolute timeline time and never overwrites cl
   applyScenarioActorFace(instance, 'neutral', false, 0.5);
   assert.equal(instance.face.mouth.scale.y, 1, 'mouth returns to its neutral baseline when dialogue ends');
   disposeScenarioActorInstances(scene, [instance]);
+});
+
+test('dialogue actors turn their gaze toward the addressed character without overriding imported head clips', () => {
+  const scene = new THREE.Scene();
+  const source = new THREE.Group();
+  const head = new THREE.Object3D();
+  head.name = 'Head_Rig';
+  source.add(head);
+  const actors = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Milo', 'Nina'] });
+  const [speaker, listener] = actors;
+  listener.root.position.set(3, 0, 0);
+  assert.equal(applyScenarioActorGaze(speaker, listener, 0.85), true);
+  assert.ok(Math.abs(speaker.face.head.rotation.y) > 0.05, 'speaker turns toward listener');
+  const facingRotation = speaker.face.head.rotation.y;
+  assert.equal(applyScenarioActorGaze(speaker, listener, 0.85), true);
+  assert.equal(speaker.face.head.rotation.y, facingRotation, 'gaze is stable across repeated timeline updates');
+  speaker.clipDrivenNodes = new Set([speaker.face.head]);
+  const clipRotation = speaker.face.head.rotation.y;
+  assert.equal(applyScenarioActorGaze(speaker, listener, 1), false);
+  assert.equal(speaker.face.head.rotation.y, clipRotation, 'imported head animation retains ownership');
+  assert.equal(applyScenarioActorGaze(listener, null), false);
+  disposeScenarioActorInstances(scene, actors);
 });
 
 test('scenario roles can use different source character assets', () => {
