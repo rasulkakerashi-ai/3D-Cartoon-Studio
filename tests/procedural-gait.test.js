@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solveWalkLegPose } from '../src/animation/proceduralGait.js';
+import { solveWalkLegPose, getWalkRootAdvance, WALK_STRIDE_DISTANCE_PER_CYCLE } from '../src/animation/proceduralGait.js';
 
 test('walk gait returns finite, reachable joint rotations for human and animal leg proportions', () => {
   for (const [upper, lower] of [[0.34, 0.30], [0.36, 0.32]]) {
@@ -57,15 +57,31 @@ test('stance sole stays on the stage floor across the full supported bounce rang
 });
 
 
-test('planted foot keeps a fixed stride depth throughout stance', () => {
-  const stanceDepths = [];
-  for (let frame = 0; frame < 100; frame += 1) {
-    const phase = frame / 100 * Math.PI * 2;
-    const pose = solveWalkLegPose(phase, 0, 0.36, 0.32);
-    if (pose.planted) stanceDepths.push(pose.strideZ);
+test('planted foot remains locked in world space while the root advances', () => {
+  const cycleCount = 3;
+  const samplesPerCycle = 600;
+  for (const offset of [0, Math.PI]) {
+    let previous = null;
+    for (let frame = 0; frame <= cycleCount * samplesPerCycle; frame += 1) {
+      const globalCycle = frame / samplesPerCycle;
+      const phase = globalCycle * Math.PI * 2;
+      const pose = solveWalkLegPose(phase, offset, 0.36, 0.32);
+      const worldZ = globalCycle * WALK_STRIDE_DISTANCE_PER_CYCLE + pose.strideZ;
+      if (pose.planted && previous?.planted) {
+        assert.ok(Math.abs(worldZ - previous.worldZ) < 1e-9, `world foot drifted by ${worldZ - previous.worldZ}`);
+      }
+      previous = { planted: pose.planted, worldZ };
+    }
   }
-  assert.ok(stanceDepths.length > 10);
-  for (const depth of stanceDepths) assert.ok(Math.abs(depth + 0.17) < 1e-12);
+});
+
+test('root advance matches the stance foot local-space travel exactly', () => {
+  const duration = 0.37;
+  const phaseRate = 7.2;
+  const advance = getWalkRootAdvance(duration, phaseRate);
+  assert.ok(Math.abs(advance - duration * phaseRate / (Math.PI * 2) * (0.34 / 0.62)) < 1e-12);
+  assert.ok(advance > 0);
+  assert.throws(() => getWalkRootAdvance(-1), RangeError);
 });
 
 test('foot depth is continuous at the swing-to-stance boundary', () => {
