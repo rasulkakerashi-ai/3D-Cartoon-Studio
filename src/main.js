@@ -7,6 +7,7 @@ import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
+import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import './styles.css';
 
@@ -218,8 +219,8 @@ function makeMilo() {
     elbow.position.set(side * 0.07, -0.37, 0);
     shoulder.add(elbow);
     ellipsoid(elbow, 'Forearm', fur, [side * 0.02, -0.16, 0.015], [0.125, 0.22, 0.13]);
-    ellipsoid(elbow, 'Hand', cream, [side * 0.035, -0.34, 0.045], [0.14, 0.13, 0.14]);
-    arms.push({ shoulder, elbow });
+    const hand = ellipsoid(elbow, 'Hand', cream, [side * 0.035, -0.34, 0.045], [0.14, 0.13, 0.14]);
+    arms.push({ shoulder, elbow, hand });
 
     const hip = new THREE.Group();
     hip.name = side < 0 ? 'Left_Hip' : 'Right_Hip';
@@ -1160,9 +1161,10 @@ function animate() {
       animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + (walking ? bodyPose.compression : breath * 0.012));
     }
     const headPose = solveHeadExpression(elapsed, walking, phase);
+    const fullBodyCenter = solveFullBodyWalkPose(phase, walking, 1);
     animatedParts.head.rotation.x = headPose.pitch;
-    animatedParts.head.rotation.y = headPose.yaw;
-    animatedParts.head.rotation.z = headPose.roll;
+    animatedParts.head.rotation.y = headPose.yaw + fullBodyCenter.headCounterYaw;
+    animatedParts.head.rotation.z = headPose.roll + fullBodyCenter.headCounterRoll;
     animatedParts.eyes.forEach(eye => {
       eye.userData.openScaleY ??= eye.scale.y;
       const expressionEyeY = (expressions[currentExpression] || expressions.neutral).eyeY;
@@ -1176,15 +1178,27 @@ function animate() {
       const side = index === 0 ? -1 : 1;
       brow.rotation.z = side * (0.012 + headPose.blink * 0.025);
     });
-    if (animatedParts.tail) animatedParts.tail.rotation.x = walking ? Math.sin(phase * 2) * 0.16 : Math.sin(elapsed * 1.7) * 0.08;
+    if (animatedParts.tail) {
+      animatedParts.tail.rotation.x = walking ? Math.sin(phase * 2) * 0.16 : Math.sin(elapsed * 1.7) * 0.08;
+      animatedParts.tail.rotation.z = fullBodyCenter.tailSway;
+      animatedParts.tail.rotation.y = fullBodyCenter.tailLift;
+    }
 
     animatedParts.legs.forEach((leg, index) => {
       const offset = index === 0 ? 0 : Math.PI;
       const pose = solveWalkLegPose(phase, offset, leg.upperLength, leg.lowerLength, bodyPose.bob);
+      const fullBody = solveFullBodyWalkPose(phase, walking, index === 0 ? -1 : 1);
       leg.hip.rotation.x = walking ? pose.hip : 0;
+      leg.hip.rotation.y = fullBody.hipTwist;
+      leg.hip.rotation.z = fullBody.hipAbduction;
       leg.knee.rotation.x = walking ? pose.knee : 0;
+      leg.knee.rotation.y = fullBody.kneeTwist;
       leg.ankle.rotation.x = walking ? pose.ankle : 0;
-      if (leg.toe) leg.toe.rotation.x = walking ? pose.toe : 0;
+      leg.ankle.rotation.z = fullBody.ankleRoll;
+      if (leg.toe) {
+        leg.toe.rotation.x = walking ? pose.toe : 0;
+        leg.toe.rotation.z = fullBody.toeSplay;
+      }
     });
     animatedParts.arms.forEach((arm, index) => {
       const offset = index === 0 ? Math.PI : 0;
@@ -1194,6 +1208,11 @@ function animate() {
       arm.shoulder.rotation.y = walking ? bodyPose.yaw * 0.35 + pose.shoulderTwist : idleSway * 0.35;
       arm.shoulder.rotation.z = pose.shoulderZ;
       arm.elbow.rotation.x = pose.elbowX;
+      arm.elbow.rotation.z = fullBodyCenter.elbowOut * sideSign;
+      if (arm.hand) {
+        arm.hand.rotation.x = fullBodyCenter.wristFollow * sideSign;
+        arm.hand.rotation.z = -fullBodyCenter.wristFollow * 0.22;
+      }
     });
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
