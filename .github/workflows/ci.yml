@@ -48,6 +48,8 @@ jobs:
         run: npm run test:imported-gait
       - name: Test scenario-to-animation director
         run: npm run test:scenario
+      - name: Test dialogue visemes and long-form duration
+        run: npm run test:dialogue-viseme
       - name: Run browser interaction tests
         run: npm run test:e2e
       - name: Upload browser test report and real preview GIF

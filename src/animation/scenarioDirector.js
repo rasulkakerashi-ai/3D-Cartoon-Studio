@@ -49,6 +49,18 @@ function parseClock(value) {
   return match ? Number(match[1]) * 60 + Number(match[2]) + Number('0.' + (match[3] || '0')) : null;
 }
 
+/** Infer the timeline length from explicit screenplay time ranges. */
+export function inferScenarioDuration(source, fallback = 10) {
+  const text = String(source || '');
+  const range = /^\s*\[?(\d+(?::\d{1,2}(?:\.\d+)?)?)\s*(?:-|–|—|to)\s*(\d+(?::\d{1,2}(?:\.\d+)?)?)\]?/gim;
+  let maximum = 0;
+  for (const match of text.matchAll(range)) {
+    const end = parseClock(match[2]);
+    if (Number.isFinite(end)) maximum = Math.max(maximum, end);
+  }
+  return maximum > 0 ? Math.max(0.5, maximum) : Math.max(0.5, Number(fallback) || 10);
+}
+
 function parseLine(line, index, duration) {
   const raw = clean(line);
   if (!raw || raw.startsWith('#')) return null;

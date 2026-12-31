@@ -617,3 +617,20 @@ test('scenario panel reports named character roles and interaction cues', async 
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-count', '2');
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
 });
+
+test('scenario director expands the timeline for long-form minute-second scripts', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0:00-1:00 | Milo | walk | enters the forest',
+    '1:00-10:00 | Milo | talk | Milo: We have a long journey ahead of us.'
+  ].join('\n'));
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#timeline-scrubber')).toHaveAttribute('max', '600');
+  await expect(page.locator('#timeline-duration-label')).toHaveText('600.0 s');
+  await expect(page.locator('.timeline-ruler span').last()).toHaveText('10m');
+  await page.locator('#timeline-scrubber').evaluate(input => {
+    input.value = '300';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(page.locator('#scenario-caption')).toContainText('We have a long journey ahead');
+});
