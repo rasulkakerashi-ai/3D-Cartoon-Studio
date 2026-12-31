@@ -99,7 +99,7 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 - [ ] Render-quality and export pipeline improvements
 - [ ] Desktop launch packages for Windows and Linux
 
-Scenario-to-animation is intentionally out of scope for the current development phase.
+Scenario-to-animation is an active Studio feature. It parses timed beats, generates per-actor pose tracks, stages independent copies of the currently loaded character, and synchronizes dialogue captions with playback.
 
 ## Project boundary
 
@@ -108,4 +108,4 @@ This repository is independent. The separate OpenBone repository is not modified
 
 ### Character role and interaction planning
 
-Scenario scripts also accept an explicit actor field: `0-3 | Milo | walk | enters the room` and `3-6 | Nina | talk | Nina: Hello, Milo!`. Parsed beats retain actor, dialogue speaker, addressee, and a stage-direction cue (approach, face-and-address, or perform-for). The scenario object exposes a deduplicated actor roster and interaction list, and is saved with the project. This is role/staging metadata for directing; the current live rig preview still animates the loaded character only. Independent simultaneous multi-character rigs and spatial blocking are not yet implemented.
+Scenario scripts also accept an explicit actor field: `0-3 | Milo | walk | enters the room` and `3-6 | Nina | talk | Nina: Hello, Milo!`. Parsed beats retain actor, dialogue speaker, addressee, emotion, and a stage-direction cue. The live preview creates an independent clone of the loaded rig for each named role, compiles a separate pose timeline per actor, places the actors opposite one another, rotates their root motion along their facing directions, and applies role-specific facial expressions and simple dialogue mouth movement. Characters addressed by another actor receive a reaction/look beat. The project saves the parsed scenario data; re-import the same source character and regenerate the scenario to rebuild its actor instances after reopening. Current limits: every role is a clone of the same loaded character asset (different character assets per role are not yet assigned), dialogue mouth movement is a simple speech pulse rather than phoneme-accurate lip-sync, and automatic shot/camera choreography is still future work.
