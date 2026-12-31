@@ -13,8 +13,8 @@ test('walk gait returns finite, reachable joint rotations for human and animal l
   }
 });
 test('opposite legs alternate stance and swing', () => {
-  const left = solveWalkLegPose(0.2, 0, 0.34, 0.30);
-  const right = solveWalkLegPose(0.2, Math.PI, 0.34, 0.30);
+  const left = solveWalkLegPose(0.8, 0, 0.34, 0.30);
+  const right = solveWalkLegPose(0.8, Math.PI, 0.34, 0.30);
   assert.notEqual(left.planted, right.planted);
   assert.notEqual(left.strideZ, right.strideZ);
 });
