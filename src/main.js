@@ -9,6 +9,7 @@ import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
+import { parseScenario, compileScenario } from './animation/scenarioDirector.js';
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import './styles.css';
 
@@ -63,6 +64,8 @@ let keyframes = [];
 let autoKeyEnabled = false;
 let mediaRecorder = null;
 let recordedChunks = [];
+let activeScenario = null;
+let scenarioCaptionBeat = null;
 const history = createHistoryStack({ limit: 80 });
 let restoringHistory = false;
 
@@ -737,7 +740,8 @@ function saveProject() {
     expression: document.querySelector('[data-expression].active')?.dataset.expression || 'neutral',
     autoKeyEnabled,
     stage: stageController.getState(),
-    characterSource: document.querySelector('#model-source').textContent
+    characterSource: document.querySelector('#model-source').textContent,
+    scenario: activeScenario
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
   setStatus('Project saved · ' + keyframes.length + ' keyframes');
@@ -783,6 +787,9 @@ function loadProject(project) {
   }
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
   if (project.stage && typeof project.stage === 'object') stageController.applyState(project.stage);
+  activeScenario = project.scenario?.beats?.length ? project.scenario : null;
+  if (activeScenario) document.querySelector('#scenario-script').value = activeScenario.source || '';
+  scenarioCaptionBeat = null;
   autoKeyEnabled = Boolean(project.autoKeyEnabled);
   document.querySelector('#auto-key').checked = autoKeyEnabled;
   isPlaying = false;
@@ -953,6 +960,53 @@ document.querySelector('#auto-key').addEventListener('change', event => {
   setStatus(autoKeyEnabled ? 'Auto Key enabled · joint edits are recorded at the playhead' : 'Auto Key disabled');
 });
 addKeyframeButton.addEventListener('click', addKeyframe);
+function updateScenarioCaption(time) {
+  const caption = document.querySelector('#scenario-caption');
+  if (!caption || !activeScenario) { if (caption) caption.hidden = true; return; }
+  const beat = activeScenario.beats.find(item => time >= item.start && time <= item.end && item.dialogue);
+  if (!beat) { caption.hidden = true; scenarioCaptionBeat = null; return; }
+  if (scenarioCaptionBeat !== beat) {
+    caption.replaceChildren();
+    if (beat.speaker) {
+      const speaker = document.createElement('strong');
+      speaker.textContent = beat.speaker;
+      caption.append(speaker);
+    }
+    caption.append(document.createTextNode(beat.dialogue));
+    scenarioCaptionBeat = beat;
+  }
+  caption.hidden = false;
+}
+document.querySelector('#scenario-generate').addEventListener('click', () => {
+  const button = document.querySelector('#scenario-generate');
+  const summary = document.querySelector('#scenario-summary');
+  try {
+    const source = document.querySelector('#scenario-script').value;
+    const parsed = parseScenario(source, timelineDuration);
+    const nodes = rigNodes();
+    const frames = compileScenario(parsed, nodes, capturePose(), readRootTransform());
+    checkpointHistory();
+    activeScenario = parsed;
+    scenarioCaptionBeat = null;
+    keyframes = frames;
+    timelineTime = 0;
+    currentAction = 'idle';
+    elapsed = 0;
+    isPlaying = true;
+    document.querySelector('#play-toggle').textContent = 'Ⅱ';
+    renderKeyframeMarkers();
+    applyPoseAt(0);
+    updateTimelineUI();
+    summary.textContent = parsed.beats.length + ' scene beats · ' + frames.length + ' generated poses · dialogue captions synchronized';
+    setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses');
+  } catch (error) {
+    summary.textContent = error.message;
+    setStatus('Scenario generation failed: ' + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 deleteKeyframeButton.addEventListener('click', deleteKeyframe);
 document.querySelector('#interpolation-mode').addEventListener('change', event => {
   const frame = selectedKeyframe();
@@ -1147,6 +1201,7 @@ function animate() {
     if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
+  updateScenarioCaption(timelineTime);
   if (!characterManager.isImported && isPlaying && !keyframes.length) {
     const walking = currentAction === 'walk' || currentAction === 'run';
     const running = currentAction === 'run';
