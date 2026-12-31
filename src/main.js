@@ -1299,7 +1299,11 @@ function animate() {
     const mouth = instance.face?.mouth;
     if (!mouth) return;
     mouth.userData.baseScale ??= mouth.scale.toArray();
-    const expression = expressions.neutral;
+    const faceBeat = activeScenario?.beats.find(item =>
+      timelineTime >= item.start && timelineTime <= item.end &&
+      (item.actor === instance.actor || item.target === instance.actor)
+    );
+    const expression = expressions[faceBeat?.emotion || 'neutral'] || expressions.neutral;
     const speechPulse = speaking ? 1 + Math.abs(Math.sin(elapsed * 13.5)) * 0.2 : 1;
     mouth.scale.set(
       mouth.userData.baseScale[0] * expression.mouth[0],
