@@ -78,7 +78,7 @@ test('compiles separate actor tracks and gives addressed characters reaction bea
   assert.deepEqual(tracks.map(track => track.dialogueBeats), [1, 1]);
   assert.ok(tracks.every(track => track.frames.length > 1));
   const listenerTrack = tracks.find(track => track.actor === 'Nina');
-  const listenerReaction = listenerTrack.frames.find(frame => Math.abs(frame.time - 7.5) < 0.001);
+  const listenerReaction = listenerTrack.frames.find(frame => Math.abs(frame.time - 4.5) < 0.001);
   const listenerRig = makeRig('Nina');
   const listenerHead = listenerRig.nodes.find(node => node.name === 'Head_Rig');
   const listenerTorso = listenerRig.nodes.find(node => node.name === 'Torso_Rig');
