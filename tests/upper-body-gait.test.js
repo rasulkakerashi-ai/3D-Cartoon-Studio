@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solveUpperBodyPose } from '../src/animation/upperBodyGait.js';
+import { solveUpperBodyPose, solveRunUpperBodyPose, solveJumpUpperBodyPose } from '../src/animation/upperBodyGait.js';
 
 test('opposite arms counter-swing with secondary follow-through inside joint limits', () => {
   for (let frame = 0; frame < 120; frame += 1) {
