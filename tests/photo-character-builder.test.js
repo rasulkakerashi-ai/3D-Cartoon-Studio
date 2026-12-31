@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPhotoCharacter, renderPhotoFaceCrop } from '../src/characters/PhotoCharacterBuilder.js';
+import { buildPhotoCharacter, renderPhotoFaceCrop, normalizePhotoFraming, validatePhotoCharacterPackage } from '../src/characters/PhotoCharacterBuilder.js';
 
 test('human photo builds have human anatomy, no tail, and keep the editable rig', async () => {
   const previousDocument = globalThis.document;
@@ -23,7 +23,7 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
     assert.equal(human.rig.length, 11);
     assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
-    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v3');
+    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v4');
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
 
     const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });
@@ -48,4 +48,30 @@ test('live crop preview uses the same crop renderer as the character texture', (
   assert.equal(draw.length, 10, 'drawImage should receive source and destination rectangles');
   assert.equal(draw[8], 320);
   assert.equal(draw[9], 320);
+});
+
+
+test('photo framing clamps invalid values and package validation preserves legacy packages', () => {
+  assert.deepEqual(normalizePhotoFraming({ x: 120, y: -4, zoom: NaN }, true), { x: 100, y: 0, zoom: 1.35 });
+  assert.deepEqual(normalizePhotoFraming({ x: 'bad', y: null, zoom: 9 }, false), { x: 50, y: 0, zoom: 2.4 });
+  const legacy = validatePhotoCharacterPackage({
+    format: '3d-cartoon-studio-character',
+    version: 1,
+    kind: 'human',
+    style: 'toon',
+    sourceName: 'portrait.png',
+    imageDataUrl: 'data:image/png;base64,AAAA',
+    framing: { x: 140, y: 30, zoom: 4 }
+  });
+  assert.equal(legacy.framing.x, 100);
+  assert.equal(legacy.framing.zoom, 2.4);
+  assert.throws(() => validatePhotoCharacterPackage({ ...legacy, imageDataUrl: 'https://example.com/photo.png' }), /invalid|unsupported|large/i);
+  assert.throws(() => validatePhotoCharacterPackage({ ...legacy, kind: 'unknown' }), /invalid|unsupported|large/i);
+});
+
+test('photo builder rejects unsupported image MIME types before decoding', async () => {
+  await assert.rejects(
+    buildPhotoCharacter({ file: new Blob(['not an image'], { type: 'image/svg+xml' }) }),
+    /PNG, JPG or WebP/
+  );
 });
