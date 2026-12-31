@@ -788,7 +788,12 @@ function loadProject(project) {
   if (Object.hasOwn(expressions, project.expression)) setExpression(project.expression);
   if (project.stage && typeof project.stage === 'object') stageController.applyState(project.stage);
   activeScenario = project.scenario?.beats?.length ? project.scenario : null;
-  if (activeScenario) {\n    document.querySelector('#scenario-script').value = activeScenario.source || '';\n    document.querySelector('#scenario-summary').textContent = activeScenario.beats.length + ' scene beats restored';\n  } else {\n    document.querySelector('#scenario-summary').textContent = 'No scenario loaded';\n  }
+  if (activeScenario) {
+    document.querySelector('#scenario-script').value = activeScenario.source || '';
+    document.querySelector('#scenario-summary').textContent = activeScenario.beats.length + ' scene beats restored';
+  } else {
+    document.querySelector('#scenario-summary').textContent = 'No scenario loaded';
+  }
   scenarioCaptionBeat = null;
   autoKeyEnabled = Boolean(project.autoKeyEnabled);
   document.querySelector('#auto-key').checked = autoKeyEnabled;
