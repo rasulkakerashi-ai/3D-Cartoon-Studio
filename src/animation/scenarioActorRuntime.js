@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinnedObject } from 'three/addons/utils/SkeletonUtils.js';
 import { getScenarioActorPlacement } from './scenarioDirector.js';
+import { sampleDialogueViseme } from './dialogueViseme.js';
 
 const PROCEDURAL_RIG_NAME = /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/;
 
@@ -214,17 +215,17 @@ const ACTOR_EXPRESSIONS = {
  * ownership of any face/head nodes they animate; procedural expression and
  * speech motion only touch unclaimed controls.
  */
-export function applyScenarioActorFace(instance, emotion = 'neutral', speaking = false, time = 0) {
+export function applyScenarioActorFace(instance, emotion = 'neutral', speaking = false, time = 0, dialogue = '', start = 0, end = 1) {
   if (!instance?.face) return false;
   const expression = ACTOR_EXPRESSIONS[emotion] || ACTOR_EXPRESSIONS.neutral;
   const driven = instance.clipDrivenNodes || new Set();
   const mouth = instance.face.mouth;
   if (mouth && !driven.has(mouth)) {
     mouth.userData.baseScale ??= mouth.scale.toArray();
-    const pulse = speaking ? 1 + Math.abs(Math.sin(Math.max(0, time) * 12.5)) * 0.22 : 1;
+    const viseme = speaking ? sampleDialogueViseme(dialogue, time, start, end) : { open: 1, width: 1 };
     mouth.scale.set(
-      mouth.userData.baseScale[0] * expression.mouth[0],
-      mouth.userData.baseScale[1] * expression.mouth[1] * pulse,
+      mouth.userData.baseScale[0] * expression.mouth[0] * viseme.width,
+      mouth.userData.baseScale[1] * expression.mouth[1] * viseme.open,
       mouth.userData.baseScale[2] * expression.mouth[2]
     );
   }
