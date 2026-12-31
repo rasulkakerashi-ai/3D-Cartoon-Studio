@@ -489,6 +489,7 @@ test('photo builder supports an animal character and rejects unsupported image t
   await page.locator('#photo-character-kind').selectOption('animal');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'creature.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
@@ -518,6 +519,7 @@ test('photo character can replace an imported model and restores the procedural 
   await expect(page.locator('#model-source')).toHaveText('temporary.gltf');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'new-portrait.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
@@ -529,6 +531,7 @@ test('photo characters can be saved and reopened as reusable Studio packages', a
   await page.goto('/');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   const downloadPromise = page.waitForEvent('download');
@@ -551,6 +554,7 @@ test('photo-built characters export a reusable GLB with the face texture', async
   await page.goto('/');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAmShCGwIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfcQJAgbIqobmAAAAAElFTkSuQmCC', 'base64');
   await page.locator('#character-photo').setInputFiles({ name: 'glb-export-portrait.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#export-photo-character')).toBeEnabled();
   const downloadPromise = page.waitForEvent('download');
