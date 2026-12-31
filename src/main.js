@@ -1064,7 +1064,18 @@ function applyPoseAt(time) {
       time >= item.start && time <= item.end && item.target === instance.actor
     );
     const beat = ownBeat || addressedBeat;
-    applyScenarioActorAnimation(instance, ownBeat ? beat?.action : (addressedBeat ? 'look' : 'idle'), time, beat?.start || 0);
+    const transitionStart = beat?.start ?? time;
+    const previousBeat = activeScenario?.beats
+      .filter(item => item.actor === instance.actor && item !== beat && item.end <= transitionStart)
+      .sort((a, b) => b.end - a.end)[0];
+    applyScenarioActorAnimation(
+      instance,
+      ownBeat ? beat?.action : (addressedBeat ? 'look' : 'idle'),
+      time,
+      beat?.start || 0,
+      previousBeat?.action || null,
+      previousBeat?.start || 0
+    );
     if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
     applyScenarioActorFace(instance, beat?.emotion || 'neutral', Boolean(ownBeat?.dialogue), time);
   });
