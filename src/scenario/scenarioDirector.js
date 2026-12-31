@@ -15,7 +15,7 @@ function normalizeAction(value) {
 function normalizeExpression(value) {
   const text = String(value || '').trim().toLowerCase();
   if (EXPRESSIONS.has(text)) return text;
-  if (/smil|laugh|happy|joy|خنده|لبخند|شاد/u.test(text)) return 'happy';
+  if (/smil|laugh|happy|joy|cheer|excited|خنده|لبخند|شاد/u.test(text)) return 'happy';
   if (/curious|wonder|surpris|کنجکاو|متعجب/u.test(text)) return 'curious';
   if (/sad|cry|frown|upset|ناراحت|گریه|غمگین/u.test(text)) return 'sad';
   return 'neutral';
