@@ -32,6 +32,8 @@ jobs:
         run: npm run test:gait
       - name: Test run and jump locomotion envelopes
         run: npm run test:locomotion
+      - name: Test smooth locomotion transitions
+        run: npm run test:locomotion-drive
       - name: Test upper-body gait solver
         run: npm run test:upper-body-gait
       - name: Test head expression solver

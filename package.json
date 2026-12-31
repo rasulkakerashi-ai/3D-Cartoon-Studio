@@ -18,7 +18,8 @@
     "test:full-body-gait": "node --test tests/full-body-gait.test.js",
     "test:skeleton-mapping": "node --test tests/skeleton-mapping.test.js",
     "test:imported-gait": "node --test tests/imported-gait-retargeter.test.js",
-    "test:locomotion": "node --test tests/locomotion.test.js"
+    "test:locomotion": "node --test tests/locomotion.test.js",
+    "test:locomotion-drive": "node --test tests/locomotion-drive.test.js"
   },
   "dependencies": {
     "three": "^0.182.0"
