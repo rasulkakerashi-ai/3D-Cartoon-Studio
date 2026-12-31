@@ -308,3 +308,44 @@ test('jump overlay is neutral for incomplete rigs and safely exits on landing', 
   assert.equal(retargeter.applyJump({ kneeFold: 0.8 }).applied, 0);
   assert.equal(retargeter.applyJump({ finished: true, kneeFold: 0.8 }).jumping, false);
 });
+
+
+test('jump landing blends into fixed world-space foot contacts as the root descends', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  root.position.y = 0.2;
+  root.updateMatrixWorld(true);
+  const first = retargeter.applyJump({
+    rootY: 0.2, landingWeight: 0.35, bodyPitch: 0, hipFold: -0.1,
+    kneeFold: 0.2, ankleFold: -0.04, finished: false
+  });
+  assert.equal(first.jumping, true);
+  assert.ok(first.applied > 0);
+  root.position.y = 0.1;
+  root.updateMatrixWorld(true);
+  const second = retargeter.applyJump({
+    rootY: 0.1, landingWeight: 1, bodyPitch: 0, hipFold: 0,
+    kneeFold: 0.05, ankleFold: 0, finished: false
+  });
+  assert.equal(second.footPlanting, true);
+  root.updateMatrixWorld(true);
+  const left = mapping.bones.leftFoot.getWorldPosition(new THREE.Vector3());
+  const right = mapping.bones.rightFoot.getWorldPosition(new THREE.Vector3());
+  assert.ok(left.distanceTo(new THREE.Vector3(-0.15, 0.62, 0)) < 0.8, 'left ankle remains within reachable landing space');
+  assert.ok(right.distanceTo(new THREE.Vector3(0.15, 0.62, 0)) < 0.8, 'right ankle remains within reachable landing space');
+  const plantedLeft = left.clone();
+  const plantedRight = right.clone();
+  root.position.y = 0;
+  root.updateMatrixWorld(true);
+  retargeter.applyJump({
+    rootY: 0, landingWeight: 1, bodyPitch: 0, hipFold: 0,
+    kneeFold: 0, ankleFold: 0, finished: false
+  });
+  root.updateMatrixWorld(true);
+  assert.ok(mapping.bones.leftFoot.getWorldPosition(new THREE.Vector3()).distanceTo(plantedLeft) < 1e-4,
+    'left foot should remain planted during the final root settle');
+  assert.ok(mapping.bones.rightFoot.getWorldPosition(new THREE.Vector3()).distanceTo(plantedRight) < 1e-4,
+    'right foot should remain planted during the final root settle');
+  retargeter.reset();
+});
