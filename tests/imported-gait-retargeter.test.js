@@ -52,6 +52,43 @@ test('retargeter safely enables only when the core bilateral leg chain is mapped
   assert.ok(retargeter.targetCount >= 8);
 });
 
+test('imported knees keep their calibrated anatomical bend side throughout the gait cycle', () => {
+  const root = makeHumanoid();
+  root.position.set(0.7, -0.2, 1.1);
+  root.rotation.y = Math.PI * 0.37;
+  root.scale.setScalar(1.25);
+  root.updateMatrixWorld(true);
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const calibrated = {};
+
+  for (const side of ['left', 'right']) {
+    const hip = mapping.bones[side + 'UpperLeg'].getWorldPosition(new THREE.Vector3());
+    const knee = mapping.bones[side + 'LowerLeg'].getWorldPosition(new THREE.Vector3());
+    const ankle = mapping.bones[side + 'Foot'].getWorldPosition(new THREE.Vector3());
+    const axis = ankle.clone().sub(hip).normalize();
+    calibrated[side] = knee.clone().sub(hip)
+      .addScaledVector(axis, -knee.clone().sub(hip).dot(axis)).normalize();
+    assert.ok(calibrated[side].lengthSq() > 0.9, side + ' rest pose should define a bend plane');
+  }
+
+  for (let frame = 0; frame < 48; frame += 1) {
+    retargeter.apply(frame / 48 * Math.PI * 2, true);
+    root.updateMatrixWorld(true);
+    for (const side of ['left', 'right']) {
+      const hip = mapping.bones[side + 'UpperLeg'].getWorldPosition(new THREE.Vector3());
+      const knee = mapping.bones[side + 'LowerLeg'].getWorldPosition(new THREE.Vector3());
+      const ankle = mapping.bones[side + 'Foot'].getWorldPosition(new THREE.Vector3());
+      const axis = ankle.clone().sub(hip).normalize();
+      const actual = knee.clone().sub(hip)
+        .addScaledVector(axis, -knee.clone().sub(hip).dot(axis)).normalize();
+      assert.ok(actual.dot(calibrated[side]) > 0.95,
+        side + ' knee should not flip to the opposite anatomical bend side at frame ' + frame);
+    }
+  }
+  retargeter.reset();
+});
+
 test('gait overlay changes mapped bones and reset restores the exact source pose', () => {
   const root = makeHumanoid();
   const mapping = analyzeHumanoidSkeleton(root);
