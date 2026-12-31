@@ -10,7 +10,7 @@ export function solveUpperBodyPose(phase, sideOffset, walking, sideSign = 1) {
   const angle = phase + sideOffset;
   const swing = Math.sin(angle);
   const lateral = Math.cos(angle);
-  const followThrough = Math.sin(angle * 2);
+  const followThrough = Math.sin(angle * 2) * swing;
   return {
     shoulderX: swing * 0.34 + followThrough * 0.045,
     shoulderZ: sideSign * -0.08 + lateral * 0.035 + swing * 0.012,
