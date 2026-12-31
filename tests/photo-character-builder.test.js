@@ -19,6 +19,7 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.ok(human.root.getObjectByName('Human_Eye_White'));
     assert.ok(human.root.getObjectByName('Human_Iris'));
     assert.ok(human.root.getObjectByName('Human_Smile'));
+    assert.equal(human.root.getObjectByName('Photo_Face_Texture').geometry.type, 'SphereGeometry');
     assert.equal(human.root.getObjectByName('Finger').name, 'Finger');
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
     assert.equal(human.rig.length, 11);
