@@ -258,6 +258,7 @@ function makeMilo() {
   animatedParts.mouth = mouth;
   animatedParts.head = head;
   animatedParts.torsoRig = torsoRig;
+  animatedParts.torsoRigBaseX = torsoRig.position.x;
   animatedParts.arms = arms;
   animatedParts.legs = legs;
   animatedParts.body = torso;
@@ -1154,7 +1155,8 @@ function animate() {
     if (animatedParts.torsoRig) {
       animatedParts.torsoRig.rotation.x = walking ? bodyPose.pitch : 0;
       animatedParts.torsoRig.rotation.y = walking ? bodyPose.yaw : idleSway;
-      animatedParts.torsoRig.rotation.z = walking ? bodyPose.roll : 0;
+      animatedParts.torsoRig.rotation.z = walking ? bodyPose.roll + bodyPose.counterLean : 0;
+      animatedParts.torsoRig.position.x = animatedParts.torsoRigBaseX + (walking ? bodyPose.lateralShift : 0);
       animatedParts.torsoRig.scale.y = 1 + (walking ? bodyPose.compression : breath * 0.012);
       animatedParts.body.scale.y = animatedParts.bodyBaseScaleY;
     } else if (animatedParts.body) {
