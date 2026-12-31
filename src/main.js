@@ -338,6 +338,18 @@ const photoFacePreview = document.querySelector('#photo-face-preview');
 let photoPreviewBitmap = null;
 let photoPreviewUrl = null;
 let photoPreviewSequence = 0;
+async function decodePhotoForPreview(file, url) {
+  if (typeof createImageBitmap === 'function') {
+    try { return await createImageBitmap(file); } catch { /* fall back to HTMLImageElement */ }
+  }
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('The selected photo could not be decoded.'));
+    image.src = url;
+  });
+}
 function updatePhotoFacePreview() {
   if (!photoPreviewBitmap) return;
   renderPhotoFaceCrop(photoPreviewBitmap, photoFacePreview, photoFraming());
@@ -499,14 +511,7 @@ photoInput.addEventListener('change', async () => {
   photoPreviewBitmap?.close?.();
   photoPreviewBitmap = null;
   try {
-    const bitmap = typeof createImageBitmap === 'function'
-      ? await createImageBitmap(file)
-      : await new Promise((resolve, reject) => {
-          const image = new Image();
-          image.onload = () => resolve(image);
-          image.onerror = () => reject(new Error('The selected photo could not be decoded.'));
-          image.src = photoPreviewUrl;
-        });
+    const bitmap = await decodePhotoForPreview(file, photoPreviewUrl);
     if (sequence !== photoPreviewSequence) { bitmap.close?.(); return; }
     if (!bitmap.width || !bitmap.height || bitmap.width > 8192 || bitmap.height > 8192 || bitmap.width * bitmap.height > 32_000_000) {
       bitmap.close?.();
@@ -599,13 +604,7 @@ photoPackageInput.addEventListener('change', async () => {
     photoInput.files = transfer.files;
     activePhotoFile = imageFile;
     photoPreviewBitmap?.close?.();
-    photoPreviewBitmap = typeof createImageBitmap === 'function'
-      ? await createImageBitmap(imageFile)
-      : await new Promise((resolve, reject) => {
-          photoPreview.onload = () => resolve(photoPreview);
-          photoPreview.onerror = () => reject(new Error('Could not decode the saved character photo.'));
-          if (photoPreview.complete && photoPreview.naturalWidth) resolve(photoPreview);
-        });
+    photoPreviewBitmap = await decodePhotoForPreview(imageFile, photoPreviewUrl);
     buildPhotoButton.disabled = false;
     photoAiGenerateButton.disabled = !photoAiBridgeReady;
     if (saved.framing) {
