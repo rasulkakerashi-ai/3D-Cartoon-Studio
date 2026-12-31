@@ -203,7 +203,11 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
     generation: 'photo-assisted-procedural-v2',
-    faceCrop: { x: Number(framing.x ?? 50), y: Number(framing.y ?? 13), zoom: Number(framing.zoom ?? 1.35) },
+    faceCrop: {
+      x: THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100),
+      y: THREE.MathUtils.clamp(Number(framing.y ?? 13), 0, 100),
+      zoom: THREE.MathUtils.clamp(Number(framing.zoom ?? 1.35), 0.8, 2.4)
+    },
     limitations: 'The face is photo-textured and the body is a stylized procedural estimate; this is not full single-image 3D reconstruction.'
   };
   return {
