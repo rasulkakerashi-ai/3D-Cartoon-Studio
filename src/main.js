@@ -245,6 +245,7 @@ function makeMilo() {
 makeMilo();
 
 let photoCharacter = null;
+let activePhotoFile = null;
 const photoInput = document.querySelector('#character-photo');
 const photoPreview = document.querySelector('#photo-source-preview');
 const buildPhotoButton = document.querySelector('#build-photo-character');
@@ -358,6 +359,7 @@ photoAiGenerateButton.addEventListener('click', async () => {
 photoInput.addEventListener('change', () => {
   const file = photoInput.files?.[0];
   if (!file) return;
+  activePhotoFile = file;
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     setStatus('Choose a PNG, JPG or WebP image');
     photoInput.value = '';
@@ -376,6 +378,7 @@ photoInput.addEventListener('change', () => {
   setStatus('Photo ready · choose Human or Animal and build');
 });
 function applyPhotoCharacter(next, file) {
+  activePhotoFile = file;
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
   characterRoot.visible = true;
@@ -461,7 +464,7 @@ document.querySelector('#save-photo-character').addEventListener('click', async 
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
       reader.onerror = () => reject(new Error('Could not package the original reference photo.'));
-      reader.readAsDataURL(photoInput.files?.[0] || new Blob([photoCharacter.faceTexture.image.toDataURL()]));
+      reader.readAsDataURL(activePhotoFile);
     }),
     framing: photoFraming()
   };
