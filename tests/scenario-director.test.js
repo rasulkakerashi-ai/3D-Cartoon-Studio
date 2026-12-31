@@ -145,9 +145,14 @@ test('imported GLB clips drive their named joints on the scenario timeline', () 
   const head = new THREE.Object3D();
   head.name = 'Head_Rig';
   source.add(head);
-  source.animations = [new THREE.AnimationClip('wave', 1, [
-    new THREE.NumberKeyframeTrack('Head_Rig.rotation[x]', [0, 1], [0, 1])
-  ])];
+  source.animations = [
+    new THREE.AnimationClip('Waving', 1, [
+      new THREE.NumberKeyframeTrack('Head_Rig.rotation[x]', [0, 1], [0, 1])
+    ]),
+    new THREE.AnimationClip('Walking', 1, [
+      new THREE.NumberKeyframeTrack('Head_Rig.rotation[x]', [0, 1], [0, 0.8])
+    ])
+  ];
   const [instance] = createScenarioActorInstances({ scene, sourceRoot: source, actorNames: ['Milo'] });
   assert.equal(applyScenarioActorAnimation(instance, 'wave', 0.5, 0), true);
   assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.5) < 1e-5);
@@ -158,6 +163,8 @@ test('imported GLB clips drive their named joints on the scenario timeline', () 
   ];
   applyScenarioActorTrack(instance, frames, 0.5);
   assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.5) < 1e-5);
+  assert.equal(applyScenarioActorAnimation(instance, 'walk', 0.5, 0), true);
+  assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.4) < 1e-5);
   assert.equal(applyScenarioActorAnimation(instance, 'run', 0.5, 0), false);
   assert.equal(instance.clipDrivenNodes.size, 0);
   disposeScenarioActorInstances(scene, [instance]);
