@@ -165,15 +165,19 @@ function makeMilo() {
   const cream = 0xffe2bd;
   const dark = 0x493849;
 
-  // Torso and neck form the stable center of the character.
-  const torso = ellipsoid(characterRoot, 'Body', fur, [0, 1.08, 0], [0.47, 0.62, 0.34]);
-  ellipsoid(characterRoot, 'Belly', cream, [0, 1.06, 0.285], [0.31, 0.41, 0.095]);
-  ellipsoid(characterRoot, 'Neck', fur, [0, 1.58, 0.015], [0.22, 0.24, 0.22]);
+  // Upper body has its own pivot so torso sway never rotates planted legs.
+  const torsoRig = new THREE.Group();
+  torsoRig.name = 'Torso_Rig';
+  torsoRig.position.set(0, 1.08, 0);
+  characterRoot.add(torsoRig);
+  const torso = ellipsoid(torsoRig, 'Body', fur, [0, 0, 0], [0.47, 0.62, 0.34]);
+  ellipsoid(torsoRig, 'Belly', cream, [0, -0.02, 0.285], [0.31, 0.41, 0.095]);
+  ellipsoid(torsoRig, 'Neck', fur, [0, 0.50, 0.015], [0.22, 0.24, 0.22]);
 
   const head = new THREE.Group();
   head.name = 'Head_Rig';
-  head.position.set(0, 1.76, 0.015);
-  characterRoot.add(head);
+  head.position.set(0, 0.68, 0.015);
+  torsoRig.add(head);
   ellipsoid(head, 'Head', fur, [0, 0.22, 0], [0.57, 0.53, 0.47]);
   ellipsoid(head, 'Muzzle', cream, [0, 0.02, 0.385], [0.30, 0.19, 0.18]);
   ellipsoid(head, 'Nose', 0x5c3c4a, [0, 0.08, 0.535], [0.075, 0.052, 0.045]);
@@ -204,8 +208,8 @@ function makeMilo() {
   for (const side of [-1, 1]) {
     const shoulder = new THREE.Group();
     shoulder.name = side < 0 ? 'Left_Shoulder' : 'Right_Shoulder';
-    shoulder.position.set(side * 0.43, 1.48, 0.015);
-    characterRoot.add(shoulder);
+    shoulder.position.set(side * 0.43, 0.40, 0.015);
+    torsoRig.add(shoulder);
     ellipsoid(shoulder, 'UpperArm', fur, [side * 0.045, -0.19, 0], [0.145, 0.25, 0.15]);
 
     const elbow = new THREE.Group();
@@ -244,6 +248,7 @@ function makeMilo() {
   animatedParts.ears = ears;
   animatedParts.mouth = mouth;
   animatedParts.head = head;
+  animatedParts.torsoRig = torsoRig;
   animatedParts.arms = arms;
   animatedParts.legs = legs;
   animatedParts.body = torso;
@@ -1108,9 +1113,22 @@ function animate() {
     const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
     const bodyPose = solveWalkBodyPose(phase, walking);
     characterRoot.position.y = walking ? bodyPose.bob : breath * 0.008;
-    characterRoot.rotation.y = walking ? bodyPose.yaw : Math.sin(elapsed * 0.65) * 0.018;
-    animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + (walking ? bodyPose.compression : breath * 0.012));
-    animatedParts.body.rotation.z = walking ? bodyPose.roll : 0;
+    // Keep the root (and therefore planted feet) free of decorative yaw.
+    // Express the same subtle weight shift through the upper-body pivot.
+    characterRoot.rotation.y = 0;
+    const idleSway = Math.sin(elapsed * 0.65) * 0.018;
+    if (animatedParts.torsoRig) {
+      animatedParts.torsoRig.rotation.y = walking ? bodyPose.yaw : idleSway;
+      animatedParts.torsoRig.rotation.z = walking ? bodyPose.roll : 0;
+      animatedParts.torsoRig.scale.y = 1 + (walking ? bodyPose.compression : breath * 0.012);
+      animatedParts.body.scale.y = animatedParts.bodyBaseScaleY;
+    } else if (animatedParts.body) {
+      // Photo-built rigs expose a body mesh rather than Milo's torso pivot.
+      // Keep their existing rig valid and apply a conservative local fallback.
+      animatedParts.body.rotation.y = walking ? bodyPose.yaw : idleSway;
+      animatedParts.body.rotation.z = walking ? bodyPose.roll : 0;
+      animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + (walking ? bodyPose.compression : breath * 0.012));
+    }
     const headPose = solveHeadExpression(elapsed, walking, phase);
     animatedParts.head.rotation.x = headPose.pitch;
     animatedParts.head.rotation.y = headPose.yaw;
@@ -1142,6 +1160,7 @@ function animate() {
       const sideSign = index === 0 ? -1 : 1;
       const pose = solveUpperBodyPose(phase, offset, walking, sideSign);
       arm.shoulder.rotation.x = pose.shoulderX;
+      arm.shoulder.rotation.y = walking ? bodyPose.yaw * 0.35 : idleSway * 0.35;
       arm.shoulder.rotation.z = pose.shoulderZ;
       arm.elbow.rotation.x = pose.elbowX;
     });
