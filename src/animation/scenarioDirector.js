@@ -204,11 +204,21 @@ function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
           if (mapped.role === 'knee') next[0] += 1.05;
           if (mapped.role === 'torso') next[0] -= 0.12;
           break;
-        case 'talk':
+        case 'talk': {
           if (mapped.role === 'head') next[0] += Math.sin(phase * Math.PI * 4) * 0.045;
-          if (mapped.role === 'shoulder') next[0] += Math.sin(phase * Math.PI * 2) * 0.08;
+          if (mapped.role === 'shoulder') {
+            next[0] += Math.sin(phase * Math.PI * 2) * 0.08;
+            // Small alternating open-hand emphasis keeps dialogue from looking static.
+            const gesture = Math.sin(phase * Math.PI * 4 + (mapped.side === 'right' ? Math.PI : 0));
+            next[2] += sign * (0.07 + Math.max(0, gesture) * 0.12);
+          }
+          if (mapped.role === 'elbow') {
+            const gesture = Math.sin(phase * Math.PI * 4 + (mapped.side === 'right' ? Math.PI : 0));
+            next[0] -= Math.max(0, gesture) * 0.22;
+          }
           if (mapped.role === 'torso') next[0] += Math.sin(phase * Math.PI * 2) * 0.025;
           break;
+        }
         default:
           if (mapped.role === 'torso') next[0] += Math.sin(phase * Math.PI * 2) * 0.012;
       }
