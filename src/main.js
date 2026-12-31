@@ -1100,19 +1100,8 @@ function updateScenarioCaption(time) {
       time >= item.start && time <= item.end &&
       (item.actor === instance.actor || item.target === instance.actor)
     );
-    const expression = expressions[actorBeat?.emotion || 'neutral'] || expressions.neutral;
-    if (instance.face?.mouth) {
-      instance.face.mouth.userData.baseScale ??= instance.face.mouth.scale.toArray();
-      instance.face.mouth.scale.set(
-        instance.face.mouth.userData.baseScale[0] * expression.mouth[0],
-        instance.face.mouth.userData.baseScale[1] * expression.mouth[1],
-        instance.face.mouth.userData.baseScale[2] * expression.mouth[2]
-      );
-    }
-    instance.face?.eyes.forEach(eye => {
-      eye.userData.openScaleY ??= eye.scale.y;
-      eye.scale.y = eye.userData.openScaleY * expression.eyeY;
-    });
+    const speaking = Boolean(actorBeat?.actor === instance.actor && actorBeat?.dialogue);
+    applyScenarioActorFace(instance, actorBeat?.emotion || 'neutral', speaking, time);
   });
   if (!beat?.dialogue) {
     caption.hidden = true;

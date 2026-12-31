@@ -58,6 +58,10 @@ export function createScenarioActorInstances({
         else if (node.name === 'Eyebrow') face.brows.push(node);
         else if (node.name === 'Head_Rig' || node.name === 'Head') face.head = node;
       });
+      if (face.mouth) face.mouth.userData.baseScale = face.mouth.scale.toArray();
+      face.eyes.forEach(eye => { eye.userData.baseScale = eye.scale.toArray(); });
+      face.brows.forEach(brow => { brow.userData.baseRotationZ = brow.rotation.z; });
+      if (face.head) face.head.userData.baseRotation = face.head.rotation.toArray();
       scene.add(root);
       instances.push({ actor, root, animatedRoot, nodes, basePose, basePosition, baseYaw, placement, face, sourceRoot: actorSource, animationMixer, animationClips: actorSource.animations || [], activeAnimationClip: null, clipDrivenNodes: new Set() });
     });
