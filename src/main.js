@@ -11,7 +11,7 @@ import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, inferScenarioDuration, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
 import { sampleDialogueViseme } from './animation/dialogueViseme.js';
-import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, applyScenarioActorGaze, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
 import { loadScenarioActorAsset } from './animation/scenarioActorAssetLoader.js';
 import { compileScenarioCameraShots, applyScenarioCamera } from './animation/scenarioCameraDirector.js';
 import { JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
@@ -1146,6 +1146,9 @@ function updateScenarioCaption(time) {
     );
     const speaking = Boolean(actorBeat?.actor === instance.actor && actorBeat?.dialogue);
     applyScenarioActorFace(instance, actorBeat?.emotion || 'neutral', speaking, time, speaking ? actorBeat.dialogue : '', actorBeat?.start || 0, actorBeat?.end || 1);
+    const focusActor = actorBeat?.actor === instance.actor ? actorBeat.target : actorBeat?.actor;
+    const focusInstance = scenarioActorInstances.find(candidate => candidate.actor === focusActor);
+    if (focusInstance && focusInstance !== instance) applyScenarioActorGaze(instance, focusInstance, 0.85);
   });
   if (!beat?.dialogue) {
     caption.hidden = true;
