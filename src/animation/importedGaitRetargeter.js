@@ -346,7 +346,6 @@ export function createImportedGaitRetargeter(mapping, root) {
       ['leftLowerArm', 'leftHand', pose.elbowFold || 0],
       ['rightLowerArm', 'rightHand', pose.elbowFold || 0]
     ];
-    let applied = 0;
     for (const [role, childRole, angle] of entries) {
       const bone = bones[role];
       if (!bone || !Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
