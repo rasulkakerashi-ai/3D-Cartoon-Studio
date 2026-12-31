@@ -451,3 +451,15 @@ test('full AI photo reconstruction stays safely disabled until the local bridge 
   await expect(page.locator('#ai3d-bridge-status')).toContainText('AI bridge offline');
   await expect(page.locator('#ai3d-download')).toBeDisabled();
 });
+
+test('scenario panel reports named character roles and interaction cues', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\n'));
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toContainText('2 roles (Milo, Nina)');
+  await expect(page.locator('#scenario-summary')).toContainText('2 interaction cues');
+});
