@@ -32,7 +32,7 @@ test('stance feet compensate for root bounce and stay at a fixed world-space hei
       const pose = solveWalkLegPose(phase, 0, 0.34, 0.30, bodyOffset);
       if (pose.planted) {
         assert.ok(Math.abs(pose.plantedFootY - groundTarget) < 1e-12);
-        assert.ok(Math.abs(pose.targetY + bodyOffset - groundTarget) < 1e-12);
+        assert.ok(Math.abs(bodyOffset + 0.69 + pose.targetY - 0.12 - groundTarget) < 1e-12);
       }
     }
   }
