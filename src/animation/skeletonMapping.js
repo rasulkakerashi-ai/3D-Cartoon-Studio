@@ -9,8 +9,9 @@ const SIDE = {
 
 const ROLE_RULES = [
   ['hips', /^(hips|hip|pelvis|rootpelvis)$/],
-  ['spine', /^(spine|spine1|spine2|spine3|lowerback|torso)$/],
-  ['chest', /^(chest|upperchest|thorax)$/],
+  ['spine', /^(spine|lowerback|torso)$/],
+  // Mixamo's Spine1 is the chest-level segment, not a duplicate lower spine.
+  ['chest', /^(chest|upperchest|thorax|spine1)$/],
   ['neck', /^(neck)$/],
   ['head', /^(head)$/],
   ['upperArm', /^(arm|upperarm|shoulder)$/],
