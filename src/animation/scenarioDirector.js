@@ -211,6 +211,62 @@ function poseForBeat(nodes, basePose, beat, phase, beatRoot) {
   return { pose, root };
 }
 
+
+/**
+ * Compile independent timeline tracks for every named scenario actor.
+ * Targets receive a lightweight look/reaction beat so interaction cues are
+ * represented in both participants' tracks, not only in the speaker's track.
+ */
+export function compileScenarioTracks(scenario, actorRigs) {
+  if (!scenario?.beats?.length) throw new Error('Scenario has no actions to animate.');
+  if (!Array.isArray(actorRigs) || !actorRigs.length) throw new Error('No actor rigs were provided.');
+  const actorNames = [...new Set(actorRigs.map(rig => clean(rig.actor)).filter(Boolean))];
+  if (!actorNames.length) throw new Error('Actor rigs need names.');
+  const tracks = actorRigs.map(rig => {
+    const actor = clean(rig.actor);
+    if (!actor) throw new Error('Every actor rig needs a name.');
+    const beats = [];
+    for (const beat of scenario.beats) {
+      const owner = beat.actor || beat.speaker || actorNames[0];
+      if (owner === actor) beats.push(beat);
+      else if (beat.target === actor) {
+        beats.push({
+          ...beat,
+          actor,
+          speaker: '',
+          dialogue: '',
+          action: 'look',
+          emotion: beat.emotion === 'neutral' ? 'curious' : beat.emotion,
+          description: 'React to ' + owner,
+          stageDirection: 'react-and-face'
+        });
+      }
+    }
+    const actorScenario = { ...scenario, beats };
+    return {
+      actor,
+      frames: beats.length
+        ? compileScenario(actorScenario, rig.nodes, rig.basePose, rig.baseRoot)
+        : [],
+      beatCount: beats.length,
+      dialogueBeats: beats.filter(beat => beat.dialogue && (beat.actor || beat.speaker) === actor).length
+    };
+  });
+  return tracks;
+}
+
+/** Deterministic two-dimensional blocking with each actor facing the group center. */
+export function getScenarioActorPlacement(actorNames, actorName, spacing = 2.4) {
+  const names = [...new Set((actorNames || []).map(clean).filter(Boolean))];
+  const index = names.indexOf(clean(actorName));
+  if (index < 0) throw new Error('Actor is not part of this scenario.');
+  if (!Number.isFinite(spacing) || spacing <= 0) throw new Error('Actor spacing must be positive.');
+  const x = (index - (names.length - 1) / 2) * spacing;
+  const edge = Math.abs(index - (names.length - 1) / 2);
+  const yaw = names.length < 2 ? 0 : (x < 0 ? Math.PI / 2 : (x > 0 ? -Math.PI / 2 : 0));
+  return { position: [x, 0, 0], yaw, index, count: names.length, edge };
+}
+
 export function compileScenario(scenario, nodes, basePose, baseRoot) {
   if (!scenario?.beats?.length) throw new Error('Scenario has no actions to animate.');
   if (!Array.isArray(nodes) || !nodes.length) throw new Error('Load a character before generating animation.');
