@@ -419,14 +419,7 @@ photoAiGenerateButton.addEventListener('click', async () => {
   try {
     let providerFile = file;
     if (file.type === 'image/webp') {
-      const bitmap = typeof createImageBitmap === 'function'
-        ? await createImageBitmap(file)
-        : await new Promise((resolve, reject) => {
-            const image = new Image();
-            image.onload = () => resolve(image);
-            image.onerror = () => reject(new Error('Could not decode the WebP photo.'));
-            image.src = photoPreviewUrl;
-          });
+      const bitmap = await decodePhotoForPreview(file, photoPreviewUrl);
       try {
         const canvas = document.createElement('canvas');
         canvas.width = bitmap.width;
