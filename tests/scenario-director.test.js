@@ -77,6 +77,15 @@ test('compiles separate actor tracks and gives addressed characters reaction bea
   assert.deepEqual(tracks.map(track => track.beatCount), [3, 2]);
   assert.deepEqual(tracks.map(track => track.dialogueBeats), [1, 1]);
   assert.ok(tracks.every(track => track.frames.length > 1));
+  const listenerTrack = tracks.find(track => track.actor === 'Nina');
+  const listenerReaction = listenerTrack.frames.find(frame => Math.abs(frame.time - 7.5) < 0.001);
+  const listenerRig = makeRig('Nina');
+  const listenerHead = listenerRig.nodes.find(node => node.name === 'Head_Rig');
+  const listenerTorso = listenerRig.nodes.find(node => node.name === 'Torso_Rig');
+  const listenerShoulder = listenerRig.nodes.find(node => node.name === 'Left_Shoulder');
+  assert.ok(Math.abs(listenerReaction.pose[listenerHead.uuid][1]) > 0.2, 'listener turns head toward the speaker');
+  assert.ok(Math.abs(listenerReaction.pose[listenerTorso.uuid][1]) > 0.03, 'listener subtly turns the torso');
+  assert.ok(Math.abs(listenerReaction.pose[listenerShoulder.uuid][2]) > 0.015, 'listener opens the shoulder in an attentive response');
   assert.equal(getScenarioActorPlacement(scenario.actors, 'Milo').position[0], -1.2);
   assert.equal(getScenarioActorPlacement(scenario.actors, 'Nina').position[0], 1.2);
   assert.ok(getScenarioActorPlacement(scenario.actors, 'Milo').yaw > 0);
