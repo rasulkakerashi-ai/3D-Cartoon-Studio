@@ -259,7 +259,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
         sphere(ankle, 'Shoe_Lace', 0xb9b4ae, [0, 0.045, 0.12 + lace * 0.045], [0.075, 0.009, 0.012]);
       }
     }
-    legs.push({ hip, knee, ankle, upperLength: 0.34 * proportions.leg, lowerLength: 0.30 * proportions.leg });
+    legs.push({ hip, knee, ankle, upperLength: 0.34 * proportions.leg, lowerLength: 0.30 * proportions.leg, hipHeight: 0.69 - 0.64 * (1 - proportions.leg), soleOffsetY: -0.12 * proportions.leg });
   }
 
   let tail = null;
