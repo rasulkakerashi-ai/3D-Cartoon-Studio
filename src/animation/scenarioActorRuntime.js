@@ -121,8 +121,12 @@ export function applyScenarioActorTrack(instance, frames, time) {
 export function applyScenarioActorAnimation(instance, action, time, beatStart = 0) {
   if (!instance?.animationMixer || !instance.animationClips?.length) return false;
   const aliases = {
-    enter: ['enter', 'walk'], exit: ['exit', 'walk'],
-    talk: ['talk', 'speak'], look: ['look', 'idle']
+    walk: ['walk', 'walking'], run: ['run', 'running'], jump: ['jump', 'jumping'],
+    wave: ['wave', 'waving'], talk: ['talk', 'talking', 'speak', 'speaking'],
+    dance: ['dance', 'dancing'], turn: ['turn', 'turning'], sit: ['sit', 'sitting'],
+    idle: ['idle', 'stand', 'standing'], look: ['look', 'looking', 'idle'],
+    enter: ['enter', 'entering', 'walk', 'walking'],
+    exit: ['exit', 'exiting', 'leave', 'leaving', 'walk', 'walking']
   };
   const wanted = aliases[action] || [action || 'idle'];
   const clip = instance.animationClips.find(item =>
