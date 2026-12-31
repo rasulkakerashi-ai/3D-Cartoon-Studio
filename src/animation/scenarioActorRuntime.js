@@ -176,6 +176,7 @@ export function applyScenarioActorAnimation(
   // Rebuild action state from the absolute timeline on every evaluation. This
   // avoids accumulated fade/update state when users drag the playhead backward.
   instance.animationMixer.stopAllAction();
+  instance.animationMixer.setTime(0);
   instance.clipDrivenNodes.clear();
   for (const state of states) {
     const clipAction = instance.animationMixer.clipAction(state.clip);
@@ -190,7 +191,7 @@ export function applyScenarioActorAnimation(
       if (node) instance.clipDrivenNodes.add(node);
     }
   }
-  instance.animationMixer.setTime(0);
+  instance.animationMixer.update(0);
   instance.activeAnimationClip = currentClip;
   instance.activeAnimationClips = states.map(state => state.clip);
   return true;
