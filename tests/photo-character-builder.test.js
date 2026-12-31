@@ -25,11 +25,20 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.ok(human.root.getObjectByName('Sleeve_Cuff'), 'arms should include a sleeve cuff');
     assert.ok(human.root.getObjectByName('Shoe_Sole'), 'feet should include a distinct sole');
     assert.ok(human.root.getObjectByName('Shoe_Lace'), 'human shoes should include lightweight laces');
+    for (const name of ['Shoulder_Joint', 'Elbow_Joint', 'Hip_Joint', 'Knee_Joint', 'Ankle_Joint']) {
+      assert.ok(human.root.getObjectByName(name), `${name} should visibly reinforce the articulation pivot`);
+    }
+    const leftElbow = human.root.getObjectByName('Left_Elbow');
+    const leftShoulder = human.root.getObjectByName('Left_Shoulder');
+    assert.equal(leftElbow.parent, leftShoulder, 'elbow pivot must remain hierarchically attached to shoulder');
+    const leftKnee = human.root.getObjectByName('Left_Knee');
+    const leftHip = human.root.getObjectByName('Left_Hip');
+    assert.equal(leftKnee.parent, leftHip, 'knee pivot must remain hierarchically attached to hip');
     assert.equal(human.root.getObjectByName('Finger').name, 'Finger');
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
     assert.equal(human.rig.length, 11);
     assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
-    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v4');
+    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v5');
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
 
     const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });
