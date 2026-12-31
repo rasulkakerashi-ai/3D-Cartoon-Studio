@@ -41,3 +41,22 @@ test('run dynamics stay finite, bounded and phase-continuous', () => {
   const b = solveRunDynamics(Math.PI * 2);
   for (const key of Object.keys(a)) assert.ok(Math.abs(a[key] - b[key]) < 1e-10, key);
 });
+
+test('run torso counter-rotation and jump body recoil stay bounded and phase-continuous', () => {
+  for (let frame = 0; frame <= 720; frame += 1) {
+    const phase = frame / 720 * Math.PI * 2;
+    const run = solveRunDynamics(phase);
+    assert.ok(Math.abs(run.yaw) <= 0.026);
+    assert.ok(Math.abs(run.headCounterYaw) <= 0.018);
+    assert.ok(Math.abs(run.headCounterRoll) <= 0.010);
+  }
+  for (let frame = 0; frame <= 240; frame += 1) {
+    const jump = solveJumpPose(frame / 240);
+    assert.ok(Math.abs(jump.bodyYaw) <= 0.024);
+    assert.ok(Math.abs(jump.bodyRoll) <= 0.018);
+    if (frame === 0 || frame === 240) {
+      assert.equal(jump.bodyYaw, 0);
+      assert.equal(jump.bodyRoll, 0);
+    }
+  }
+});
