@@ -6,6 +6,33 @@ import * as THREE from 'three';
  * inherit animal muzzles, ears, or tails. A face crop is extracted from portrait
  * photos; the body remains a stylized, editable procedural estimate.
  */
+export function normalizePhotoFraming(framing = {}, portrait = true) {
+  const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  return {
+    x: THREE.MathUtils.clamp(finite(framing.x, 50), 0, 100),
+    y: THREE.MathUtils.clamp(finite(framing.y, portrait ? 13 : 30), 0, 100),
+    zoom: THREE.MathUtils.clamp(finite(framing.zoom, 1.35), 0.8, 2.4)
+  };
+}
+
+export function validatePhotoCharacterPackage(value) {
+  if (!value || typeof value !== 'object' ||
+      value.format !== '3d-cartoon-studio-character' ||
+      ![1, 2].includes(value.version) ||
+      !['human', 'animal'].includes(value.kind) ||
+      !['toon', 'chibi', 'stylized'].includes(value.style) ||
+      typeof value.imageDataUrl !== 'string' ||
+      !/^data:image\/(png|jpeg|webp);base64,/i.test(value.imageDataUrl) ||
+      value.imageDataUrl.length > 25 * 1024 * 1024) {
+    throw new Error('This character package is invalid, unsupported, or too large.');
+  }
+  return {
+    ...value,
+    sourceName: typeof value.sourceName === 'string' ? value.sourceName.slice(0, 180) : 'character-reference.png',
+    framing: normalizePhotoFraming(value.framing || {})
+  };
+}
+
 async function decodePhoto(file) {
   if (typeof createImageBitmap === 'function') {
     try { return await createImageBitmap(file); } catch { /* use image element fallback */ }
@@ -30,10 +57,12 @@ export function renderPhotoFaceCrop(bitmap, canvas, framing = {}) {
 
   // Full-body portrait: take the upper central head region. Landscape and
   // square images use a centered upper crop, suitable for close-up portraits.
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) throw new Error('The selected photo has invalid dimensions.');
   const portrait = height / width > 1.25;
-  const zoom = THREE.MathUtils.clamp(Number(framing.zoom ?? 1.35), 0.8, 2.4);
-  const centerX = THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100) / 100;
-  const centerY = THREE.MathUtils.clamp(Number(framing.y ?? (portrait ? 13 : 30)), 0, 100) / 100;
+  const normalized = normalizePhotoFraming(framing, portrait);
+  const zoom = normalized.zoom;
+  const centerX = normalized.x / 100;
+  const centerY = normalized.y / 100;
   const baseSide = Math.min(width * (portrait ? 0.43 : 0.72), height * (portrait ? 0.29 : 0.72));
   const side = Math.min(Math.max(32, baseSide / zoom), width, height);
   const sx = THREE.MathUtils.clamp(width * centerX - side / 2, 0, width - side);
@@ -41,14 +70,14 @@ export function renderPhotoFaceCrop(bitmap, canvas, framing = {}) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.save();
   context.beginPath();
-  context.roundRect(0, 0, canvas.width, canvas.height, 58);
+  context.roundRect(0, 0, canvas.width, canvas.height, Math.min(canvas.width, canvas.height) * 0.11);
   context.clip();
   context.drawImage(bitmap, sx, sy, side, side, 0, 0, canvas.width, canvas.height);
   context.restore();
 }
 
 export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon', framing = {} }) {
-  if (!(file instanceof Blob) || !file.type.startsWith('image/')) {
+  if (!(file instanceof Blob) || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     throw new Error('Choose a supported image file (PNG, JPG or WebP).');
   }
   if (file.size > 18 * 1024 * 1024) throw new Error('Image is larger than 18 MB. Choose a smaller photo.');
@@ -59,6 +88,10 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   if (!bitmap.width || !bitmap.height) {
     bitmap.close?.();
     throw new Error('The selected image could not be decoded.');
+  }
+  if (bitmap.width > 8192 || bitmap.height > 8192 || bitmap.width * bitmap.height > 32_000_000) {
+    bitmap.close?.();
+    throw new Error('This photo is too large to process safely. Resize it to at most 8192 px per side and 32 megapixels.');
   }
 
   const isHuman = kind === 'human';
@@ -122,8 +155,11 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   const faceCanvas = document.createElement('canvas');
   faceCanvas.width = 512;
   faceCanvas.height = 512;
-  renderPhotoFaceCrop(bitmap, faceCanvas, framing);
-  bitmap.close?.();
+  try {
+    renderPhotoFaceCrop(bitmap, faceCanvas, framing);
+  } finally {
+    bitmap.close?.();
+  }
   const faceTexture = new THREE.CanvasTexture(faceCanvas);
   faceTexture.colorSpace = THREE.SRGBColorSpace;
   faceTexture.anisotropy = 4;
@@ -223,12 +259,9 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   root.userData.photoCharacter = {
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
-    generation: 'photo-assisted-procedural-v3',
-    faceCrop: {
-      x: THREE.MathUtils.clamp(Number(framing.x ?? 50), 0, 100),
-      y: THREE.MathUtils.clamp(Number(framing.y ?? 13), 0, 100),
-      zoom: THREE.MathUtils.clamp(Number(framing.zoom ?? 1.35), 0.8, 2.4)
-    },
+    generation: 'photo-assisted-procedural-v4',
+    sourceDimensions: [bitmap.width, bitmap.height],
+    faceCrop: normalizePhotoFraming(framing, bitmap.height / bitmap.width > 1.25),
     limitations: 'The face is photo-textured and the body is a stylized procedural estimate; this is not full single-image 3D reconstruction.'
   };
   return {
