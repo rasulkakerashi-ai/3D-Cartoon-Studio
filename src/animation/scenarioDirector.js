@@ -4,6 +4,10 @@ const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9\u0600-\u
 
 const ACTIONS = [
   { id: 'walk', words: ['walk', 'walking', 'راه بر', 'راه میر', 'راه می رود', 'قدم', 'قدم می زند'] },
+  { id: 'enter', words: ['enter', 'enters', 'entering', 'come in', 'وارد', 'داخل می شود'] },
+  { id: 'exit', words: ['exit', 'exits', 'leave', 'leaves', 'خارج', 'بیرون می رود'] },
+  { id: 'dance', words: ['dance', 'dances', 'dancing', 'رقص', 'می رقصد'] },
+  { id: 'look', words: ['look', 'looks', 'looking', 'نگاه', 'می نگرد'] },
   { id: 'run', words: ['run', 'running', 'دو', 'می دود', 'بدو'] },
   { id: 'jump', words: ['jump', 'jumping', 'پرش', 'می پرد', 'بپر'] },
   { id: 'wave', words: ['wave', 'waving', 'دست تکان', 'سلام'] },
@@ -66,7 +70,7 @@ function parseLine(line, index, duration) {
 export function parseScenario(source, duration = 10) {
   const text = clean(source);
   if (!text) throw new Error('Write a short scene first.');
-  const lines = text.split(/\r?\n/).flatMap(line => line.includes('؛') ? line.split('؛') : [line]);
+  const lines = text.split(/\r?\n/).flatMap(line => {\n    if (/^\\s*\\[?\\d+(?::\\d{1,2}(?:\\.\\d+)?)?\\s*(?:-|–|—|to)\\s*\\d/.test(line)) return [line];\n    return line.split(/؛|;|(?<=[.!?؟])\\s+|\\s+(?:then|and then|سپس|بعدش|بعد)\\s+/i).filter(Boolean);\n  });
   const parsed = lines.map((line, index) => parseLine(line, index, duration)).filter(Boolean);
   if (!parsed.length) throw new Error('No scene beats were found.');
   const explicit = parsed.some(beat => Number.isFinite(beat.start) && Number.isFinite(beat.end));
@@ -166,7 +170,7 @@ export function compileScenario(scenario, nodes, basePose, baseRoot) {
   for (const beat of scenario.beats) {
     const beatRoot = { position: [...rootCursor.position], yaw: rootCursor.yaw };
     const span = Math.max(0.15, beat.end - beat.start);
-    const steps = ['walk', 'run', 'talk', 'wave'].includes(beat.action) ? 8 : 4;
+    const steps = ['walk', 'enter', 'exit', 'run', 'talk', 'wave', 'dance'].includes(beat.action) ? 8 : 4;
     for (let step = 0; step <= steps; step++) {
       const phase = step / steps;
       const time = beat.start + span * phase;
