@@ -1271,10 +1271,11 @@ document.querySelector('#clip-select').addEventListener('change', event => {
 document.querySelector('#model-file').addEventListener('change', async event => {
   const selectedFiles = Array.from(event.target.files || []);
   if (!selectedFiles.length) return;
-  clearScenarioActors();
-  activeScenario = null;
   try {
     await characterManager.loadFiles(selectedFiles);
+    clearScenarioActors();
+    activeScenario = null;
+    scenarioCaptionBeat = null;
     setStatus(`Imported ${characterManager.fileName} · ${characterManager.boneCount} bones · ${characterManager.clips.length} animation clip(s)`);
   } catch (error) {
     console.error(error);
