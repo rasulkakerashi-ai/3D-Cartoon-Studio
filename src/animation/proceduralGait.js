@@ -16,10 +16,14 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
     strideZ = -0.17 + 0.34 * swing;
     lift = Math.sin(swing * Math.PI) * 0.14;
   }
-  // Counter the torso/root bounce while the foot is in stance. The hip-to-foot
-  // target moves down by the same amount the character root moves up, keeping
-  // the planted foot at a stable world-space height. Swing lift remains additive.
-  const targetY = -0.585 - bodyOffsetY + lift;
+  // The foot mesh extends 0.12 units below its ankle pivot. With the hip pivot
+  // at 0.69, this places the sole exactly on the stage floor during stance.
+  // Counter root bounce so the ankle target compensates one-for-one; swing lift
+  // remains additive and raises the sole clear of the floor.
+  const hipHeight = 0.69;
+  const soleOffsetY = -0.12;
+  const groundY = 0;
+  const targetY = groundY - hipHeight - soleOffsetY - bodyOffsetY + lift;
   const distance = Math.min(upperLength + lowerLength - 0.001,
     Math.max(Math.abs(upperLength - lowerLength) + 0.001, Math.hypot(targetY, strideZ)));
   const targetAngle = Math.atan2(-strideZ, -targetY);
@@ -29,5 +33,5 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
     (upperLength ** 2 + lowerLength ** 2 - distance ** 2) / (2 * upperLength * lowerLength)));
   const hip = targetAngle - Math.acos(hipCos);
   const knee = Math.PI - Math.acos(kneeCos);
-  return { hip, knee, ankle: -(hip + knee), strideZ, lift, targetY, plantedFootY: bodyOffsetY + targetY, cycle, planted: cycle < stanceRatio };
+  const plantedFootY = bodyOffsetY + hipHeight + targetY + soleOffsetY;\n  return { hip, knee, ankle: -(hip + knee), strideZ, lift, targetY, plantedFootY, cycle, planted: cycle < stanceRatio };
 }
