@@ -14,20 +14,24 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
   const cycle = wrapped / tau;
   const stanceRatio = 0.62;
   const rearAnchor = -0.17;
-  const strideReach = 0.34;
-  let strideZ = rearAnchor;
+  const frontAnchor = 0.17;
+  const strideReach = frontAnchor - rearAnchor;
+  let strideZ = frontAnchor;
   let lift = 0;
   let toe = 0;
 
   if (cycle < stanceRatio) {
-    // The stance foot remains at a constant local depth. Toe roll is delayed
-    // until push-off so the sole stays flat for most of the support interval.
+    // The root advances by exactly the same distance that the foot moves
+    // backward in local space. Their sum is constant in world space.
+    strideZ = frontAnchor - strideReach * (cycle / stanceRatio);
+    // Toe roll is delayed until push-off so the sole stays flat for most
+    // of the support interval.
     const pushOff = smoothstep((cycle - stanceRatio * 0.78) / (stanceRatio * 0.22));
     toe = -0.22 * pushOff;
   } else {
     const swing = (cycle - stanceRatio) / (1 - stanceRatio);
     const swingEase = smoothstep(swing);
-    strideZ = rearAnchor + strideReach * Math.sin(Math.PI * swing);
+    strideZ = rearAnchor + strideReach * swingEase;
     lift = 0.14 * Math.sin(Math.PI * swing);
     // Keep the toe tucked just after lift-off, then return it to neutral
     // before landing. The first and last swing samples remain continuous.
@@ -62,4 +66,14 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
     strideZ, lift, targetY, plantedFootY, cycle,
     planted: cycle < stanceRatio
   };
+}
+
+/** Root travel needed to keep a planted foot stationary in world space. */
+export const WALK_STRIDE_DISTANCE_PER_CYCLE = 0.34 / 0.62;
+
+export function getWalkRootAdvance(deltaSeconds, phaseRate = 7.2) {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0 || !Number.isFinite(phaseRate) || phaseRate < 0) {
+    throw new RangeError('Walk delta and phase rate must be finite non-negative numbers');
+  }
+  return deltaSeconds * phaseRate / (Math.PI * 2) * WALK_STRIDE_DISTANCE_PER_CYCLE;
 }
