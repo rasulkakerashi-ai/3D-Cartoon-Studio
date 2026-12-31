@@ -11,12 +11,16 @@ export function solveJumpPose(progress) {
   const flight = t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t);
   const impact = Math.exp(-Math.pow((t - 0.86) / 0.075, 2));
   const actionWave = Math.sin(Math.PI * 2 * t);
+  const landingAsymmetry = 0.035 * impact * actionWave;
+  const spineRecoil = 0.032 * impact - 0.012 * flight * actionWave;
   return { rootY: 0.62 * flight, bodyPitch: -0.10 * takeoff + 0.055 * landing,
     bodyYaw: 0.024 * flight * actionWave,
     bodyRoll: 0.018 * flight * Math.cos(Math.PI * 2 * t),
+    pelvisDrop: 0.055 * impact, spineRecoil, hipSpread: 0.045 * impact,
+    landingAsymmetry,
     hipFold: -0.48 * flight + 0.10 * impact, kneeFold: 0.78 * flight + 0.34 * impact,
     ankleFold: -0.22 * flight - 0.12 * impact, armRaise: -0.52 * flight,
-    landingCompression: 0.10 * impact, landingWeight, elbowFold: 0.24 * flight + 0.12 * impact, finished: t >= 1 };
+    landingCompression: 0.10 * impact, elbowFold: 0.24 * flight + 0.12 * impact, finished: t >= 1 };
 }
 export function solveRunDynamics(phase) {
   const p = Number.isFinite(phase) ? phase : 0;
