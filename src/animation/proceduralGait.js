@@ -16,7 +16,10 @@ export function solveWalkLegPose(phase, offset, upperLength, lowerLength, bodyOf
     strideZ = -0.17 + 0.34 * swing;
     lift = Math.sin(swing * Math.PI) * 0.14;
   }
-  // Counter the torso/root bounce while the foot is in stance. The hip-to-foot\n  // target moves down by the same amount the character root moves up, keeping\n  // the planted foot at a stable world-space height. Swing lift remains additive.\n  const targetY = -0.585 - bodyOffsetY + lift;
+  // Counter the torso/root bounce while the foot is in stance. The hip-to-foot
+  // target moves down by the same amount the character root moves up, keeping
+  // the planted foot at a stable world-space height. Swing lift remains additive.
+  const targetY = -0.585 - bodyOffsetY + lift;
   const distance = Math.min(upperLength + lowerLength - 0.001,
     Math.max(Math.abs(upperLength - lowerLength) + 0.001, Math.hypot(targetY, strideZ)));
   const targetAngle = Math.atan2(-strideZ, -targetY);
