@@ -231,8 +231,20 @@ export function createImportedGaitRetargeter(mapping, root) {
     let applied = 0;
     // Shift the pelvis toward the supporting side without translating the
     // model root. The subsequent two-bone IK keeps the planted ankle anchored.
-    const pelvisOffset = rightAxis.clone().multiplyScalar(-Math.cos(phase) * pelvisShiftScale);
-    if (pelvisOffset.lengthSq() > 1e-12) {
+    const pelvisOffsetRoot = rightAxis.clone().multiplyScalar(-Math.cos(phase) * pelvisShiftScale);
+    if (pelvisOffsetRoot.lengthSq() > 1e-12) {
+      root.updateMatrixWorld(true);
+      const rootOrigin = root.getWorldPosition(new THREE.Vector3());
+      const worldOffset = root.localToWorld(pelvisOffsetRoot.clone()).sub(rootOrigin);
+      const parent = bones.hips.parent;
+      const parentWorldQuaternion = parent?.getWorldQuaternion(new THREE.Quaternion()) || new THREE.Quaternion();
+      const parentWorldScale = parent?.getWorldScale(new THREE.Vector3()) || new THREE.Vector3(1, 1, 1);
+      const pelvisOffset = worldOffset.applyQuaternion(parentWorldQuaternion.invert());
+      pelvisOffset.set(
+        parentWorldScale.x ? pelvisOffset.x / parentWorldScale.x : 0,
+        parentWorldScale.y ? pelvisOffset.y / parentWorldScale.y : 0,
+        parentWorldScale.z ? pelvisOffset.z / parentWorldScale.z : 0
+      );
       bones.hips.position.add(pelvisOffset);
       appliedPositions.push({ bone: bones.hips, delta: pelvisOffset });
       root.updateMatrixWorld(true);
