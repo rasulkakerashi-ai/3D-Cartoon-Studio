@@ -105,6 +105,8 @@ test('stance foot remains fixed in world space while the opposite foot swings', 
   retargeter.apply(Math.PI * 0.5, true); // left stance
   root.updateMatrixWorld(true);
   const plantedA = leftFoot.getWorldPosition(new THREE.Vector3());
+  root.position.x += 0.05; // simulate root translation during stance
+  retargeter.beginFrame(); // mixer frame boundary must not clear the world anchor
   retargeter.apply(Math.PI * 0.8, true); // still left stance
   root.updateMatrixWorld(true);
   const plantedB = leftFoot.getWorldPosition(new THREE.Vector3());
