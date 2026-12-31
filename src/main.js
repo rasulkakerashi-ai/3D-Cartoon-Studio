@@ -9,7 +9,8 @@ import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
-import { parseScenario, compileScenario } from './animation/scenarioDirector.js';
+import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
+import { createScenarioActorInstances, applyScenarioActorTrack, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import './styles.css';
 
@@ -67,6 +68,17 @@ let recordedChunks = [];
 let activeScenario = null;
 let scenarioCaptionBeat = null;
 let scenarioFaceBeat = null;
+let scenarioActorInstances = [];
+let scenarioActorTracks = [];
+let scenarioSourceRoot = null;
+let scenarioSourceWasVisible = true;
+function clearScenarioActors() {
+  if (scenarioSourceRoot) scenarioSourceRoot.visible = scenarioSourceWasVisible;
+  disposeScenarioActorInstances(scene, scenarioActorInstances);
+  scenarioActorInstances = [];
+  scenarioActorTracks = [];
+  scenarioSourceRoot = null;
+}
 const history = createHistoryStack({ limit: 80 });
 let restoringHistory = false;
 
@@ -960,6 +972,10 @@ function applyPoseAt(time) {
     syncRootControls();
   }
   if (selectedJoint) showJoint(selectedJoint);
+  scenarioActorInstances.forEach(instance => {
+    const track = scenarioActorTracks.find(item => item.actor === instance.actor);
+    if (track?.frames.length) applyScenarioActorTrack(instance, track.frames, time);
+  });
 }
 document.querySelector('#auto-key').addEventListener('change', event => {
   autoKeyEnabled = event.target.checked;
@@ -1002,8 +1018,37 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
   try {
     const source = document.querySelector('#scenario-script').value;
     const parsed = parseScenario(source, timelineDuration);
+    clearScenarioActors();
     const nodes = rigNodes();
-    const frames = compileScenario(parsed, nodes, capturePose(), readRootTransform());
+    let frames;
+    if (parsed.actors.length > 1) {
+      const sourceRoot = characterManager.root;
+      const instances = createScenarioActorInstances({
+        scene,
+        sourceRoot,
+        actorNames: parsed.actors
+      });
+      try {
+        const tracks = compileScenarioTracks(parsed, instances.map(instance => ({
+          actor: instance.actor,
+          nodes: instance.nodes,
+          basePose: instance.basePose,
+          baseRoot: { position: [0, 0, 0], yaw: 0 }
+        })));
+        if (tracks.some(track => !track.frames.length)) throw new Error('Every scenario role needs an animatable action or interaction.');
+        scenarioActorInstances = instances;
+        scenarioActorTracks = tracks;
+        scenarioSourceRoot = sourceRoot;
+        scenarioSourceWasVisible = sourceRoot.visible;
+        sourceRoot.visible = false;
+        frames = tracks[0].frames;
+      } catch (error) {
+        disposeScenarioActorInstances(scene, instances);
+        throw error;
+      }
+    } else {
+      frames = compileScenario(parsed, nodes, capturePose(), readRootTransform());
+    }
     checkpointHistory();
     activeScenario = parsed;
     scenarioCaptionBeat = null;
@@ -1016,8 +1061,8 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     renderKeyframeMarkers();
     applyPoseAt(0);
     updateTimelineUI();
-    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · dialogue captions synchronized';
-    setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses');
+    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · dialogue captions synchronized';
+    setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses' + (scenarioActorInstances.length ? ' · ' + scenarioActorInstances.length + ' independent characters' : ''));
   } catch (error) {
     summary.textContent = error.message;
     setStatus('Scenario generation failed: ' + error.message);
@@ -1182,6 +1227,8 @@ document.querySelector('#clip-select').addEventListener('change', event => {
 document.querySelector('#model-file').addEventListener('change', async event => {
   const selectedFiles = Array.from(event.target.files || []);
   if (!selectedFiles.length) return;
+  clearScenarioActors();
+  activeScenario = null;
   try {
     await characterManager.loadFiles(selectedFiles);
     setStatus(`Imported ${characterManager.fileName} · ${characterManager.boneCount} bones · ${characterManager.clips.length} animation clip(s)`);
