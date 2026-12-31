@@ -1022,6 +1022,7 @@ timelineScrubber.addEventListener('input', () => {
   document.querySelector('#play-toggle').textContent = '▶';
   timelineTime = Number(timelineScrubber.value);
   applyPoseAt(timelineTime);
+  updateScenarioCaption(timelineTime);
   updateTimelineUI();
 });
 renderKeyframeMarkers();
