@@ -26,7 +26,7 @@ const characterManager = createCharacterManager({
   scene,
   proceduralRoot: characterRoot,
   setStatus: message => setStatus(message),
-  onCharacterLoaded: ({ fileName, boneCount, clipCount, mappingSummary }) => {
+  onCharacterLoaded: ({ fileName, boneCount, clipCount, mappingSummary, gaitEnabled, gaitMissing }) => {
     history.clear();
     updateHistoryControls();
     keyframes = [];
@@ -36,7 +36,7 @@ const characterManager = createCharacterManager({
     refreshRigTree();
     document.querySelector('#model-source').textContent = fileName.length > 18 ? fileName.slice(0, 15) + '…' : fileName;
     document.querySelector('#clip-count').textContent = String(clipCount);
-    document.querySelector('#rig-info').textContent = mappingSummary || (boneCount ? `${boneCount} bones` : 'No skeletal bones');
+    document.querySelector('#rig-info').textContent = (mappingSummary || (boneCount ? `${boneCount} bones` : 'No skeletal bones')) + (gaitEnabled ? ' · walk overlay ready' : (boneCount > 0 && gaitMissing?.length ? ' · walk needs core leg bones' : ''));
     document.querySelector('#fur-palette').disabled = true;
     document.querySelector('#fur-roughness').disabled = true;
     document.querySelector('.inspector-title b').textContent = fileName.replace(/\\.(glb|gltf)$/i, '');
@@ -1128,7 +1128,11 @@ function animate() {
       updateTimelineUI();
     }
   }
-  if (characterManager.isImported && isPlaying) characterManager.update(delta);
+  if (characterManager.isImported && isPlaying) {
+    const overlayWalking = currentAction === 'walk' && !keyframes.length;
+    const gaitResult = characterManager.update(delta, { phase: elapsed * 7.2, walking: overlayWalking });
+    if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
+  }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
   if (!characterManager.isImported && isPlaying && !keyframes.length) {
     const walking = currentAction === 'walk';
