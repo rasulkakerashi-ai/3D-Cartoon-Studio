@@ -663,6 +663,7 @@ Object.entries(rootControls).forEach(([axis, input]) => {
     document.querySelector('#play-toggle').textContent = '▶';
     if (axis === 'x' || axis === 'z') actorRoot().position[axis] = characterManager.basePosition[axis] + Number(input.value);
     else actorRoot().rotation.y = characterManager.baseYaw + THREE.MathUtils.degToRad(Number(input.value));
+    resetWalkRootMotion();
     syncRootControls();
     if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   });
@@ -671,6 +672,7 @@ document.querySelector('#reset-root').addEventListener('click', () => {
   checkpointHistory();
   actorRoot().position.copy(characterManager.basePosition);
   actorRoot().rotation.y = characterManager.baseYaw;
+  resetWalkRootMotion();
   syncRootControls();
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   setStatus('Character root transform reset');
@@ -1039,7 +1041,9 @@ function setQuality(next) {
 }
 document.querySelectorAll('[data-quality]').forEach(button => button.addEventListener('click', () => setQuality(button.dataset.quality)));
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
-  currentAction = button.dataset.action;
+  const nextAction = button.dataset.action;
+  if (currentAction === 'walk' && nextAction !== 'walk') resetWalkRootMotion();
+  currentAction = nextAction;
   document.querySelectorAll('[data-action]').forEach(item => item.classList.toggle('active', item === button));
   setStatus(`Preview action: ${currentAction}`);
 }));
@@ -1052,7 +1056,8 @@ const cameraViews = {
 function setCameraView(view) {
   const position = cameraViews[view] || cameraViews.perspective;
   camera.position.copy(position);
-  controls.target.set(0, 1.25, 0);
+  camera.position.z += walkCameraOffsetZ;
+  controls.target.set(0, 1.25, walkCameraOffsetZ);
   controls.update();
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
   setStatus(`Camera view: ${view}`);
@@ -1064,16 +1069,18 @@ document.querySelector('#play-toggle').addEventListener('click', event => {
   event.currentTarget.textContent = isPlaying ? 'Ⅱ' : '▶';
   if (isPlaying && timelineTime >= timelineDuration) timelineTime = 0;
 });
+function resetWalkRootMotion() {
+  if (!walkCameraOffsetZ) return;
+  characterRoot.position.z -= walkCameraOffsetZ;
+  camera.position.z -= walkCameraOffsetZ;
+  controls.target.z -= walkCameraOffsetZ;
+  walkCameraOffsetZ = 0;
+  controls.update();
+}
 document.querySelector('#stop-button').addEventListener('click', () => {
   isPlaying = false;
   elapsed = 0;
-  if (walkCameraOffsetZ) {
-    characterRoot.position.z -= walkCameraOffsetZ;
-    camera.position.z -= walkCameraOffsetZ;
-    controls.target.z -= walkCameraOffsetZ;
-    walkCameraOffsetZ = 0;
-    controls.update();
-  }
+  resetWalkRootMotion();
   timelineTime = 0;
   applyPoseAt(timelineTime);
   updateTimelineUI();
