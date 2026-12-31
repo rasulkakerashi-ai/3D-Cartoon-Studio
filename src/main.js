@@ -49,6 +49,7 @@ const stageController = createStageController({
 });
 let selectedJoint = null;
 let currentAction = 'idle';
+let currentExpression = 'neutral';
 let isPlaying = true;
 let elapsed = 0;
 let quality = 'balanced';
@@ -428,6 +429,7 @@ function applyPhotoCharacter(next, file) {
   Object.keys(animatedParts).forEach(key => delete animatedParts[key]);
   Object.assign(animatedParts, next.parts);
   photoCharacter = next;
+  setExpression(currentExpression);
   characterRoot.position.set(0, 0, 0);
   characterRoot.rotation.set(0, 0, 0);
   keyframes = [];
@@ -962,25 +964,38 @@ stageController.bindControls();
 stageController.setEnvironment('studio');
 
 const expressions = {
-  neutral: { mouth: [0.09, 0.035, 0.025], eyeY: 1, browY: 0, ear: 0 },
-  happy: { mouth: [0.115, 0.07, 0.03], eyeY: 0.88, browY: -0.08, ear: -0.10 },
-  curious: { mouth: [0.055, 0.075, 0.03], eyeY: 1.16, browY: 0.13, ear: 0.13 },
-  sad: { mouth: [0.085, 0.025, 0.025], eyeY: 0.9, browY: 0.20, ear: 0.18 }
+  neutral: { mouth: [1, 1, 1], eyeY: 1, browY: 0, ear: 0 },
+  happy: { mouth: [1.28, 2, 1.2], eyeY: 0.88, browY: -0.08, ear: -0.10 },
+  curious: { mouth: [0.61, 2.14, 1.2], eyeY: 1.16, browY: 0.13, ear: 0.13 },
+  sad: { mouth: [0.94, 0.71, 1], eyeY: 0.9, browY: 0.20, ear: 0.18 }
 };
 function setExpression(name) {
-  const expression = expressions[name] || expressions.neutral;
-  animatedParts.mouth.scale.set(...expression.mouth);
-  animatedParts.eyes.forEach(eye => { eye.scale.y = 0.13 * expression.eyeY; });
-  animatedParts.brows.forEach((brow, index) => {
-    brow.rotation.z = (index === 0 ? 1 : -1) * expression.browY;
+  currentExpression = expressions[name] ? name : 'neutral';
+  const expression = expressions[currentExpression];
+  if (animatedParts.mouth) {
+    animatedParts.mouth.userData.baseScale ??= animatedParts.mouth.scale.toArray();
+    animatedParts.mouth.scale.set(
+      animatedParts.mouth.userData.baseScale[0] * expression.mouth[0],
+      animatedParts.mouth.userData.baseScale[1] * expression.mouth[1],
+      animatedParts.mouth.userData.baseScale[2] * expression.mouth[2]
+    );
+  }
+  animatedParts.eyes?.forEach(eye => {
+    eye.userData.openScaleY ??= eye.scale.y;
+    eye.scale.y = eye.userData.openScaleY * expression.eyeY;
   });
-  animatedParts.ears.forEach((ear, index) => {
-    ear.rotation.z = (index === 0 ? 1 : -1) * (-0.18 + expression.ear);
+  animatedParts.brows?.forEach((brow, index) => {
+    brow.userData.baseRotationZ ??= brow.rotation.z;
+    brow.rotation.z = brow.userData.baseRotationZ + (index === 0 ? 1 : -1) * expression.browY;
+  });
+  animatedParts.ears?.forEach((ear, index) => {
+    ear.userData.baseRotationZ ??= ear.rotation.z;
+    ear.rotation.z = ear.userData.baseRotationZ + (index === 0 ? 1 : -1) * expression.ear;
   });
   document.querySelectorAll('[data-expression]').forEach(button =>
-    button.classList.toggle('active', button.dataset.expression === name)
+    button.classList.toggle('active', button.dataset.expression === currentExpression)
   );
-  setStatus(`Milo expression: ${name}`);
+  setStatus(`Character expression: ${currentExpression}`);
 }
 document.querySelectorAll('[data-expression]').forEach(button =>
   button.addEventListener('click', () => setExpression(button.dataset.expression))
@@ -1099,8 +1114,9 @@ function animate() {
     animatedParts.head.rotation.y = headPose.yaw;
     animatedParts.head.rotation.z = headPose.roll;
     animatedParts.eyes.forEach(eye => {
-      eye.scale.y = eye.userData.openScaleY ??= eye.scale.y;
-      eye.scale.y = eye.userData.openScaleY * (1 - headPose.blink * 0.92);
+      eye.userData.openScaleY ??= eye.scale.y;
+      const expressionEyeY = (expressions[currentExpression] || expressions.neutral).eyeY;
+      eye.scale.y = eye.userData.openScaleY * expressionEyeY * (1 - headPose.blink * 0.92);
     });
     animatedParts.pupils?.forEach(pupil => {
       pupil.position.x = (pupil.userData.baseX ??= pupil.position.x) + headPose.gazeX;
