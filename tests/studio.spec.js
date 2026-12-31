@@ -336,6 +336,7 @@ test('scenario director assigns a distinct GLB model to an individual character 
   await page.goto('/');
   await page.locator('#scenario-script').fill([
     '0-3 | Milo | walk | enters the room',
+    '0-3 | Nina | walk | waits by the door',
     '3-6 | Milo | wave | Milo: Hello, Nina!',
     '6-10 | Nina | talk | Nina: Hello, Milo!'
   ].join('\n'));
