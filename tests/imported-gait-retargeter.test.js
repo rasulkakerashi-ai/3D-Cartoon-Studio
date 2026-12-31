@@ -137,3 +137,27 @@ test('swing foot lifts and returning to idle restores the source pose', () => {
   assert.ok(1 - Math.abs(leftLower.quaternion.dot(baseLower)) < 1e-7);
   assert.ok(1 - Math.abs(leftFoot.quaternion.dot(baseFoot)) < 1e-7);
 });
+
+
+test('calibrates a humanoid whose local up axis is not world Y', () => {
+  const root = makeHumanoid();
+  const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+  root.traverse(node => {
+    if (node.isBone) node.position.applyQuaternion(quarterTurn);
+  });
+  root.updateMatrixWorld(true);
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  assert.equal(retargeter.enabled, true);
+  const axes = retargeter.axes;
+  assert.ok(Math.abs(axes.up.dot(new THREE.Vector3(0, 0, 1))) > 0.99, 'up axis should follow the skeleton landmarks');
+  assert.ok(Math.abs(axes.forward.dot(new THREE.Vector3(0, -1, 0))) > 0.99, 'forward should derive from left/right and up landmarks');
+
+  const foot = mapping.bones.leftFoot;
+  const before = foot.getWorldPosition(new THREE.Vector3());
+  retargeter.apply(Math.PI * 1.5, true);
+  root.updateMatrixWorld(true);
+  const after = foot.getWorldPosition(new THREE.Vector3());
+  const upWorld = axes.up.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  assert.ok(after.clone().sub(before).dot(upWorld) > 0.01, 'swing clearance should follow the calibrated up axis');
+});
