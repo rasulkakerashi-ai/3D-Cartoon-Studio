@@ -791,7 +791,7 @@ function loadProject(project) {
   activeScenario = project.scenario?.beats?.length ? project.scenario : null;
   if (activeScenario) {
     document.querySelector('#scenario-script').value = activeScenario.source || '';
-    document.querySelector('#scenario-summary').textContent = activeScenario.beats.length + ' scene beats restored';
+    document.querySelector('#scenario-summary').textContent = activeScenario.beats.length + ' scene beats restored · ' + (activeScenario.actors?.length || 0) + ' character roles';
   } else {
     document.querySelector('#scenario-summary').textContent = 'No scenario loaded';
   }
@@ -1016,7 +1016,7 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     renderKeyframeMarkers();
     applyPoseAt(0);
     updateTimelineUI();
-    summary.textContent = parsed.beats.length + ' scene beats · ' + frames.length + ' generated poses · dialogue captions synchronized';
+    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · dialogue captions synchronized';
     setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses');
   } catch (error) {
     summary.textContent = error.message;
