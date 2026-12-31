@@ -1,4 +1,4 @@
-name: Build and browser checks # verify final multi-actor staging facial animation and docs # includes scenario director validation and full-body action mapping
+name: Build and browser checks # verify scenario project roundtrip and live multi-actor playback # includes scenario director validation and full-body action mapping
 
 on:
   push:
