@@ -1,0 +1,184 @@
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const clean = value => String(value || '').trim();
+const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').trim();
+
+const ACTIONS = [
+  { id: 'walk', words: ['walk', 'walking', 'راه بر', 'راه میر', 'قدم'] },
+  { id: 'run', words: ['run', 'running', 'دو', 'می دود', 'بدو'] },
+  { id: 'jump', words: ['jump', 'jumping', 'پرش', 'می پرد', 'بپر'] },
+  { id: 'wave', words: ['wave', 'waving', 'دست تکان', 'سلام'] },
+  { id: 'turn', words: ['turn', 'turns', 'چرخ', 'برمی گردد', 'می چرخد'] },
+  { id: 'sit', words: ['sit', 'sitting', 'می نشیند', 'بنشین'] },
+  { id: 'talk', words: ['talk', 'talking', 'speak', 'speaks', 'حرف', 'صحبت', 'می گوید'] },
+  { id: 'idle', words: ['idle', 'wait', 'waits', 'می ایستد', 'صبر'] }
+];
+
+function detectAction(text) {
+  const value = normalize(text);
+  for (const action of ACTIONS) {
+    if (action.words.some(word => value.includes(normalize(word)))) return action.id;
+  }
+  return 'talk';
+}
+
+function parseClock(value) {
+  const token = clean(value);
+  if (!token) return null;
+  if (/^\d+(?:\.\d+)?$/.test(token)) return Number(token);
+  const match = token.match(/^(\d+):(\d{1,2})(?:\.(\d+))?$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) + Number('0.' + (match[3] || '0')) : null;
+}
+
+function parseLine(line, index, duration) {
+  const raw = clean(line);
+  if (!raw || raw.startsWith('#')) return null;
+  let start = null;
+  let end = null;
+  let body = raw;
+  const time = raw.match(/^\s*\[?(\d+(?::\d{1,2}(?:\.\d+)?)?)\s*(?:-|–|—|to)\s*(\d+(?::\d{1,2}(?:\.\d+)?)?)\]?\s*(?:\||:)?\s*(.*)$/i);
+  if (time) {
+    start = parseClock(time[1]);
+    end = parseClock(time[2]);
+    body = time[3] || '';
+  }
+  const parts = body.split('|').map(clean).filter(Boolean);
+  let actionText = parts.length > 1 ? parts[0] : body;
+  let dialogueText = parts.length > 1 ? parts.slice(1).join(' | ') : '';
+  let speaker = '';
+  const speakerMatch = dialogueText.match(/^([^:：]{1,32})[:：]\s*(.*)$/);
+  if (speakerMatch) {
+    speaker = clean(speakerMatch[1]);
+    dialogueText = clean(speakerMatch[2]);
+  } else {
+    const inlineSpeaker = actionText.match(/^([^:：]{1,32})[:：]\s*(.*)$/);
+    if (inlineSpeaker && !/^\d/.test(inlineSpeaker[1])) {
+      speaker = clean(inlineSpeaker[1]);
+      actionText = clean(inlineSpeaker[2]);
+    }
+  }
+  const action = detectAction(actionText);
+  if (!dialogueText && action === 'talk') {
+    dialogueText = actionText.replace(/^(talk|talking|speak|speaks|حرف بزن|صحبت کن)\s*/i, '').trim();
+  }
+  return { index, start, end, action, speaker, dialogue: dialogueText, description: actionText || raw, source: raw };
+}
+
+export function parseScenario(source, duration = 10) {
+  const text = clean(source);
+  if (!text) throw new Error('Write a short scene first.');
+  const lines = text.split(/\r?\n/).flatMap(line => line.includes('؛') ? line.split('؛') : [line]);
+  const parsed = lines.map((line, index) => parseLine(line, index, duration)).filter(Boolean);
+  if (!parsed.length) throw new Error('No scene beats were found.');
+  const explicit = parsed.some(beat => Number.isFinite(beat.start) && Number.isFinite(beat.end));
+  const beats = parsed.map((beat, index) => {
+    const start = Number.isFinite(beat.start) ? beat.start : (explicit ? (index ? parsed[index - 1].end ?? 0 : 0) : index * duration / parsed.length);
+    const end = Number.isFinite(beat.end) ? beat.end : (explicit ? Math.min(duration, start + duration / parsed.length) : (index + 1) * duration / parsed.length);
+    return { ...beat, start: clamp(start, 0, duration), end: clamp(Math.max(start + 0.15, end), 0.15, duration) };
+  }).sort((a, b) => a.start - b.start);
+  for (let i = 0; i < beats.length; i++) {
+    if (beats[i].end <= beats[i].start) throw new Error('Every scene beat needs a positive duration.');
+    if (i && beats[i].start < beats[i - 1].start) throw new Error('Scene beats must be ordered by time.');
+  }
+  return { version: 1, duration, source: text, beats };
+}
+
+function roleOf(name) {
+  const n = normalize(name).replace(/mixamo rig /g, '');
+  const side = /left| l /.test(' ' + n + ' ') ? 'left' : (/right| r /.test(' ' + n + ' ') ? 'right' : '');
+  if (/head|neck/.test(n)) return { role: 'head', side };
+  if (/spine|chest|torso|body|hips|pelvis/.test(n)) return { role: 'torso', side };
+  if (/shoulder|upperarm|arm$|arm /.test(n)) return { role: 'shoulder', side };
+  if (/forearm|lowerarm|elbow/.test(n)) return { role: 'elbow', side };
+  if (/upleg|thigh|hip$|upper leg/.test(n)) return { role: 'hip', side };
+  if (/leg|knee|calf|shin|lowerleg/.test(n)) return { role: 'knee', side };
+  if (/foot|ankle|toe/.test(n)) return { role: 'foot', side };
+  return null;
+}
+
+function poseForBeat(nodes, basePose, beat, phase, baseRoot) {
+  const pose = {};
+  const root = { position: [...baseRoot.position], yaw: baseRoot.yaw };
+  const wave = Math.sin(phase * Math.PI * 2);
+  const amount = beat.action === 'run' ? 1.0 : 0.72;
+  for (const node of nodes) {
+    const base = basePose[node.uuid] || [0, 0, 0];
+    const mapped = roleOf(node.name || '');
+    const next = [...base];
+    if (mapped) {
+      const sign = mapped.side === 'left' ? 1 : mapped.side === 'right' ? -1 : 1;
+      switch (beat.action) {
+        case 'walk':
+        case 'run':
+          if (mapped.role === 'hip') next[0] += wave * 0.48 * amount * sign;
+          if (mapped.role === 'knee') next[0] += Math.max(0, -wave * sign) * (beat.action === 'run' ? 0.82 : 0.48);
+          if (mapped.role === 'foot') next[0] += Math.max(0, wave * sign) * 0.18;
+          if (mapped.role === 'shoulder') next[0] -= wave * 0.32 * amount * sign;
+          if (mapped.role === 'elbow') next[0] += 0.16 * amount;
+          if (mapped.role === 'torso') next[0] += 0.035;
+          break;
+        case 'jump':
+          if (mapped.role === 'hip') next[0] -= Math.sin(phase * Math.PI) * 0.42;
+          if (mapped.role === 'knee') next[0] += Math.sin(phase * Math.PI) * 0.78;
+          if (mapped.role === 'foot') next[0] -= Math.sin(phase * Math.PI) * 0.18;
+          if (mapped.role === 'shoulder') next[0] -= Math.sin(phase * Math.PI) * 0.55;
+          if (mapped.role === 'elbow') next[0] += Math.sin(phase * Math.PI) * 0.22;
+          break;
+        case 'wave':
+          if (mapped.role === 'shoulder' && mapped.side === 'right') next[2] -= 0.95 + Math.sin(phase * Math.PI * 4) * 0.12;
+          if (mapped.role === 'elbow' && mapped.side === 'right') next[0] -= 0.55 + Math.sin(phase * Math.PI * 4) * 0.18;
+          if (mapped.role === 'head') next[2] += 0.035;
+          break;
+        case 'turn':
+          if (mapped.role === 'head') next[1] += Math.sin(phase * Math.PI) * 0.18;
+          break;
+        case 'sit':
+          if (mapped.role === 'hip') next[0] -= 0.7;
+          if (mapped.role === 'knee') next[0] += 1.05;
+          if (mapped.role === 'torso') next[0] -= 0.12;
+          break;
+        case 'talk':
+          if (mapped.role === 'head') next[0] += Math.sin(phase * Math.PI * 4) * 0.045;
+          if (mapped.role === 'shoulder') next[0] += Math.sin(phase * Math.PI * 2) * 0.08;
+          if (mapped.role === 'torso') next[0] += Math.sin(phase * Math.PI * 2) * 0.025;
+          break;
+        default:
+          if (mapped.role === 'torso') next[0] += Math.sin(phase * Math.PI * 2) * 0.012;
+      }
+    }
+    pose[node.uuid] = next;
+  }
+  if (beat.action === 'walk' || beat.action === 'run') {
+    root.position[2] += phase * (beat.action === 'run' ? 1.35 : 0.9);
+  } else if (beat.action === 'jump') {
+    root.position[1] += Math.sin(phase * Math.PI) * 0.58;
+  } else if (beat.action === 'turn') {
+    root.yaw += phase * Math.PI;
+  }
+  return { pose, root };
+}
+
+export function compileScenario(scenario, nodes, basePose, baseRoot) {
+  if (!scenario?.beats?.length) throw new Error('Scenario has no actions to animate.');
+  if (!Array.isArray(nodes) || !nodes.length) throw new Error('Load a character before generating animation.');
+  const frames = [];
+  const duration = scenario.duration || 10;
+  for (const beat of scenario.beats) {
+    const span = Math.max(0.15, beat.end - beat.start);
+    const steps = beat.action === 'walk' || beat.action === 'run' || beat.action === 'talk' || beat.action === 'wave' ? 8 : 4;
+    for (let step = 0; step <= steps; step++) {
+      const phase = step / steps;
+      const time = beat.start + span * phase;
+      const generated = poseForBeat(nodes, basePose, beat, phase, baseRoot);
+      frames.push({ time: Math.round(time * 1000) / 1000, pose: generated.pose, root: generated.root, interpolation: 'smooth' });
+    }
+  }
+  frames.sort((a, b) => a.time - b.time);
+  const unique = [];
+  for (const frame of frames) {
+    if (unique.length && Math.abs(unique[unique.length - 1].time - frame.time) < 0.001) unique[unique.length - 1] = frame;
+    else unique.push(frame);
+  }
+  if (unique[0].time > 0) unique.unshift({ ...unique[0], time: 0 });
+  if (unique[unique.length - 1].time < duration) unique.push({ ...unique[unique.length - 1], time: duration });
+  return unique;
+}
