@@ -10,7 +10,10 @@ export function solveJumpPose(progress) {
   const landingWeight = smooth((t - 0.88) / 0.12);
   const flight = t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t);
   const impact = Math.exp(-Math.pow((t - 0.86) / 0.075, 2));
-  return { rootY: 0.62 * flight, bodyPitch: -0.10 * takeoff + 0.055 * landing, bodyRoll: 0,
+  const actionWave = Math.sin(Math.PI * 2 * t);
+  return { rootY: 0.62 * flight, bodyPitch: -0.10 * takeoff + 0.055 * landing,
+    bodyYaw: 0.024 * flight * actionWave,
+    bodyRoll: 0.018 * flight * Math.cos(Math.PI * 2 * t),
     hipFold: -0.48 * flight + 0.10 * impact, kneeFold: 0.78 * flight + 0.34 * impact,
     ankleFold: -0.22 * flight - 0.12 * impact, armRaise: -0.52 * flight,
     landingCompression: 0.10 * impact, landingWeight, elbowFold: 0.24 * flight + 0.12 * impact, finished: t >= 1 };
@@ -18,6 +21,9 @@ export function solveJumpPose(progress) {
 export function solveRunDynamics(phase) {
   const p = Number.isFinite(phase) ? phase : 0;
   return { bob: 0.022 * (1 - Math.cos(2 * p)), pitch: 0.052 + Math.sin(p) * 0.014,
+    yaw: Math.sin(p) * 0.026,
     roll: Math.sin(2 * p) * 0.021, armBoost: 1.18, legBoost: 1.12,
-    supportShift: -Math.cos(p) * 0.031, counterLean: Math.cos(p) * 0.023 };
+    supportShift: -Math.cos(p) * 0.031, counterLean: Math.cos(p) * 0.023,
+    headCounterYaw: -Math.sin(p) * 0.018,
+    headCounterRoll: -Math.sin(2 * p) * 0.010 };
 }
