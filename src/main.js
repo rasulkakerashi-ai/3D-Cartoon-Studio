@@ -976,7 +976,7 @@ function updateScenarioCaption(time) {
   }
   const beat = activeScenario.beats.find(item => time >= item.start && time <= item.end);
   if (scenarioFaceBeat !== beat) {
-    setExpression(beat?.emotion || 'neutral');
+    setExpression(beat?.emotion || 'neutral', { silent: true });
     scenarioFaceBeat = beat || null;
   }
   if (!beat?.dialogue) {
@@ -1064,7 +1064,7 @@ const expressions = {
   angry: { mouth: [1.12, 1.25, 1.05], eyeY: 0.78, browY: -0.28, ear: -0.12 },
   surprised: { mouth: [0.78, 2.45, 1.1], eyeY: 1.28, browY: 0.25, ear: 0.20 }
 };
-function setExpression(name) {
+function setExpression(name, { silent = false } = {}) {
   currentExpression = expressions[name] ? name : 'neutral';
   const expression = expressions[currentExpression];
   if (animatedParts.mouth) {
@@ -1090,7 +1090,7 @@ function setExpression(name) {
   document.querySelectorAll('[data-expression]').forEach(button =>
     button.classList.toggle('active', button.dataset.expression === currentExpression)
   );
-  setStatus(`Character expression: ${currentExpression}`);
+  if (!silent) setStatus(`Character expression: ${currentExpression}`);
 }
 document.querySelectorAll('[data-expression]').forEach(button =>
   button.addEventListener('click', () => setExpression(button.dataset.expression))
