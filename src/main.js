@@ -1180,7 +1180,7 @@ document.querySelector('#scenario-actor-assets-list').addEventListener('change',
     if (previousRoot && previousRoot !== loaded.root) disposeScenarioActorAsset(previousRoot);
     scenarioActorAssetRequirements.delete(actor);
     if (note) {
-      note.textContent = 'Custom model ready · ' + loaded.fileName + ' · ' + loaded.clipCount + ' animation clips';
+      note.textContent = 'Custom model ready · ' + loaded.fileName + ' · ' + loaded.clipCount + ' animation clip' + (loaded.clipCount === 1 ? '' : 's');
       note.classList.add('ready');
     }
     setStatus(actor + ' character loaded · ' + loaded.fileName + (loaded.clipCount ? ' · ' + loaded.clipCount + ' imported animation clips' : ' · procedural animation fallback'));
@@ -1257,7 +1257,7 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     summary.dataset.actorTracks = String(scenarioActorTracks.length);
     const customRoleCount = scenarioActorInstances.filter(instance => scenarioActorAssets.has(instance.actor)).length;
     const importedClipCount = scenarioActorInstances.reduce((count, instance) => count + (instance.animationClips?.length || 0), 0);
-    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · ' + customRoleCount + ' custom role model' + (customRoleCount === 1 ? '' : 's') + ' · ' + importedClipCount + ' imported animation clips · dialogue captions synchronized';
+    summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · ' + customRoleCount + ' custom role model' + (customRoleCount === 1 ? '' : 's') + ' · ' + importedClipCount + ' imported animation clip' + (importedClipCount === 1 ? '' : 's') + ' · dialogue captions synchronized';
     setStatus('Scenario converted to animation · ' + parsed.beats.length + ' beats / ' + frames.length + ' poses' + (scenarioActorInstances.length ? ' · ' + scenarioActorInstances.length + ' independent characters' : ''));
   } catch (error) {
     summary.textContent = error.message;
