@@ -1059,7 +1059,9 @@ const expressions = {
   neutral: { mouth: [1, 1, 1], eyeY: 1, browY: 0, ear: 0 },
   happy: { mouth: [1.28, 2, 1.2], eyeY: 0.88, browY: -0.08, ear: -0.10 },
   curious: { mouth: [0.61, 2.14, 1.2], eyeY: 1.16, browY: 0.13, ear: 0.13 },
-  sad: { mouth: [0.94, 0.71, 1], eyeY: 0.9, browY: 0.20, ear: 0.18 }
+  sad: { mouth: [0.94, 0.71, 1], eyeY: 0.9, browY: 0.20, ear: 0.18 },
+  angry: { mouth: [1.12, 1.25, 1.05], eyeY: 0.78, browY: -0.28, ear: -0.12 },
+  surprised: { mouth: [0.78, 2.45, 1.1], eyeY: 1.28, browY: 0.25, ear: 0.20 }
 };
 function setExpression(name) {
   currentExpression = expressions[name] ? name : 'neutral';
@@ -1221,6 +1223,17 @@ function animate() {
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
   updateScenarioCaption(timelineTime);
+  const speakingBeat = activeScenario?.beats.find(item => timelineTime >= item.start && timelineTime <= item.end && item.dialogue);
+  if (animatedParts.mouth) {
+    animatedParts.mouth.userData.baseScale ??= animatedParts.mouth.scale.toArray();
+    const expressionMouth = (expressions[currentExpression] || expressions.neutral).mouth;
+    const speechPulse = speakingBeat ? 1 + Math.abs(Math.sin(elapsed * 13.5)) * 0.2 : 1;
+    animatedParts.mouth.scale.set(
+      animatedParts.mouth.userData.baseScale[0] * expressionMouth[0],
+      animatedParts.mouth.userData.baseScale[1] * expressionMouth[1] * speechPulse,
+      animatedParts.mouth.userData.baseScale[2] * expressionMouth[2]
+    );
+  }
   if (!characterManager.isImported && isPlaying && !keyframes.length) {
     const walking = currentAction === 'walk' || currentAction === 'run';
     const running = currentAction === 'run';
