@@ -319,9 +319,13 @@ export function createImportedGaitRetargeter(mapping, root) {
       root.updateMatrixWorld(true);
       const rootWorld = root.getWorldQuaternion(new THREE.Quaternion());
       const upWorld = upAxis.clone().applyQuaternion(rootWorld).normalize();
+      let allContactsReachable = true;
       for (const side of ['left', 'right']) {
         const leg = legData[side];
-        if (!leg) continue;
+        if (!leg) {
+          allContactsReachable = false;
+          continue;
+        }
         const ankle = leg.foot.getWorldPosition(new THREE.Vector3());
         if (!leg.landingAnchor) {
           // Derive contact from the calibrated rest-foot location, not the
@@ -330,16 +334,30 @@ export function createImportedGaitRetargeter(mapping, root) {
           const calibratedFoot = root.localToWorld(leg.footLocal.clone());
           leg.landingAnchor = calibratedFoot.addScaledVector(upWorld, -(Number(pose.rootY) || 0));
         }
+        const hip = leg.upper.getWorldPosition(new THREE.Vector3());
+        const knee = leg.lower.getWorldPosition(new THREE.Vector3());
+        const upperLength = hip.distanceTo(knee);
+        const lowerLength = knee.distanceTo(ankle);
+        const contactDistance = hip.distanceTo(leg.landingAnchor);
+        const minReach = Math.abs(upperLength - lowerLength) + 1e-4;
+        const maxReach = upperLength + lowerLength - 1e-4;
+        const reachable = contactDistance >= minReach && contactDistance <= maxReach;
+        allContactsReachable = allContactsReachable && reachable;
+        // Keep blending while the target is out of reach, but do not report
+        // contact until both ankles can physically reach their fixed anchors.
         const target = ankle.clone().lerp(leg.landingAnchor, landingWeight);
         if (solveTwoBoneIK(leg.upper, leg.lower, leg.foot, target, root, appliedDeltas, rightAxis, upAxis)) {
           applied += 2;
         }
-        if (landingWeight > 0.98) {
+        if (landingWeight > 0.98 && reachable) {
           alignFootToGround(leg.foot, bones[side + 'Toe'], root, upAxis, forwardAxis, appliedDeltas);
         }
       }
+      var footPlanting = landingWeight > 0.98 && allContactsReachable;
+    } else {
+      var footPlanting = false;
     }
-    return { enabled, applied, missing, jumping: true, footPlanting: landingWeight > 0.98, landingWeight };
+    return { enabled, applied, missing, jumping: true, footPlanting, landingWeight };
   }
 
   return {
