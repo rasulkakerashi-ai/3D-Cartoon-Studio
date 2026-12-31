@@ -1152,7 +1152,22 @@ function animate() {
   if (currentAction === 'idle' && locomotionDrive.phaseRate === 0 && walkCameraOffsetZ) resetWalkRootMotion();
   if (characterManager.isImported && isPlaying) {
     const overlayWalking = locomotionMoving && !keyframes.length;
-    const gaitResult = characterManager.update(delta, { phase: locomotionPhase, walking: overlayWalking, jumpPose });
+    const importedWalkPose = solveWalkBodyPose(locomotionPhase, overlayWalking);
+    const importedRunPose = solveRunDynamics(locomotionPhase);
+    const importedRunWeight = locomotionDrive.runBlend;
+    const blendImported = (walk, run) => walk + (run - walk) * importedRunWeight;
+    const importedDynamics = {
+      bob: blendImported(importedWalkPose.bob, importedRunPose.bob),
+      pitch: blendImported(importedWalkPose.pitch, importedRunPose.pitch),
+      supportShift: blendImported(importedWalkPose.lateralShift, importedRunPose.supportShift),
+      counterLean: blendImported(importedWalkPose.counterLean, importedRunPose.counterLean),
+      armBoost: importedRunPose.armBoost,
+      headCounterYaw: blendImported(-Math.sin(locomotionPhase) * 0.012, importedRunPose.headCounterYaw)
+    };
+    const gaitResult = characterManager.update(delta, {
+      phase: locomotionPhase, walking: overlayWalking, jumpPose,
+      dynamics: importedDynamics
+    });
     if (characterManager.object) characterManager.object.position.y = characterManager.basePosition.y + (jumpPose ? jumpPose.rootY : 0);
     if (overlayWalking && !gaitResult.enabled && elapsed < 0.1) setStatus('Imported walk unavailable · core leg bones are missing or could not be calibrated');
   }

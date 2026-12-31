@@ -177,7 +177,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
       mixer?.update(delta);
       const result = gait?.jumpPose
         ? gaitRetargeter?.applyJump(gait.jumpPose)
-        : gaitRetargeter?.apply(gait?.phase, Boolean(gait?.walking));
+        : gaitRetargeter?.apply(gait?.phase, Boolean(gait?.walking), gait?.dynamics || null);
       return result || { enabled: false, applied: 0, missing: [] };
     },
     get importedGaitEnabled() { return Boolean(gaitRetargeter?.enabled); },

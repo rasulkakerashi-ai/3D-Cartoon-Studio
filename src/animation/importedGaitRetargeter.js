@@ -240,7 +240,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     return root.localToWorld(targetLocal);
   }
 
-  function apply(phase, walking) {
+  function apply(phase, walking, dynamics = null) {
     removePrevious();
     if (!enabled || !walking || !Number.isFinite(phase)) {
       clearStanceAnchors();
@@ -251,7 +251,9 @@ export function createImportedGaitRetargeter(mapping, root) {
     let applied = 0;
     // Shift the pelvis toward the supporting side without translating the
     // model root. The subsequent two-bone IK keeps the planted ankle anchored.
-    const pelvisOffsetRoot = rightAxis.clone().multiplyScalar(-Math.cos(phase) * pelvisShiftScale);
+    const pelvisOffsetRoot = rightAxis.clone().multiplyScalar(
+      (Number.isFinite(dynamics?.supportShift) ? dynamics.supportShift : -Math.cos(phase) * pelvisShiftScale)
+    ).addScaledVector(upAxis, Number(dynamics?.bob) || 0);
     if (pelvisOffsetRoot.lengthSq() > 1e-12) {
       root.updateMatrixWorld(true);
       const rootOrigin = root.getWorldPosition(new THREE.Vector3());
@@ -282,11 +284,42 @@ export function createImportedGaitRetargeter(mapping, root) {
     }
 
     for (const target of targets) {
-      const angle = target.angleFor(phase);
+      const armTarget = target.bone === bones.leftUpperArm || target.bone === bones.rightUpperArm;
+      const angle = target.angleFor(phase) * (armTarget ? THREE.MathUtils.clamp(Number(dynamics?.armBoost) || 1, 1, 1.35) : 1);
       if (!Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
       const delta = new THREE.Quaternion().setFromAxisAngle(target.axis, angle);
       target.bone.quaternion.premultiply(delta).normalize();
       appliedDeltas.push({ bone: target.bone, delta });
+      applied += 1;
+    }
+
+    // Imported rigs receive the same support-aware trunk counter-motion as
+    // the procedural character. The mixer remains the source pose; these
+    // deltas are removed at the next beginFrame boundary.
+    const trunkEntries = [
+      ['spine', 'chest', (Number(dynamics?.pitch) || 0) + (Number(dynamics?.counterLean) || 0)],
+      ['chest', 'neck', -(Number(dynamics?.pitch) || 0) * 0.35 - (Number(dynamics?.counterLean) || 0) * 1.25]
+    ];
+    for (const [role, childRole, angle] of trunkEntries) {
+      const bone = bones[role];
+      if (!bone || !Number.isFinite(angle) || Math.abs(angle) < 1e-8) continue;
+      const axis = localSwingAxis(bone, bones[childRole], root, forwardAxis);
+      if (!axis) continue;
+      const delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+      bone.quaternion.premultiply(delta).normalize();
+      appliedDeltas.push({ bone, delta });
+      root.updateMatrixWorld(true);
+      applied += 1;
+    }
+    const head = bones.head;
+    const headYaw = Number(dynamics?.headCounterYaw) || 0;
+    if (head && Math.abs(headYaw) > 1e-8) {
+      const worldUp = upAxis.clone().applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      const localUp = worldUp.applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+      const delta = new THREE.Quaternion().setFromAxisAngle(localUp, headYaw);
+      head.quaternion.premultiply(delta).normalize();
+      appliedDeltas.push({ bone: head, delta });
+      root.updateMatrixWorld(true);
       applied += 1;
     }
     for (const side of ['left', 'right']) {
