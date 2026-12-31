@@ -65,7 +65,8 @@ let autoKeyEnabled = false;
 let mediaRecorder = null;
 let recordedChunks = [];
 let activeScenario = null;
-let scenarioCaptionBeat = null;\nlet scenarioFaceBeat = null;
+let scenarioCaptionBeat = null;
+let scenarioFaceBeat = null;
 const history = createHistoryStack({ limit: 80 });
 let restoringHistory = false;
 
