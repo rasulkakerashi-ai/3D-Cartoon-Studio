@@ -312,6 +312,25 @@ test('studio stage controls update environment, lighting, camera and character m
   await expect(page.locator('#fur-roughness-value')).toHaveText('0.45');
 });
 
+test('saved multi-character scenarios rebuild independent actor tracks when reopened', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\\n'));
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  await page.locator('#project-file').setInputFiles(path);
+  await expect(page.locator('#scenario-summary')).toContainText('independent character tracks active');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-tracks', '2');
+  await expect(page.locator('#status-message')).toContainText('2 independent scenario characters restored');
+});
+
 test('studio stage settings are included in saved project data', async ({ page }) => {
   await page.goto('/');
   await page.locator('#environment-preset').selectOption('night');
