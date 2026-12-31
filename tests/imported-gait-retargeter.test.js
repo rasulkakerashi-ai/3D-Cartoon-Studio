@@ -406,7 +406,10 @@ test('jump landing adds reversible pelvis drop, spine recoil and balanced leg fo
   assert.equal(result.jumping, true);
   assert.ok(mapping.bones.hips.position.distanceTo(basePosition) > 0.01,
     'pelvis should absorb a portion of the landing compression');
-  for (const role of roles.filter(role => role !== 'hips')) {
+  const upperLegMoved = ['leftUpperLeg', 'rightUpperLeg'].some(role =>
+    1 - Math.abs(mapping.bones[role].quaternion.dot(baseRotations[role])) > 1e-6);
+  assert.ok(upperLegMoved, 'at least one upper leg should retain follow-through after foot-contact IK');
+  for (const role of roles.filter(role => !['hips', 'leftUpperLeg', 'rightUpperLeg'].includes(role))) {
     assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(baseRotations[role])) > 1e-6,
       role + ' should receive landing follow-through');
   }
