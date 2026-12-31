@@ -387,3 +387,34 @@ test('jump landing blends into fixed world-space foot contacts as the root desce
     'right foot should remain planted across settled frames');
   retargeter.reset();
 });
+
+
+test('jump landing adds reversible pelvis drop, spine recoil and balanced leg follow-through', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const roles = ['hips', 'spine', 'chest', 'leftUpperLeg', 'rightUpperLeg',
+    'leftLowerLeg', 'rightLowerLeg'];
+  const basePosition = mapping.bones.hips.position.clone();
+  const baseRotations = Object.fromEntries(roles.filter(role => role !== 'hips')
+    .map(role => [role, mapping.bones[role].quaternion.clone()]));
+  const result = retargeter.applyJump({
+    rootY: 0.04, pelvisDrop: 0.05, spineRecoil: 0.03, hipSpread: 0.04,
+    landingAsymmetry: 0.025, bodyPitch: 0.02, hipFold: 0.08,
+    kneeFold: 0.25, ankleFold: -0.04, landingWeight: 0.4, finished: false
+  });
+  assert.equal(result.jumping, true);
+  assert.ok(mapping.bones.hips.position.distanceTo(basePosition) > 0.01,
+    'pelvis should absorb a portion of the landing compression');
+  for (const role of roles.filter(role => role !== 'hips')) {
+    assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(baseRotations[role])) > 1e-6,
+      role + ' should receive landing follow-through');
+  }
+  retargeter.beginFrame();
+  assert.ok(mapping.bones.hips.position.distanceTo(basePosition) < 1e-8,
+    'pelvis translation should be removed at the next source-pose boundary');
+  for (const role of roles.filter(role => role !== 'hips')) {
+    assert.ok(1 - Math.abs(mapping.bones[role].quaternion.dot(baseRotations[role])) < 1e-7,
+      role + ' should restore the exact source rotation');
+  }
+});
