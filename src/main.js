@@ -236,8 +236,15 @@ function makeMilo() {
     ankle.name = side < 0 ? 'Left_Ankle' : 'Right_Ankle';
     ankle.position.set(0, -0.32, 0.015);
     knee.add(ankle);
-    ellipsoid(ankle, 'Foot', 0x76505a, [0, -0.015, 0.16], [0.17, 0.105, 0.28]);
-    legs.push({ hip, knee, ankle, upperLength: 0.36, lowerLength: 0.32 });
+
+    // Independent toe pivot: the foot mesh rotates around its front joint
+    // instead of the ankle, allowing a controlled push-off and swing tuck.
+    const toe = new THREE.Group();
+    toe.name = side < 0 ? 'Left_Toe' : 'Right_Toe';
+    toe.position.set(0, 0, 0.34);
+    ankle.add(toe);
+    ellipsoid(toe, 'Foot', 0x76505a, [0, -0.015, -0.18], [0.17, 0.105, 0.28]);
+    legs.push({ hip, knee, ankle, toe, upperLength: 0.36, lowerLength: 0.32 });
   }
 
   const mouth = ellipsoid(head, 'Mouth', 0x754a50, [0, -0.13, 0.505], [0.09, 0.035, 0.025]);
@@ -551,7 +558,7 @@ function rigNodes() {
     return nodes;
   }
   characterRoot.traverse(node => {
-    if (node.isGroup && /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle/.test(node.name)) nodes.push(node);
+    if (node.isGroup && /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/.test(node.name)) nodes.push(node);
   });
   return nodes;
 }
@@ -1154,6 +1161,7 @@ function animate() {
       leg.hip.rotation.x = walking ? pose.hip : 0;
       leg.knee.rotation.x = walking ? pose.knee : 0;
       leg.ankle.rotation.x = walking ? pose.ankle : 0;
+      if (leg.toe) leg.toe.rotation.x = walking ? pose.toe : 0;
     });
     animatedParts.arms.forEach((arm, index) => {
       const offset = index === 0 ? Math.PI : 0;
