@@ -995,6 +995,25 @@ function updateScenarioCaption(time) {
     setExpression(beat?.emotion || 'neutral', { silent: true });
     scenarioFaceBeat = beat || null;
   }
+  scenarioActorInstances.forEach(instance => {
+    const actorBeat = activeScenario.beats.find(item =>
+      time >= item.start && time <= item.end &&
+      (item.actor === instance.actor || item.target === instance.actor)
+    );
+    const expression = expressions[actorBeat?.emotion || 'neutral'] || expressions.neutral;
+    if (instance.face?.mouth) {
+      instance.face.mouth.userData.baseScale ??= instance.face.mouth.scale.toArray();
+      instance.face.mouth.scale.set(
+        instance.face.mouth.userData.baseScale[0] * expression.mouth[0],
+        instance.face.mouth.userData.baseScale[1] * expression.mouth[1],
+        instance.face.mouth.userData.baseScale[2] * expression.mouth[2]
+      );
+    }
+    instance.face?.eyes.forEach(eye => {
+      eye.userData.openScaleY ??= eye.scale.y;
+      eye.scale.y = eye.userData.openScaleY * expression.eyeY;
+    });
+  });
   if (!beat?.dialogue) {
     caption.hidden = true;
     scenarioCaptionBeat = null;
@@ -1272,6 +1291,22 @@ function animate() {
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);
   updateScenarioCaption(timelineTime);
   const speakingBeat = activeScenario?.beats.find(item => timelineTime >= item.start && timelineTime <= item.end && item.dialogue);
+  scenarioActorInstances.forEach(instance => {
+    const speaking = activeScenario?.beats.some(item =>
+      timelineTime >= item.start && timelineTime <= item.end &&
+      item.dialogue && (item.actor || item.speaker) === instance.actor
+    );
+    const mouth = instance.face?.mouth;
+    if (!mouth) return;
+    mouth.userData.baseScale ??= mouth.scale.toArray();
+    const expression = expressions.neutral;
+    const speechPulse = speaking ? 1 + Math.abs(Math.sin(elapsed * 13.5)) * 0.2 : 1;
+    mouth.scale.set(
+      mouth.userData.baseScale[0] * expression.mouth[0],
+      mouth.userData.baseScale[1] * expression.mouth[1] * speechPulse,
+      mouth.userData.baseScale[2] * expression.mouth[2]
+    );
+  });
   if (animatedParts.mouth) {
     animatedParts.mouth.userData.baseScale ??= animatedParts.mouth.scale.toArray();
     const expressionMouth = (expressions[currentExpression] || expressions.neutral).mouth;
