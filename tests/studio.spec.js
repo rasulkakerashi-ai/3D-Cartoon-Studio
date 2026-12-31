@@ -534,6 +534,27 @@ test('full AI photo reconstruction stays safely disabled until the local bridge 
   await expect(page.locator('#ai3d-download')).toBeDisabled();
 });
 
+test('scenario director camera cuts to the speaker and listener reaction on timeline scrub', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#scenario-script').fill([
+    '0-3 | Milo | walk | enters the room',
+    '3-6 | Milo | wave | Milo: Hello, Nina!',
+    '6-10 | Nina | talk | Nina: Hello, Milo!'
+  ].join('\\n'));
+  await expect(page.locator('#scenario-camera-director')).toBeChecked();
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'medium');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '3.8'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'speaker-close');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-subject', 'Milo');
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '5.3'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'reaction');
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-subject', 'Nina');
+  await page.locator('#scenario-camera-director').uncheck();
+  await page.locator('#timeline-scrubber').evaluate(input => { input.value = '3.8'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'reaction');
+});
+
 test('scenario panel reports named character roles and interaction cues', async ({ page }) => {
   await page.goto('/');
   await page.locator('#scenario-script').fill([
