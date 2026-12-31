@@ -334,7 +334,7 @@ export function createImportedGaitRetargeter(mapping, root) {
     const landingAsymmetry = THREE.MathUtils.clamp(Number(pose.landingAsymmetry) || 0, -0.05, 0.05);
     const entries = [
       ['spine', 'chest', (pose.bodyPitch || 0) + spineRecoil],
-      ['chest', 'neck', (pose.bodyPitch || 0) * 0.45 - spineRecoil * 0.35],
+      ['chest', 'neck', (pose.bodyPitch || 0) * 0.45 - spineRecoil * 0.7],
       ['leftUpperLeg', 'leftLowerLeg', (pose.hipFold || 0) + hipSpread],
       ['rightUpperLeg', 'rightLowerLeg', (pose.hipFold || 0) - hipSpread],
       ['leftLowerLeg', 'leftFoot', (pose.kneeFold || 0) + landingAsymmetry],
