@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { buildPhotoCharacter, renderPhotoFaceCrop } from '../src/characters/PhotoCharacterBuilder.js';
 
 test('human photo builds have human anatomy, no tail, and keep the editable rig', async () => {
@@ -54,13 +55,15 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
         const hip = character.root.getObjectByName(side + '_Hip');
         const shoulder = character.root.getObjectByName(side + '_Shoulder');
         const ankle = character.root.getObjectByName(side + '_Ankle');
-        const ankleWorld = ankle.getWorldPosition(new (await import('three')).Vector3());
+        const ankleWorld = ankle.getWorldPosition(new THREE.Vector3());
         assert.ok(Math.abs(hip.scale.y - expected.leg) < 1e-8, side + ' leg should use the selected proportion');
         assert.ok(Math.abs(shoulder.scale.y - expected.arm) < 1e-8, side + ' arm should use the selected proportion');
         assert.ok(Math.abs(ankleWorld.y - 0.02) < 1e-8, side + ' ankle pivot must remain at the calibrated floor height');
       }
       assert.ok(Math.abs(character.parts.legs[0].upperLength - 0.34 * expected.leg) < 1e-8);
       assert.ok(Math.abs(character.parts.legs[0].lowerLength - 0.30 * expected.leg) < 1e-8);
+      assert.ok(Math.abs(character.parts.legs[0].hipHeight - (0.69 - 0.64 * (1 - expected.leg))) < 1e-8);
+      assert.ok(Math.abs(character.parts.legs[0].soleOffsetY + 0.12 * expected.leg) < 1e-8);
     }
 
     const animal = await buildPhotoCharacter({ file, kind: 'animal', style: 'toon' });
