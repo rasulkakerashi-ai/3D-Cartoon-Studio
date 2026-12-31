@@ -445,6 +445,9 @@ photoInput.addEventListener('change', () => {
   setStatus('Photo ready · choose Human or Animal and build');
 });
 function applyPhotoCharacter(next, file) {
+  clearScenarioActors();
+  activeScenario = null;
+  scenarioCaptionBeat = null;
   activePhotoFile = file;
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
