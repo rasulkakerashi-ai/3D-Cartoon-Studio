@@ -119,3 +119,6 @@
 .scenario-actor-row input[type=file]{width:100%;min-width:0;color:#9da9bf;font-size:8px}
 .scenario-actor-row small{color:#94a0b5;font-size:8px;overflow-wrap:anywhere}
 .scenario-actor-row small.ready{color:#8ed6b0}
+
+.scenario-camera-toggle{display:flex;align-items:center;gap:7px;color:#c9c1e8;font-size:8px;font-weight:700;letter-spacing:.55px;cursor:pointer}
+.scenario-camera-toggle input{accent-color:#a78bfa}
