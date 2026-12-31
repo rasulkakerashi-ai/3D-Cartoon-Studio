@@ -44,7 +44,9 @@ jobs:
         run: npm run test:skeleton-mapping
       - name: Test imported humanoid gait retargeting
         run: npm run test:imported-gait
-      - name: Test scenario-to-animation director\n        run: npm run test:scenario\n      - name: Run browser interaction tests
+      - name: Test scenario-to-animation director
+        run: npm run test:scenario
+      - name: Run browser interaction tests
         run: npm run test:e2e
       - name: Upload browser test report and real preview GIF
         if: always()
