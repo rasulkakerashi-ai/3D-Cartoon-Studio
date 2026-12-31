@@ -152,6 +152,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     }
   }
 
+  const sourceDimensions = [bitmap.width, bitmap.height];
   const faceCanvas = document.createElement('canvas');
   faceCanvas.width = 512;
   faceCanvas.height = 512;
@@ -260,7 +261,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
     generation: 'photo-assisted-procedural-v4',
-    sourceDimensions: [bitmap.width, bitmap.height],
+    sourceDimensions,
     faceCrop: normalizePhotoFraming(framing, bitmap.height / bitmap.width > 1.25),
     limitations: 'The face is photo-textured and the body is a stylized procedural estimate; this is not full single-image 3D reconstruction.'
   };
