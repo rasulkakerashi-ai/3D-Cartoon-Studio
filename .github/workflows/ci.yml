@@ -1,4 +1,4 @@
-name: Build and browser checks # verify independent actor scene runtime # includes scenario director validation and full-body action mapping
+name: Build and browser checks # verify actor runtime and dialogue separation # includes scenario director validation and full-body action mapping
 
 on:
   push:
