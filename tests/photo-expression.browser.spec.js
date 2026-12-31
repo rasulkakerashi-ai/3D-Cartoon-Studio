@@ -11,6 +11,7 @@ test('facial expressions remain composable with blink animation on photo-built c
   }
   await page.locator('#character-photo').setInputFiles({ name: 'expression-portrait.png', mimeType: 'image/png', buffer: portrait });
   await page.locator('#photo-character-kind').selectOption('human');
+  await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
   for (const expression of ['happy', 'curious', 'sad', 'neutral']) {
