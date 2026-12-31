@@ -786,6 +786,7 @@ function loadProject(project) {
     const root = frame.root && Array.isArray(frame.root.position) && frame.root.position.length === 3 && frame.root.position.every(Number.isFinite) && Number.isFinite(frame.root.yaw) ? { position: frame.root.position, yaw: frame.root.yaw } : readRootTransform();
     return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, root, interpolation };
   }).sort((a, b) => a.time - b.time);
+  clearScenarioActors();
   keyframes = restored;
   timelineTime = THREE.MathUtils.clamp(Number(project.timelineTime) || 0, 0, timelineDuration);
   renderKeyframeMarkers();
@@ -815,6 +816,23 @@ function loadProject(project) {
   document.querySelector('#play-toggle').textContent = '▶';
   applyPoseAt(timelineTime);
   updateTimelineUI();
+  if (activeScenario?.actors?.length > 1) {
+    const restoredTime = timelineTime;
+    document.querySelector('#scenario-generate').click();
+    if (scenarioActorInstances.length) {
+      timelineTime = restoredTime;
+      isPlaying = false;
+      document.querySelector('#play-toggle').textContent = '▶';
+      applyPoseAt(timelineTime);
+      updateTimelineUI();
+      setStatus('Project opened · ' + scenarioActorInstances.length + ' independent scenario characters restored');
+      return;
+    }
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
+    setStatus('Project opened · multi-character scene needs scenario regeneration');
+    return;
+  }
   setStatus('Project opened · ' + keyframes.length + ' keyframes restored');
 }
 document.querySelector('#save-project').addEventListener('click', saveProject);
