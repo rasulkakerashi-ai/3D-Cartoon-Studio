@@ -27,6 +27,16 @@ test('preview action and render quality controls respond', async ({ page }) => {
   await expect(page.locator('#quality-label')).toHaveText('LOW');
 });
 
+test('run and jump preview controls activate and jump returns to idle', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-action="run"]').click();
+  await expect(page.locator('[data-action="run"]')).toHaveClass(/active/);
+  await page.locator('[data-action="jump"]').click();
+  await expect(page.locator('[data-action="jump"]')).toHaveClass(/active/);
+  await page.waitForTimeout(1100);
+  await expect(page.locator('[data-action="idle"]')).toHaveClass(/active/);
+});
+
 test('animation clip picker is disabled until a rigged model is imported', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#clip-select')).toBeDisabled();
