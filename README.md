@@ -10,7 +10,7 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Perspective, front, side and back camera views.
 - Procedural demo character (Milo) with editable pivot hierarchy.
 - GLB / glTF character import, including companion texture and buffer files.
-- Photo-assisted local character builder for human and animal styles, with editable pivots and reusable character packages.
+- Photo-assisted local character builder for human and animal styles, with editable pivots, reusable character packages and GLB export.
 - Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
@@ -43,7 +43,7 @@ The local builder runs in the browser and uses a square crop of the photo as a f
 
 ## Important project-file note
 
-The JSON project file stores editor settings, camera state, action/expression choices, scenario source/beat data and keyframe pose data. It does **not** embed imported GLB/glTF model files or external textures. Re-import the same character before opening a project that was made with that character.
+Photo-built GLB exports include the generated mesh parts, face texture, and rigid editable pivot hierarchy. They are reusable interchange assets, but are not yet skinned humanoid meshes; for automatic skeletal animation, use the optional Tripo auto-rig flow or import a separately rigged GLB. The JSON character package remains the lossless Studio-specific source for rebuilding the procedural rig. The JSON project file stores editor settings, camera state, action/expression choices, scenario source/beat data and keyframe pose data. It does **not** embed imported GLB/glTF model files or external textures. Re-import the same character before opening a project that was made with that character.
 
 ## Requirements
 
@@ -91,7 +91,7 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 - [x] Timeline keyframes and pose interpolation
 - [x] JSON editor project save / reopen
 - [x] PNG snapshot and WebM timeline recording
-- [ ] Export photo-generated characters as reusable GLB assets
+- [x] Export photo-generated characters as reusable GLB assets (rigid-part hierarchy; not a skinned mesh)
 - [ ] Robust character asset packaging inside project files
 - [ ] More reliable animation retargeting and imported-rig controls
 - [ ] Character motion refinement and reusable animation library
