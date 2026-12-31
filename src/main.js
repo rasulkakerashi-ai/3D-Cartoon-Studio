@@ -551,7 +551,7 @@ function rigNodes() {
     return nodes;
   }
   characterRoot.traverse(node => {
-    if (node.isGroup && /Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle/.test(node.name)) nodes.push(node);
+    if (node.isGroup && /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle/.test(node.name)) nodes.push(node);
   });
   return nodes;
 }
