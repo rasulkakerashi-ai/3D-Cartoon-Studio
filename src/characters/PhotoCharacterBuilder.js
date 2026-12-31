@@ -232,6 +232,6 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   };
   return {
     root, rig, faceTexture,
-    parts: { head, body: root.getObjectByName('Body'), arms, legs, tail, mouth, eyes, brows, ears }
+    parts: { head, body: root.getObjectByName('Body'), bodyBaseScaleY: root.getObjectByName('Body').scale.y, arms, legs, tail, mouth, eyes, brows, ears }
   };
 }

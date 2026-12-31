@@ -4,6 +4,7 @@ import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
 import { buildPhotoCharacter, renderPhotoFaceCrop } from './characters/PhotoCharacterBuilder.js';
 import { createHistoryStack } from './core/HistoryStack.js';
+import { solveWalkLegPose } from './animation/proceduralGait.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
@@ -239,6 +240,7 @@ function makeMilo() {
   animatedParts.arms = arms;
   animatedParts.legs = legs;
   animatedParts.body = torso;
+  animatedParts.bodyBaseScaleY = torso.scale.y;
   animatedParts.tail = tail;
 }
 
@@ -1085,49 +1087,16 @@ function animate() {
     const breath = isPlaying ? Math.sin(elapsed * 1.8) : 0;
     characterRoot.position.y = walking ? 0 : breath * 0.008;
     characterRoot.rotation.y = walking ? Math.sin(phase) * 0.035 : Math.sin(elapsed * 0.65) * 0.018;
-    animatedParts.body.scale.y = 0.62 * (1 + breath * 0.012);
+    animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + breath * 0.012);
     animatedParts.head.rotation.z = isPlaying ? Math.sin(elapsed * (walking ? 3.6 : 0.8)) * (walking ? 0.018 : 0.025) : 0;
-    animatedParts.tail.rotation.x = walking ? Math.sin(phase * 2) * 0.16 : Math.sin(elapsed * 1.7) * 0.08;
+    if (animatedParts.tail) animatedParts.tail.rotation.x = walking ? Math.sin(phase * 2) * 0.16 : Math.sin(elapsed * 1.7) * 0.08;
 
     animatedParts.legs.forEach((leg, index) => {
       const offset = index === 0 ? 0 : Math.PI;
-      const legPhase = ((phase + offset) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      const cycle = legPhase / (Math.PI * 2);
-      let strideZ;
-      let lift = 0;
-      if (cycle < 0.55) {
-        const stance = cycle / 0.55;
-        strideZ = THREE.MathUtils.lerp(0.16, -0.16, stance);
-      } else {
-        const swing = (cycle - 0.55) / 0.45;
-        strideZ = THREE.MathUtils.lerp(-0.16, 0.16, swing);
-        lift = Math.sin(swing * Math.PI) * 0.13;
-      }
-
-      // Two-bone inverse kinematics keeps the foot at ground height in stance
-      // and bends the knee naturally during the swing phase.
-      const targetY = -0.585 + lift;
-      const distance = THREE.MathUtils.clamp(
-        Math.hypot(targetY, strideZ),
-        Math.abs(leg.upperLength - leg.lowerLength) + 0.001,
-        leg.upperLength + leg.lowerLength - 0.001
-      );
-      const targetAngle = Math.atan2(-strideZ, -targetY);
-      const hipCos = THREE.MathUtils.clamp(
-        (leg.upperLength ** 2 + distance ** 2 - leg.lowerLength ** 2) /
-          (2 * leg.upperLength * distance),
-        -1, 1
-      );
-      const kneeCos = THREE.MathUtils.clamp(
-        (leg.upperLength ** 2 + leg.lowerLength ** 2 - distance ** 2) /
-          (2 * leg.upperLength * leg.lowerLength),
-        -1, 1
-      );
-      const hipAngle = targetAngle - Math.acos(hipCos);
-      const kneeFlex = Math.PI - Math.acos(kneeCos);
-      leg.hip.rotation.x = walking ? hipAngle : 0;
-      leg.knee.rotation.x = walking ? kneeFlex : 0;
-      leg.ankle.rotation.x = walking ? -(hipAngle + kneeFlex) : 0;
+      const pose = solveWalkLegPose(phase, offset, leg.upperLength, leg.lowerLength);
+      leg.hip.rotation.x = walking ? pose.hip : 0;
+      leg.knee.rotation.x = walking ? pose.knee : 0;
+      leg.ankle.rotation.x = walking ? pose.ankle : 0;
     });
     animatedParts.arms.forEach((arm, index) => {
       const offset = index === 0 ? Math.PI : 0;

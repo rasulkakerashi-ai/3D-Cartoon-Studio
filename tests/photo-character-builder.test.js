@@ -22,6 +22,7 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.equal(human.root.getObjectByName('Finger').name, 'Finger');
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
     assert.equal(human.rig.length, 11);
+    assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
     assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v3');
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
 
