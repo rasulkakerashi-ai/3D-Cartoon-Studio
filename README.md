@@ -104,3 +104,8 @@ Scenario-to-animation is intentionally out of scope for the current development 
 ## Project boundary
 
 This repository is independent. The separate OpenBone repository is not modified by this project.
+
+
+### Character role and interaction planning
+
+Scenario scripts also accept an explicit actor field: `0-3 | Milo | walk | enters the room` and `3-6 | Nina | talk | Nina: Hello, Milo!`. Parsed beats retain actor, dialogue speaker, addressee, and a stage-direction cue (approach, face-and-address, or perform-for). The scenario object exposes a deduplicated actor roster and interaction list, and is saved with the project. This is role/staging metadata for directing; the current live rig preview still animates the loaded character only. Independent simultaneous multi-character rigs and spatial blocking are not yet implemented.
