@@ -1373,6 +1373,17 @@ function setCameraView(view) {
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setCameraView(button.dataset.view)));
 document.querySelector('#reset-camera').addEventListener('click', () => setCameraView('perspective'));
+document.querySelector('#scenario-camera-director').addEventListener('change', event => {
+  if (event.target.checked) updateScenarioCameraAt(timelineTime);
+  else setStatus('Director camera paused · manual camera control enabled');
+});
+controls.addEventListener('start', () => {
+  const directorToggle = document.querySelector('#scenario-camera-director');
+  if (activeScenario && directorToggle?.checked) {
+    directorToggle.checked = false;
+    setStatus('Director camera paused · manual camera control enabled');
+  }
+});
 document.querySelector('#play-toggle').addEventListener('click', event => {
   isPlaying = !isPlaying;
   event.currentTarget.textContent = isPlaying ? 'Ⅱ' : '▶';
