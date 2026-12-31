@@ -553,6 +553,16 @@ test('scenario director camera cuts to the speaker and listener reaction on time
   await page.locator('#scenario-camera-director').uncheck();
   await page.locator('#timeline-scrubber').evaluate(input => { input.value = '3.8'; input.dispatchEvent(new Event('input', { bubbles: true })); });
   await expect(page.locator('#scenario-summary')).toHaveAttribute('data-camera-shot', 'reaction');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const download = await downloadPromise;
+  const projectPath = await download.path();
+  const fs = await import('node:fs/promises');
+  const project = JSON.parse(await fs.readFile(projectPath, 'utf8'));
+  expect(project.scenarioCameraDirector).toBe(false);
+  await page.reload();
+  await page.locator('#project-file').setInputFiles(projectPath);
+  await expect(page.locator('#scenario-camera-director')).not.toBeChecked();
 });
 
 test('scenario panel reports named character roles and interaction cues', async ({ page }) => {
