@@ -5,6 +5,7 @@ import { createCharacterManager } from './characters/CharacterManager.js';
 import { buildPhotoCharacter, renderPhotoFaceCrop } from './characters/PhotoCharacterBuilder.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose } from './animation/proceduralGait.js';
+import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import './styles.css';
 
 const viewport = document.querySelector('#viewport');
@@ -1088,6 +1089,7 @@ function animate() {
     characterRoot.position.y = walking ? 0 : breath * 0.008;
     characterRoot.rotation.y = walking ? Math.sin(phase) * 0.035 : Math.sin(elapsed * 0.65) * 0.018;
     animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + breath * 0.012);
+    animatedParts.body.rotation.z = walking ? Math.sin(phase * 2) * 0.022 : 0;
     animatedParts.head.rotation.z = isPlaying ? Math.sin(elapsed * (walking ? 3.6 : 0.8)) * (walking ? 0.018 : 0.025) : 0;
     if (animatedParts.tail) animatedParts.tail.rotation.x = walking ? Math.sin(phase * 2) * 0.16 : Math.sin(elapsed * 1.7) * 0.08;
 
@@ -1100,10 +1102,11 @@ function animate() {
     });
     animatedParts.arms.forEach((arm, index) => {
       const offset = index === 0 ? Math.PI : 0;
-      const swing = walking ? Math.sin(phase + offset) : 0;
-      arm.shoulder.rotation.x = swing * 0.42;
-      arm.shoulder.rotation.z = (index === 0 ? -1 : 1) * -0.08;
-      arm.elbow.rotation.x = walking ? Math.max(0, -swing) * 0.3 : 0.04;
+      const sideSign = index === 0 ? -1 : 1;
+      const pose = solveUpperBodyPose(phase, offset, walking, sideSign);
+      arm.shoulder.rotation.x = pose.shoulderX;
+      arm.shoulder.rotation.z = pose.shoulderZ;
+      arm.elbow.rotation.x = pose.elbowX;
     });
   }
   if (keyframes.length && isPlaying) applyPoseAt(timelineTime);

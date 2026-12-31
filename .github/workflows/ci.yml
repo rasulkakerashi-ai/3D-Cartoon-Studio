@@ -30,6 +30,8 @@ jobs:
         run: npm run test:photo-character
       - name: Test procedural gait solver
         run: npm run test:gait
+      - name: Test upper-body gait solver
+        run: npm run test:upper-body-gait
       - name: Run browser interaction tests
         run: npm run test:e2e
       - name: Upload browser test report and real preview GIF
