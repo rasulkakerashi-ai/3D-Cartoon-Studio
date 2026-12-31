@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildPhotoCharacter, renderPhotoFaceCrop } from '../src/characters/PhotoCharacterBuilder.js';
+import { buildPhotoCharacter, renderPhotoFaceCrop, normalizePhotoFraming, validatePhotoCharacterPackage } from '../src/characters/PhotoCharacterBuilder.js';
 
 test('human photo builds have human anatomy, no tail, and keep the editable rig', async () => {
   const previousDocument = globalThis.document;
@@ -39,7 +39,8 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
     assert.equal(human.rig.length, 11);
     assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
-    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v6');
+    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v7');
+    assert.equal(human.root.getObjectByName('Photo_Face_Texture').geometry.type, 'SphereGeometry');
     assert.deepEqual(human.root.userData.photoCharacter.proportions, { head: 1, arm: 1, leg: 1 });
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
 
@@ -88,4 +89,53 @@ test('live crop preview uses the same crop renderer as the character texture', (
   assert.equal(draw.length, 10, 'drawImage should receive source and destination rectangles');
   assert.equal(draw[8], 320);
   assert.equal(draw[9], 320);
+});
+
+test('photo framing and saved character packages are normalized and validated', () => {
+  assert.deepEqual(normalizePhotoFraming({ x: 120, y: -4, zoom: 9 }), { x: 100, y: 0, zoom: 2.4 });
+  assert.deepEqual(normalizePhotoFraming({}, false), { x: 50, y: 30, zoom: 1.35 });
+  const saved = validatePhotoCharacterPackage({
+    format: '3d-cartoon-studio-character',
+    version: 2,
+    kind: 'human',
+    style: 'toon',
+    sourceName: 'x'.repeat(220),
+    imageDataUrl: 'data:image/png;base64,AAAA',
+    framing: { x: -20, y: 120, zoom: 0.1 }
+  });
+  assert.equal(saved.sourceName.length, 180);
+  assert.deepEqual(saved.framing, { x: 0, y: 100, zoom: 0.8 });
+  assert.throws(() => validatePhotoCharacterPackage({ ...saved, imageDataUrl: 'data:text/html;base64,AAAA' }), /invalid/);
+  assert.throws(() => validatePhotoCharacterPackage({ ...saved, kind: 'robot' }), /invalid/);
+  assert.throws(() => validatePhotoCharacterPackage({ ...saved, imageDataUrl: 'data:image/png;base64,' + 'A'.repeat(25 * 1024 * 1024) }), /invalid/);
+});
+
+test('photo crop falls back to rectangular clipping when roundRect is unavailable', () => {
+  const calls = [];
+  const context = {
+    clearRect() {}, save() {}, beginPath() {}, rect: (...args) => calls.push(args),
+    clip() {}, drawImage() {}, restore() {}
+  };
+  renderPhotoFaceCrop({ width: 800, height: 800 }, { width: 320, height: 320, getContext: () => context });
+  assert.deepEqual(calls[0], [0, 0, 320, 320]);
+});
+
+test('oversized photo dimensions are rejected and decoded bitmap is closed', async () => {
+  const previousDocument = globalThis.document;
+  const previousBitmap = globalThis.createImageBitmap;
+  let closed = false;
+  globalThis.document = { createElement: () => ({ width: 512, height: 512, getContext: () => ({}) }) };
+  globalThis.createImageBitmap = async () => ({ width: 9000, height: 9000, close() { closed = true; } });
+  try {
+    await assert.rejects(
+      buildPhotoCharacter({ file: new Blob(['large'], { type: 'image/png' }) }),
+      /32 megapixels/
+    );
+    assert.equal(closed, true);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousBitmap === undefined) delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap = previousBitmap;
+  }
 });
