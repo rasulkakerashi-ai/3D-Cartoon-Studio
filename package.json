@@ -14,7 +14,8 @@
     "test:gait": "node --test tests/procedural-gait.test.js",
     "test:upper-body-gait": "node --test tests/upper-body-gait.test.js",
     "test:head-expression": "node --test tests/head-expression.test.js",
-    "test:walk-body": "node --test tests/walk-body.test.js"
+    "test:walk-body": "node --test tests/walk-body.test.js",
+    "test:full-body-gait": "node --test tests/full-body-gait.test.js"
   },
   "dependencies": {
     "three": "^0.182.0"
