@@ -77,6 +77,7 @@ function parseLine(line, index, duration) {
     }
   }
   const action = detectAction(actionText);
+  const emotion = detectEmotion([actionText, dialogueText].join(' '));
   if (!dialogueText && action === 'talk') {
     dialogueText = actionText.replace(/^(talk|talking|speak|speaks|حرف بزن|صحبت کن)\s*/i, '').trim();
   }
