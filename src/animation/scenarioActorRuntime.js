@@ -4,6 +4,7 @@ import { getScenarioActorPlacement } from './scenarioDirector.js';
 import { sampleDialogueViseme } from './dialogueViseme.js';
 
 const PROCEDURAL_RIG_NAME = /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 function collectRigNodes(root) {
   const nodes = [];
@@ -271,6 +272,31 @@ export function applyScenarioActorFace(instance, emotion = 'neutral', speaking =
       head.rotation.order
     );
   }
+  return true;
+}
+
+/**
+ * Aim an actor's procedural head toward another actor during dialogue.
+ * Uses absolute world positions and clamps motion to a subtle, readable range.
+ * Imported animation clips keep ownership of any head bone they drive.
+ */
+export function applyScenarioActorGaze(instance, targetInstance, strength = 1) {
+  const head = instance?.face?.head;
+  if (!head || !targetInstance?.root || !instance?.root) return false;
+  const driven = instance.clipDrivenNodes || new Set();
+  if (driven.has(head)) return false;
+  head.userData.baseRotation ??= head.rotation.toArray();
+  const targetWorld = targetInstance.root.getWorldPosition(new THREE.Vector3());
+  targetWorld.y += 1.35;
+  const targetLocal = head.parent ? head.parent.worldToLocal(targetWorld.clone()) : targetWorld;
+  const dx = targetLocal.x - head.position.x;
+  const dy = targetLocal.y - head.position.y;
+  const dz = targetLocal.z - head.position.z;
+  const horizontal = Math.max(0.001, Math.hypot(dx, dz));
+  const amount = clamp(Number(strength) || 0, 0, 1);
+  const yaw = clamp(Math.atan2(-dx, -dz), -0.38, 0.38) * amount;
+  const pitch = clamp(Math.atan2(dy, horizontal), -0.22, 0.22) * amount;
+  head.rotation.set(head.userData.baseRotation[0] + pitch, head.userData.baseRotation[1] + yaw, head.userData.baseRotation[2], head.rotation.order);
   return true;
 }
 
