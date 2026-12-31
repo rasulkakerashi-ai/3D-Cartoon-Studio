@@ -145,7 +145,7 @@ function findScenarioClip(instance, action) {
  * their weights are derived from the current beat's timeline position.
  */
 export function applyScenarioActorAnimation(
-  instance, action, time, beatStart = 0, previousAction = null, previousBeatStart = 0, transitionDuration = 0.32
+  instance, action, time, beatStart = 0, previousAction = null, previousBeatStart = 0, transitionDuration = 0.32, previousBeatEnd = null
 ) {
   if (!instance?.animationMixer || !instance.animationClips?.length) return false;
   const currentClip = findScenarioClip(instance, action);
@@ -169,7 +169,10 @@ export function applyScenarioActorAnimation(
     ? [
         {
           clip: previousClip,
-          localTime: loopTime(previousClip, beatStart - previousBeatStart),
+          // Hold the outgoing action at its actual end pose across any idle gap.
+          localTime: loopTime(previousClip, Number.isFinite(previousBeatEnd)
+            ? previousBeatEnd - previousBeatStart
+            : beatStart - previousBeatStart),
           weight: 1 - blend
         },
         { clip: currentClip, localTime: loopTime(currentClip, time - beatStart), weight: blend }
