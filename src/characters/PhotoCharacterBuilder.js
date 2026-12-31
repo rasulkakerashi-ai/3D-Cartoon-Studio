@@ -137,6 +137,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
 
   const eyes = [];
   const brows = [];
+  const pupils = [];
   const ears = [];
   if (isHuman) {
     // Layer subtle cartoon features above the photo texture to add depth.
@@ -144,7 +145,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
       const eyeX = sideSign * 0.145;
       eyes.push(sphere(head, 'Human_Eye_White', 0xf7f3ed, [eyeX, 0.265, 0.354], [0.064, 0.041, 0.022]));
       sphere(head, 'Human_Iris', 0x59443a, [eyeX, 0.264, 0.375], [0.027, 0.030, 0.012]);
-      sphere(head, 'Human_Pupil', 0x171719, [eyeX, 0.264, 0.385], [0.013, 0.018, 0.008]);
+      pupils.push(sphere(head, 'Human_Pupil', 0x171719, [eyeX, 0.264, 0.385], [0.013, 0.018, 0.008]));
       brows.push(sphere(head, 'Human_Eyebrow', colors.hair, [eyeX, 0.345, 0.357], [0.075, 0.014, 0.014]));
     }
     sphere(head, 'Human_Smile', 0x75463f, [0, -0.105, 0.354], [0.072, 0.012, 0.012]);
@@ -152,7 +153,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
     for (const sideSign of [-1, 1]) {
       eyes.push(sphere(head, 'Eye', 0xffffff, [sideSign * 0.19, 0.25, 0.445], [0.07, 0.09, 0.035]));
       brows.push(sphere(head, 'Eyebrow', colors.hair, [sideSign * 0.19, 0.38, 0.455], [0.075, 0.018, 0.018]));
-      sphere(head, 'Pupil', colors.hair, [sideSign * 0.19, 0.245, 0.475], [0.028, 0.045, 0.018]);
+      pupils.push(sphere(head, 'Pupil', colors.hair, [sideSign * 0.19, 0.245, 0.475], [0.028, 0.045, 0.018]));
     }
   }
 
@@ -232,6 +233,6 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   };
   return {
     root, rig, faceTexture,
-    parts: { head, body: root.getObjectByName('Body'), bodyBaseScaleY: root.getObjectByName('Body').scale.y, arms, legs, tail, mouth, eyes, brows, ears }
+    parts: { head, body: root.getObjectByName('Body'), bodyBaseScaleY: root.getObjectByName('Body').scale.y, arms, legs, tail, mouth, eyes, brows, pupils, ears }
   };
 }
