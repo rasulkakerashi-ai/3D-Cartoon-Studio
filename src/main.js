@@ -442,9 +442,7 @@ photoAiGenerateButton.addEventListener('click', async () => {
     scenarioCaptionBeat = null;
     updateScenarioTimelineDuration(defaultTimelineDuration);
     photoCharacter = null;
-    photoCharacterFile = null;
     document.querySelector('#save-photo-character').disabled = true;
-    document.querySelector('#export-photo-character').disabled = true;
     document.querySelector('.inspector-title small').textContent = rigged
       ? 'AI 3D character · auto-rigged ' + rigType
       : 'AI 3D character · unrigged mesh';
