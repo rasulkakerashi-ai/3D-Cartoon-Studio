@@ -328,6 +328,7 @@ makeMilo();
 
 let photoCharacter = null;
 let activePhotoFile = null;
+let photoCharacterFile = null;
 const photoInput = document.querySelector('#character-photo');
 const photoPreview = document.querySelector('#photo-source-preview');
 const buildPhotoButton = document.querySelector('#build-photo-character');
@@ -445,6 +446,7 @@ photoAiGenerateButton.addEventListener('click', async () => {
     const modelFile = new File([aiGeneratedBlob], baseName + '-ai.glb', { type: 'model/gltf-binary' });
     await characterManager.loadFiles([modelFile]);
     photoCharacter = null;
+    photoCharacterFile = null;
     document.querySelector('#save-photo-character').disabled = true;
     document.querySelector('#export-photo-character').disabled = true;
     document.querySelector('.inspector-title small').textContent = rigged
@@ -470,7 +472,6 @@ photoInput.addEventListener('change', async () => {
   const file = photoInput.files?.[0];
   if (!file) return;
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-    activePhotoFile = null;
     photoInput.value = '';
     buildPhotoButton.disabled = true;
     photoAiGenerateButton.disabled = true;
@@ -515,7 +516,6 @@ photoInput.addEventListener('change', async () => {
     photoAiGenerateButton.disabled = !photoAiBridgeReady;
     setStatus('Photo ready · adjust the face crop, choose a style, then build');
   } catch (error) {
-    activePhotoFile = null;
     buildPhotoButton.disabled = true;
     photoAiGenerateButton.disabled = true;
     setStatus('Could not preview photo: ' + error.message);
@@ -526,6 +526,7 @@ function applyPhotoCharacter(next, file) {
   activeScenario = null;
   scenarioCaptionBeat = null;
   activePhotoFile = file;
+  photoCharacterFile = file;
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
   characterRoot.visible = true;
@@ -646,7 +647,7 @@ document.querySelector('#export-photo-character').addEventListener('click', asyn
 });
 
 document.querySelector('#save-photo-character').addEventListener('click', async () => {
-  if (!photoCharacter || !activePhotoFile) return;
+  if (!photoCharacter || !photoCharacterFile) return;
   const meta = photoCharacter.root.userData.photoCharacter;
   let packageData;
   try {
@@ -660,7 +661,7 @@ document.querySelector('#save-photo-character').addEventListener('click', async 
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(new Error('Could not package the original reference photo.'));
-        reader.readAsDataURL(activePhotoFile);
+        reader.readAsDataURL(photoCharacterFile);
       }),
       framing: meta.faceCrop || photoFraming()
     };
@@ -1521,6 +1522,7 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   try {
     await characterManager.loadFiles(selectedFiles);
     photoCharacter = null;
+    photoCharacterFile = null;
     document.querySelector('#save-photo-character').disabled = true;
     document.querySelector('#export-photo-character').disabled = true;
     clearScenarioActors();
