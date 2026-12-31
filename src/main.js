@@ -577,6 +577,14 @@ photoPackageInput.addEventListener('change', async () => {
     transfer.items.add(imageFile);
     photoInput.files = transfer.files;
     activePhotoFile = imageFile;
+    photoPreviewBitmap?.close?.();
+    photoPreviewBitmap = typeof createImageBitmap === 'function'
+      ? await createImageBitmap(imageFile)
+      : await new Promise((resolve, reject) => {
+          photoPreview.onload = () => resolve(photoPreview);
+          photoPreview.onerror = () => reject(new Error('Could not decode the saved character photo.'));
+          if (photoPreview.complete && photoPreview.naturalWidth) resolve(photoPreview);
+        });
     buildPhotoButton.disabled = false;
     photoAiGenerateButton.disabled = !photoAiBridgeReady;
     if (saved.framing) {
@@ -585,6 +593,7 @@ photoPackageInput.addEventListener('change', async () => {
       document.querySelector('#photo-face-zoom').value = String(Math.round((saved.framing.zoom ?? 1.35) * 100));
       for (const id of ['photo-face-x', 'photo-face-y', 'photo-face-zoom']) document.querySelector('#' + id).dispatchEvent(new Event('input', { bubbles: true }));
     }
+    updatePhotoFacePreview();
     applyPhotoCharacter(next, imageFile);
     setStatus('Saved photo character restored · editable rig ready');
   } catch (error) {
