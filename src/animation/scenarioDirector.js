@@ -162,15 +162,18 @@ export function compileScenario(scenario, nodes, basePose, baseRoot) {
   if (!Array.isArray(nodes) || !nodes.length) throw new Error('Load a character before generating animation.');
   const frames = [];
   const duration = scenario.duration || 10;
+  let rootCursor = { position: [...baseRoot.position], yaw: baseRoot.yaw };
   for (const beat of scenario.beats) {
+    const beatRoot = { position: [...rootCursor.position], yaw: rootCursor.yaw };
     const span = Math.max(0.15, beat.end - beat.start);
-    const steps = beat.action === 'walk' || beat.action === 'run' || beat.action === 'talk' || beat.action === 'wave' ? 8 : 4;
+    const steps = ['walk', 'run', 'talk', 'wave'].includes(beat.action) ? 8 : 4;
     for (let step = 0; step <= steps; step++) {
       const phase = step / steps;
       const time = beat.start + span * phase;
-      const generated = poseForBeat(nodes, basePose, beat, phase, baseRoot);
+      const generated = poseForBeat(nodes, basePose, beat, phase, beatRoot);
       frames.push({ time: Math.round(time * 1000) / 1000, pose: generated.pose, root: generated.root, interpolation: 'smooth' });
     }
+    rootCursor = poseForBeat(nodes, basePose, beat, 1, beatRoot).root;
   }
   frames.sort((a, b) => a.time - b.time);
   const unique = [];
