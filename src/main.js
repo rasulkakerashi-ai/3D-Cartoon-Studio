@@ -503,10 +503,8 @@ photoInput.addEventListener('change', async () => {
   photoPreview.hidden = false;
   photoFramingControls.hidden = false;
   photoFacePreviewWrap.hidden = false;
-  // Building and cloud reconstruction need the original file, not the optional
-  // live preview bitmap. Keep both actions available while the preview decodes.
-  buildPhotoButton.disabled = false;
-  photoAiGenerateButton.disabled = !photoAiBridgeReady;
+  buildPhotoButton.disabled = true;
+  photoAiGenerateButton.disabled = true;
   photoPreviewBitmap?.close?.();
   photoPreviewBitmap = null;
   try {
@@ -518,15 +516,19 @@ photoInput.addEventListener('change', async () => {
     }
     photoPreviewBitmap = bitmap;
     updatePhotoFacePreview();
+    buildPhotoButton.disabled = false;
+    photoAiGenerateButton.disabled = !photoAiBridgeReady;
     setStatus('Photo ready · adjust the face crop, choose a style, then build');
   } catch (error) {
     if (sequence !== photoPreviewSequence) return;
-    // Do not block character creation if a browser cannot render the optional
-    // crop preview. The builder performs its own decode and reports real errors.
+    activePhotoFile = null;
+    photoInput.value = '';
     photoPreview.hidden = true;
     photoFacePreviewWrap.hidden = true;
     photoFramingControls.hidden = true;
-    setStatus('Photo selected · live crop preview unavailable; you can still build the character.');
+    buildPhotoButton.disabled = true;
+    photoAiGenerateButton.disabled = true;
+    setStatus('Could not preview photo: ' + error.message);
   }
 });
 function applyPhotoCharacter(next, file) {
@@ -692,7 +694,7 @@ buildPhotoButton.addEventListener('click', async () => {
     console.error(error);
     setStatus('Photo character build failed: ' + error.message);
   } finally {
-    buildPhotoButton.disabled = !activePhotoFile;
+    buildPhotoButton.disabled = !activePhotoFile || !photoPreviewBitmap;
     buildPhotoButton.textContent = '✦ Build 3D character';
   }
 });
