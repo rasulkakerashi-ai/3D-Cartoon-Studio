@@ -328,24 +328,25 @@ test('jump landing blends into fixed world-space foot contacts as the root desce
     rootY: 0.1, landingWeight: 1, bodyPitch: 0, hipFold: 0,
     kneeFold: 0.05, ankleFold: 0, finished: false
   });
-  assert.equal(second.footPlanting, true);
-  root.updateMatrixWorld(true);
-  const left = mapping.bones.leftFoot.getWorldPosition(new THREE.Vector3());
-  const right = mapping.bones.rightFoot.getWorldPosition(new THREE.Vector3());
-  assert.ok(left.distanceTo(new THREE.Vector3(-0.15, 0.62, 0)) < 0.8, 'left ankle remains within reachable landing space');
-  assert.ok(right.distanceTo(new THREE.Vector3(0.15, 0.62, 0)) < 0.8, 'right ankle remains within reachable landing space');
-  const plantedLeft = left.clone();
-  const plantedRight = right.clone();
+  assert.equal(second.footPlanting, false, 'contact must not be reported while the anchors are outside leg reach');
   root.position.y = 0;
   root.updateMatrixWorld(true);
+  const settled = retargeter.applyJump({
+    rootY: 0, landingWeight: 1, bodyPitch: 0, hipFold: 0,
+    kneeFold: 0, ankleFold: 0, finished: false
+  });
+  assert.equal(settled.footPlanting, true, 'both feet should establish contact once the root reaches the floor');
+  root.updateMatrixWorld(true);
+  const plantedLeft = mapping.bones.leftFoot.getWorldPosition(new THREE.Vector3());
+  const plantedRight = mapping.bones.rightFoot.getWorldPosition(new THREE.Vector3());
   retargeter.applyJump({
     rootY: 0, landingWeight: 1, bodyPitch: 0, hipFold: 0,
     kneeFold: 0, ankleFold: 0, finished: false
   });
   root.updateMatrixWorld(true);
   assert.ok(mapping.bones.leftFoot.getWorldPosition(new THREE.Vector3()).distanceTo(plantedLeft) < 1e-4,
-    'left foot should remain planted during the final root settle');
+    'left foot should remain planted across settled frames');
   assert.ok(mapping.bones.rightFoot.getWorldPosition(new THREE.Vector3()).distanceTo(plantedRight) < 1e-4,
-    'right foot should remain planted during the final root settle');
+    'right foot should remain planted across settled frames');
   retargeter.reset();
 });
