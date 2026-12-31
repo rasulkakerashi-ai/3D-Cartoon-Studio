@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { analyzeHumanoidSkeleton, getHumanoidMappingSummary } from '../animation/skeletonMapping.js';
+import { createImportedGaitRetargeter } from '../animation/importedGaitRetargeter.js';
 
 /**
  * Character asset lifecycle and animation runtime.
@@ -16,6 +17,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
   let fileName = '';
   let boneCount = 0;
   let skeletonMapping = analyzeHumanoidSkeleton(null);
+  let gaitRetargeter = null;
   const basePosition = new THREE.Vector3();
   let baseYaw = 0;
 
@@ -33,6 +35,8 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
   }
 
   function clearImportedCharacter() {
+    gaitRetargeter?.reset();
+    gaitRetargeter = null;
     if (mixer) mixer.stopAllAction();
     mixer = null;
     activeAction = null;
@@ -106,6 +110,7 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
       boneCount = nextBoneCount;
       fileName = file.name;
       mixer = clips.length ? new THREE.AnimationMixer(model) : null;
+      gaitRetargeter = createImportedGaitRetargeter(skeletonMapping, model);
 
       skeletonHelper = new THREE.SkeletonHelper(model);
       skeletonHelper.name = 'Imported_Skeleton_Overlay';
@@ -130,8 +135,11 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
         clipSelect.add(new Option('No animation clips found', ''));
         clipSelect.disabled = true;
       }
-      onCharacterLoaded?.({ fileName, boneCount, clipCount: clips.length, skeletonMapping, mappingSummary: getHumanoidMappingSummary(skeletonMapping) });
-      return { fileName, boneCount, clipCount: clips.length, skeletonMapping, mappingSummary: getHumanoidMappingSummary(skeletonMapping) };
+      const mappingSummary = getHumanoidMappingSummary(skeletonMapping);
+      const gaitEnabled = Boolean(gaitRetargeter?.enabled);
+      const gaitMissing = gaitRetargeter?.missing || [];
+      onCharacterLoaded?.({ fileName, boneCount, clipCount: clips.length, skeletonMapping, mappingSummary, gaitEnabled, gaitMissing });
+      return { fileName, boneCount, clipCount: clips.length, skeletonMapping, mappingSummary, gaitEnabled, gaitMissing };
     } finally {
       objectUrls.forEach(url => URL.revokeObjectURL(url));
     }
@@ -163,7 +171,12 @@ export function createCharacterManager({ scene, proceduralRoot, setStatus, onCha
     },
     playClip,
     restart,
-    update: delta => mixer?.update(delta),
+    update: (delta, gait = null) => {
+      mixer?.update(delta);
+      const result = gaitRetargeter?.apply(gait?.phase, Boolean(gait?.walking));
+      return result || { enabled: false, applied: 0, missing: [] };
+    },
+    get importedGaitEnabled() { return Boolean(gaitRetargeter?.enabled); },
     setSkeletonVisible: visible => { if (skeletonHelper) skeletonHelper.visible = visible; },
     get isImported() { return Boolean(object); },
     get object() { return object; },
