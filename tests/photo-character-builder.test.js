@@ -11,7 +11,7 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
   globalThis.document = { createElement: () => ({ width: 512, height: 512, getContext: () => context }) };
   globalThis.createImageBitmap = async () => ({ width: 1024, height: 1536, close() {} });
   try {
-    const file = new Blob(['portrait'], { type: 'image/png' });
+    const file = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'portrait'], { type: 'image/png' });
     const human = await buildPhotoCharacter({ file, kind: 'human', style: 'toon', framing: { x: 100, y: 0, zoom: 2.4 } });
     assert.equal(human.root.getObjectByName('Tail'), undefined);
     assert.equal(human.root.getObjectByName('Muzzle'), undefined);
@@ -88,4 +88,11 @@ test('photo crop preview falls back when canvas roundRect is unavailable', () =>
   const canvas = { width: 128, height: 128, getContext: () => context };
   renderPhotoFaceCrop({ width: 400, height: 600 }, canvas);
   assert.equal(drew, true);
+});
+
+test('photo builder rejects spoofed MIME types and mismatched image signatures before decoding', async () => {
+  const spoofedPng = new Blob(['not a PNG'], { type: 'image/png' });
+  const mislabeledJpeg = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: 'image/jpeg' });
+  await assert.rejects(buildPhotoCharacter({ file: spoofedPng }), /contents do not match/i);
+  await assert.rejects(buildPhotoCharacter({ file: mislabeledJpeg }), /contents do not match/i);
 });
