@@ -16,7 +16,8 @@
     "test:head-expression": "node --test tests/head-expression.test.js",
     "test:walk-body": "node --test tests/walk-body.test.js",
     "test:full-body-gait": "node --test tests/full-body-gait.test.js",
-    "test:skeleton-mapping": "node --test tests/skeleton-mapping.test.js"
+    "test:skeleton-mapping": "node --test tests/skeleton-mapping.test.js",
+    "test:imported-gait": "node --test tests/imported-gait-retargeter.test.js"
   },
   "dependencies": {
     "three": "^0.182.0"
