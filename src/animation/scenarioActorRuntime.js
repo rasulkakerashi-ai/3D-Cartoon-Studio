@@ -7,7 +7,7 @@ const PROCEDURAL_RIG_NAME = /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Lef
 function collectRigNodes(root) {
   const nodes = [];
   root.traverse(node => {
-    if (node.isBone || (node.isGroup && PROCEDURAL_RIG_NAME.test(node.name || ''))) nodes.push(node);
+    if (node.isBone || PROCEDURAL_RIG_NAME.test(node.name || '')) nodes.push(node);
   });
   return nodes;
 }
