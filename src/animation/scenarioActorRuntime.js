@@ -118,9 +118,14 @@ export function applyScenarioActorTrack(instance, frames, time) {
  */
 export function applyScenarioActorAnimation(instance, action, time, beatStart = 0) {
   if (!instance?.animationMixer || !instance.animationClips?.length) return false;
-  const aliases = { enter: 'walk', exit: 'walk', talk: 'talk', look: 'idle' };
-  const wanted = aliases[action] || action || 'idle';
-  const clip = instance.animationClips.find(item => new RegExp('(^|[^a-z])' + wanted + '([^a-z]|$)', 'i').test(item.name || ''));
+  const aliases = {
+    enter: ['enter', 'walk'], exit: ['exit', 'walk'],
+    talk: ['talk', 'speak'], look: ['look', 'idle']
+  };
+  const wanted = aliases[action] || [action || 'idle'];
+  const clip = instance.animationClips.find(item =>
+    wanted.some(name => new RegExp('(^|[^a-z])' + name + '([^a-z]|$)', 'i').test(item.name || ''))
+  );
   if (!clip) {
     if (instance.activeAnimationClip) {
       instance.animationMixer.stopAllAction();
