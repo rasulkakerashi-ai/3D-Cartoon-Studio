@@ -6,7 +6,7 @@ import { buildPhotoCharacter, renderPhotoFaceCrop } from './characters/PhotoChar
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
-import { solveUpperBodyPose } from './animation/upperBodyGait.js';
+import { solveUpperBodyPose, solveRunUpperBodyPose, solveJumpUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
@@ -1225,15 +1225,20 @@ function animate() {
     animatedParts.arms.forEach((arm, index) => {
       const offset = index === 0 ? Math.PI : 0;
       const sideSign = index === 0 ? -1 : 1;
-      const pose = solveUpperBodyPose(phase, offset, walking, sideSign);
-      arm.shoulder.rotation.x = jump ? jump.armRaise : pose.shoulderX * (running ? runPose.armBoost : 1);
-      arm.shoulder.rotation.y = walking ? bodyPose.yaw * 0.35 + pose.shoulderTwist : idleSway * 0.35;
-      arm.shoulder.rotation.z = pose.shoulderZ;
-      arm.elbow.rotation.x = jump ? -0.16 : pose.elbowX;
+      const walkPose = solveUpperBodyPose(phase, offset, walking && !running, sideSign);
+      const actionPose = jump
+        ? solveJumpUpperBodyPose(jump, phase, sideSign)
+        : (running ? solveRunUpperBodyPose(phase, sideSign) : walkPose);
+      arm.shoulder.rotation.x = jump ? actionPose.shoulderX : actionPose.shoulderX * (running ? runPose.armBoost : 1);
+      arm.shoulder.rotation.y = walking
+        ? bodyPose.yaw * 0.35 + actionPose.shoulderTwist
+        : (jump ? actionPose.shoulderTwist : idleSway * 0.35);
+      arm.shoulder.rotation.z = actionPose.shoulderZ;
+      arm.elbow.rotation.x = actionPose.elbowX;
       arm.elbow.rotation.z = fullBodyCenter.elbowOut * sideSign;
       if (arm.hand) {
-        arm.hand.rotation.x = fullBodyCenter.wristFollow * sideSign;
-        arm.hand.rotation.z = -fullBodyCenter.wristFollow * 0.22;
+        arm.hand.rotation.x = actionPose.wristX + fullBodyCenter.wristFollow * sideSign;
+        arm.hand.rotation.z = actionPose.wristZ - fullBodyCenter.wristFollow * 0.22;
       }
     });
   }
