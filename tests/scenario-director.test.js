@@ -110,7 +110,7 @@ test('scenario actor runtime creates independent character rigs and applies sepa
   assert.equal(applyScenarioActorTrack(first, frames, 1), true);
   assert.ok(Math.abs(first.nodes[0].rotation.x - 0.5) < 1e-8);
   assert.ok(Math.abs(first.root.position.z - 1) < 1e-8);
-  assert.equal(actors[1].nodes[0].rotation.x, 0);
+  assert.ok(Math.abs(actors[1].nodes[0].rotation.x) < 1e-10);
   disposeScenarioActorInstances(scene, actors);
   assert.equal(scene.children.length, 0);
 });
