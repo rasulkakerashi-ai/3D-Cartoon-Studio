@@ -205,6 +205,8 @@ test('imported GLB clips crossfade deterministically between scenario beats', ()
   assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.32) < 1e-5, 'incoming clip continues at its own beat-local time');
   applyScenarioActorAnimation(instance, 'wave', 0.6, 0.5, 'walk', 0);
   assert.ok(Math.abs(instance.nodes[0].rotation.x - blendedPose) < 1e-6, 'scrubbing backward reconstructs the original blend');
+  applyScenarioActorAnimation(instance, 'wave', 2.7, 0.5);
+  assert.ok(Math.abs(instance.nodes[0].rotation.x - 0.16) < 1e-5, 'long beats wrap the imported clip to its local loop time');
   disposeScenarioActorInstances(scene, [instance]);
 });
 
