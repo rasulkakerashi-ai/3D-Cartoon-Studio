@@ -266,6 +266,7 @@ function makeMilo() {
   animatedParts.legs = legs;
   animatedParts.body = torso;
   animatedParts.bodyBaseScaleY = torso.scale.y;
+  animatedParts.bodyBaseY = torso.position.y;
   animatedParts.tail = tail;
 }
 
@@ -1189,6 +1190,7 @@ function animate() {
       animatedParts.torsoRig.rotation.y = jump ? jump.bodyYaw : (walking ? bodyYaw : idleSway);
       animatedParts.torsoRig.rotation.z = jump ? jump.bodyRoll : (walking ? bodyRoll : 0);
       animatedParts.torsoRig.position.x = animatedParts.torsoRigBaseX + (jump ? 0 : (walking ? bodyShift : 0));
+      animatedParts.torsoRig.position.y = 1.08 - (jump ? jump.pelvisDrop : 0);
       animatedParts.torsoRig.scale.y = 1 + (jump ? jump.landingCompression : (walking ? bodyPose.compression * (1 - runWeight) : breath * 0.012));
       animatedParts.body.scale.y = animatedParts.bodyBaseScaleY;
     } else if (animatedParts.body) {
@@ -1196,6 +1198,7 @@ function animate() {
       // Keep their existing rig valid and apply a conservative local fallback.
       animatedParts.body.rotation.y = jump ? jump.bodyYaw : (walking ? bodyYaw : idleSway);
       animatedParts.body.rotation.z = jump ? jump.bodyRoll : (walking ? bodyRoll : 0);
+      animatedParts.body.position.y = animatedParts.bodyBaseY - (jump ? jump.pelvisDrop : 0);
       animatedParts.body.scale.y = animatedParts.bodyBaseScaleY * (1 + (walking ? bodyPose.compression * (1 - runWeight) : breath * 0.012));
     }
     const headPose = solveHeadExpression(elapsed, walking, phase, jump, false);
@@ -1228,8 +1231,9 @@ function animate() {
       const fullBody = solveFullBodyWalkPose(phase, walking, index === 0 ? -1 : 1);
       leg.hip.rotation.x = jump ? jump.hipFold : (walking ? pose.hip * mix(1, runPose.legBoost) : 0);
       leg.hip.rotation.y = fullBody.hipTwist;
-      leg.hip.rotation.z = fullBody.hipAbduction;
-      leg.knee.rotation.x = jump ? jump.kneeFold : (walking ? pose.knee * mix(1, runPose.legBoost) : 0);
+      const sideSign = index === 0 ? -1 : 1;
+      leg.hip.rotation.z = fullBody.hipAbduction + (jump ? sideSign * jump.hipSpread : 0);
+      leg.knee.rotation.x = jump ? jump.kneeFold + sideSign * jump.landingAsymmetry : (walking ? pose.knee * mix(1, runPose.legBoost) : 0);
       leg.knee.rotation.y = fullBody.kneeTwist;
       leg.ankle.rotation.x = jump ? jump.ankleFold : (walking ? pose.ankle : 0);
       leg.ankle.rotation.z = fullBody.ankleRoll;
