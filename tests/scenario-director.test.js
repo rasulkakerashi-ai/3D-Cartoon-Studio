@@ -320,3 +320,23 @@ test('scenario actor asset loader accepts a valid portable GLB and normalizes it
   assert.ok(Math.abs(Math.max(size.x, size.y, size.z) - 2.45) < 1e-5);
   await assert.rejects(() => loadScenarioActorAsset({ name: 'model.gltf', arrayBuffer: async () => new ArrayBuffer(0) }), /\.glb/);
 });
+
+
+test('dialogue acting alternates shoulder emphasis and elbow flex between both arms', () => {
+  const nodes = ['Left_Shoulder', 'Right_Shoulder', 'Left_Elbow', 'Right_Elbow']
+    .map((name, index) => ({ name, uuid: 'gesture-' + index }));
+  const basePose = Object.fromEntries(nodes.map(node => [node.uuid, [0, 0, 0]]));
+  const scene = parseScenario('0-4 | talk | Milo: We should go now!', 4);
+  const frames = compileScenario(scene, nodes, basePose, { position: [0, 0, 0], yaw: 0 });
+  const leftEmphasis = frames.find(frame => Math.abs(frame.time - 0.5) < 0.001);
+  const rightEmphasis = frames.find(frame => Math.abs(frame.time - 1.5) < 0.001);
+  assert.ok(leftEmphasis && rightEmphasis);
+  const leftShoulder = nodes[0].uuid;
+  const rightShoulder = nodes[1].uuid;
+  const leftElbow = nodes[2].uuid;
+  const rightElbow = nodes[3].uuid;
+  assert.ok(Math.abs(leftEmphasis.pose[leftShoulder][2]) > Math.abs(leftEmphasis.pose[rightShoulder][2]));
+  assert.ok(Math.abs(rightEmphasis.pose[rightShoulder][2]) > Math.abs(rightEmphasis.pose[leftShoulder][2]));
+  assert.ok(leftEmphasis.pose[leftElbow][0] < leftEmphasis.pose[rightElbow][0]);
+  assert.ok(rightEmphasis.pose[rightElbow][0] < rightEmphasis.pose[leftElbow][0]);
+});
