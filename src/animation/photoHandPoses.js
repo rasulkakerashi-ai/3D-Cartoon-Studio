@@ -14,12 +14,7 @@ const POSES = {
 
 const FINGERS = ['Little', 'Ring', 'Middle', 'Index'];
 
-export function applyPhotoHandPose(root, poseName, side = 'both') {
-  const pose = POSES[poseName];
-  if (!pose) throw new RangeError(`Unknown hand pose: ${poseName}`);
-  if (!['left', 'right', 'both'].includes(side)) throw new RangeError(`Unknown hand side: ${side}`);
-  if (!root?.traverse) return 0;
-
+function applyPhotoHandValues(root, pose, side, poseName) {
   const nodes = new Map();
   root.traverse(node => { if (node.isGroup && node.name) nodes.set(node.name, node); });
   const sides = side === 'both' ? ['Left', 'Right'] : [side === 'left' ? 'Left' : 'Right'];
@@ -35,11 +30,7 @@ export function applyPhotoHandPose(root, poseName, side = 'both') {
       const curlFactor = { Little: 1.12, Ring: 1.04, Middle: 0.98, Index: 0.82 }[finger] || 1;
       const tipFactor = { Little: 1.08, Ring: 1.04, Middle: 1, Index: 0.84 }[finger] || 1;
       const fingerSpread = { Little: 1.5, Ring: 0.45, Middle: 0.15, Index: -1.2 }[finger] || 0;
-      base.rotation.set(
-        0,
-        sign * pose.spread * fingerSpread,
-        isPointIndex ? pose.index : -pose.curl * curlFactor
-      );
+      base.rotation.set(0, sign * pose.spread * fingerSpread, isPointIndex ? pose.index : -pose.curl * curlFactor);
       tip.rotation.set(0, 0, isPointIndex ? pose.indexTip : -pose.tip * tipFactor);
       changed += 2;
     }
@@ -53,6 +44,64 @@ export function applyPhotoHandPose(root, poseName, side = 'both') {
     }
   }
   return changed;
+}
+
+export function applyPhotoHandPose(root, poseName, side = 'both') {
+  const pose = POSES[poseName];
+  if (!pose) throw new RangeError(`Unknown hand pose: ${poseName}`);
+  if (!['left', 'right', 'both'].includes(side)) throw new RangeError(`Unknown hand side: ${side}`);
+  if (!root?.traverse) return 0;
+  return applyPhotoHandValues(root, pose, side, poseName);
+}
+
+/**
+ * Estimate a hand wrap from the object's world-space bounds.
+ * This adjusts finger curl/spread only; it does not simulate collision or move the hand.
+ */
+export function calculatePhotoGripProfile(object, palmWidth = 0.21) {
+  if (!object?.isObject3D) throw new TypeError('Grip target must be a Three.js Object3D.');
+  object.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(object);
+  if (bounds.isEmpty()) throw new RangeError('Grip target has no measurable geometry.');
+  const size = bounds.getSize(new THREE.Vector3());
+  const diameter = Math.max(size.x, size.y, size.z);
+  const width = Math.max(0.001, Number(palmWidth) || 0.21);
+  const ratio = THREE.MathUtils.clamp(diameter / width, 0.12, 2.4);
+  return {
+    objectSize: [size.x, size.y, size.z],
+    diameter,
+    palmWidth: width,
+    sizeRatio: ratio,
+    curl: THREE.MathUtils.clamp(0.82 - (ratio - 0.35) * 0.20, 0.40, 0.88),
+    tip: THREE.MathUtils.clamp(0.30 + ratio * 0.22, 0.32, 0.72),
+    thumb: THREE.MathUtils.clamp(0.66 + ratio * 0.08, 0.58, 0.86),
+    spread: THREE.MathUtils.clamp((ratio - 0.35) * 0.045, 0, 0.10)
+  };
+}
+
+/**
+ * Apply a size-aware grip to one or both photo-built hands.
+ * The object is measured in world space; actual contact/physics is intentionally not implied.
+ */
+export function applyPhotoHandGrip(root, object, side = 'both') {
+  if (!root?.traverse) return { changed: 0, profiles: {} };
+  if (!['left', 'right', 'both'].includes(side)) throw new RangeError(`Unknown hand side: ${side}`);
+  if (!object?.isObject3D) throw new TypeError('Grip target must be a Three.js Object3D.');
+  object.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(object);
+  if (bounds.isEmpty()) throw new RangeError('Grip target has no measurable geometry.');
+  const size = bounds.getSize(new THREE.Vector3());
+  const sides = side === 'both' ? ['left', 'right'] : [side];
+  const profiles = {};
+  let changed = 0;
+  for (const selectedSide of sides) {
+    const wrist = root.getObjectByName(`${selectedSide === 'left' ? 'Left' : 'Right'}_Wrist`);
+    const worldScale = wrist ? wrist.getWorldScale(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1);
+    const profile = calculatePhotoGripProfile(object, 0.21 * Math.max(0.001, Math.abs(worldScale.x)));
+    profiles[selectedSide] = profile;
+    changed += applyPhotoHandValues(root, profile, selectedSide, 'grip');
+  }
+  return { changed, objectSize: [size.x, size.y, size.z], profiles };
 }
 
 export const PHOTO_HAND_POSES = Object.freeze(Object.keys(POSES));
