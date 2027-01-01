@@ -184,9 +184,13 @@
             <div class="photo-hand-object-buttons">
               <button type="button" data-hold-prop="cube">Hold cube</button>
               <button type="button" data-hold-prop="ball">Hold ball</button>
+              <button type="button" id="import-photo-hand-prop">Import GLB prop</button>
+              <button type="button" data-hold-prop="custom">Hold imported</button>
               <button type="button" id="release-held-prop">Release</button>
+              <input id="photo-hand-prop-file" type="file" accept=".glb,model/gltf-binary" hidden />
             </div>
-            <small>Props attach to the selected wrist and follow arm movement. Release leaves the prop in the scene.</small>
+            <small id="photo-hand-prop-status">No custom prop loaded</small>
+            <small>Import a lightweight .glb object, choose a hand, then hold it. Held props follow wrist movement and can be released into the scene.</small>
           </div>
           <div class="joint-editor" id="joint-editor">
             <div class="joint-title"><span>SELECTED JOINT</span><b id="joint-name">Head_Rig</b></div>
