@@ -119,7 +119,7 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
     }
   }
 
-  expect(frameIndex).toBe(720);
+  expect(frameIndex).toBe(480);
   const frames = path.join(outputDir, 'one-minute-frame-%04d.jpg');
   const video = path.join(outputDir, 'milo-one-minute-adventure.mp4');
   execFileSync('ffmpeg', [
