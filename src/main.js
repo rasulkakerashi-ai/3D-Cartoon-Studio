@@ -912,8 +912,7 @@ document.querySelectorAll('[data-hold-prop]').forEach(button => {
     prop.receiveShadow = true;
     scene.add(prop);
     try {
-      const wrist = attachPhotoHandObject(targetCharacter.root, prop, side);
-      prop.position.set(0, -0.12, 0.14);
+      const wrist = attachPhotoHandObject(targetCharacter.root, prop, side, { centerAt: [0, -0.12, 0.14] });
       prop.rotation.set(0, 0, 0);
       photoHeldProps.set(side, prop);
       checkpointHistory();
