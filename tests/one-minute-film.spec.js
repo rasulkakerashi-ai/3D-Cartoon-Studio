@@ -68,8 +68,8 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   for (const scene of scenes) {
     await page.goto('/?capture=1');
     await expect(page.locator('#viewport canvas')).toBeVisible();
-    const timelineScrubber = page.getByRole('slider', { name: 'Animation timeline' });
-    await expect(timelineScrubber).toBeVisible();
+    // Scenario generation can refresh timeline controls; resolve the live input
+    // only after the generated animation has settled.
     const cameraDirector = page.locator('#scenario-camera-director');
     if (await cameraDirector.isChecked()) await cameraDirector.uncheck();
     await page.locator('#environment-preset').selectOption('forest');
@@ -81,6 +81,8 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
     await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-count', '1');
     await expect(page.locator('#scenario-summary')).toHaveAttribute('data-visible-actor-roots', '1');
     await expect(page.locator('#status-message')).toContainText('Scenario converted to animation');
+    const timelineScrubber = page.locator('#timeline-scrubber');
+    await expect(timelineScrubber).toBeVisible();
     // Re-generating must replace the previous scene rather than accumulate
     // a second visible Milo or leave an old scenario clone in the stage.
     if (scene.title === 'A beautiful morning') {
