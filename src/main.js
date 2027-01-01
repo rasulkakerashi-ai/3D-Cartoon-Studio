@@ -1095,6 +1095,7 @@ document.querySelector('#release-held-prop').addEventListener('click', async () 
   await transitionPhotoHandPose(targetCharacter.root, 'open', side, 180);
   if (photoCharacter !== targetCharacter) return;
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+  else recordPhotoScenePropKeyframeAtCurrentTime();
   setStatus(`Released prop from ${side} hand · select it below, adjust position, then add timeline keys`);
 });
 
@@ -1482,6 +1483,21 @@ function recordKeyframeAtCurrentTime() {
   renderKeyframeMarkers();
   updateTimelineUI();
   return frame;
+}
+function recordPhotoScenePropKeyframeAtCurrentTime() {
+  const time = Math.round(timelineTime * 100) / 100;
+  const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
+  if (existing) existing.props = capturePhotoScenePropPose();
+  else keyframes.push({
+    time,
+    pose: capturePose(),
+    root: readRootTransform(),
+    props: capturePhotoScenePropPose(),
+    interpolation: 'linear'
+  });
+  keyframes.sort((left, right) => left.time - right.time);
+  renderKeyframeMarkers();
+  updateTimelineUI();
 }
 function addKeyframe() {
   checkpointHistory();
