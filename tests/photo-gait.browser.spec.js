@@ -84,6 +84,8 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   await expect(page.locator('#scene-prop-rotate')).toBeVisible();
   await page.locator('#scene-prop-rotate').click();
   await expect(page.locator('#scene-prop-rotate')).toHaveClass(/active/);
+  await page.locator('#scene-prop-scale').click();
+  await expect(page.locator('#scene-prop-scale')).toHaveClass(/active/);
   await page.locator('#scene-prop-move').click();
   await expect(page.locator('#scene-prop-move')).toHaveClass(/active/);
 
