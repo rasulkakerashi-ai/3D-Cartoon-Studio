@@ -1050,7 +1050,15 @@ function mirrorSelectedJointPose() {
     return;
   }
   checkpointHistory();
-  counterpart.rotation.set(-selectedJoint.rotation.x, -selectedJoint.rotation.y, selectedJoint.rotation.z, counterpart.rotation.order);
+  const jointName = selectedJoint.name || '';
+  const isFingerBase = /_(Little|Ring|Middle|Index)_Finger_Base$/.test(jointName);
+  const isFingerTip = /_(Little|Ring|Middle|Index)_Finger_Tip$/.test(jointName);
+  const mirrored = isFingerBase
+    ? [selectedJoint.rotation.x, -selectedJoint.rotation.y, selectedJoint.rotation.z]
+    : isFingerTip
+      ? [selectedJoint.rotation.x, selectedJoint.rotation.y, selectedJoint.rotation.z]
+      : [selectedJoint.rotation.x, -selectedJoint.rotation.y, -selectedJoint.rotation.z];
+  counterpart.rotation.set(...mirrored, counterpart.rotation.order);
   showJoint(counterpart);
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   setStatus('Mirrored pose to ' + oppositeName);
