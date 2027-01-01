@@ -81,7 +81,7 @@ const characterManager = createCharacterManager({
   }
 });
 const stageController = createStageController({
-  scene, camera, renderer, keyLight, fillLight, floor, grid,
+  scene, camera, renderer, keyLight, rimLight, fillLight, floor, grid,
   characterRoot, isImportedModel: () => characterManager.isImported,
   setStatus: message => setStatus(message)
 });
