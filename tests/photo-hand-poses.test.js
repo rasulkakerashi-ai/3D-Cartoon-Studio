@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { applyPhotoHandPose, applyPhotoHandGrip, calculatePhotoGripProfile, transitionPhotoHandPose, PHOTO_HAND_POSES } from '../src/animation/photoHandPoses.js';
+import { applyPhotoHandPose, applyPhotoHandGrip, calculatePhotoGripProfile, transitionPhotoHandGrip, transitionPhotoHandPose, PHOTO_HAND_POSES } from '../src/animation/photoHandPoses.js';
 
 function makeHumanHands() {
   const root = new THREE.Group();
@@ -75,6 +75,18 @@ test('size-aware grip applies only to the requested hand and reports measured ta
   assert.deepEqual(result.objectSize.map(value => Math.round(value * 100)), [12, 8, 6]);
   assert.ok(root.getObjectByName('Left_Index_Finger_Base').rotation.z < -0.3);
   assert.equal(root.getObjectByName('Right_Index_Finger_Base').rotation.z, 0);
+});
+
+
+test('size-aware grip supports a smooth-transition API and preserves per-hand results', async () => {
+  const root = makeHumanHands();
+  const target = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8));
+  const result = await transitionPhotoHandGrip(root, target, 'right', 0);
+  assert.equal(result.changed, 10);
+  assert.ok(result.profiles.right.curl > 0.4);
+  assert.equal(result.profiles.left, undefined);
+  assert.equal(root.getObjectByName('Left_Index_Finger_Base').rotation.z, 0);
+  assert.ok(root.getObjectByName('Right_Index_Finger_Base').rotation.z < -0.3);
 });
 
 test('size-aware grip rejects non-3D and geometry-free targets', () => {
