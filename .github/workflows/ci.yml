@@ -73,6 +73,7 @@ jobs:
             playwright-report/
             artifacts/studio-preview.gif
             artifacts/scenario-animation-preview.gif
+            artifacts/milo-one-minute-adventure.mp4
             artifacts/photo-character-preview.gif
             artifacts/imported-humanoid-preview.gif
           if-no-files-found: ignore
