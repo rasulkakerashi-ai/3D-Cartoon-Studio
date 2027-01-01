@@ -57,3 +57,21 @@ test('rejects invalid hand side, root, object, and destination', () => {
   assert.throws(() => attachPhotoHandObject(new THREE.Group(), prop, 'right'), /wrist is not available/);
   assert.throws(() => releasePhotoHandObject(prop, {}), /Three.js scene/);
 });
+
+test('optional centerAt aligns an off-origin prop geometry with the palm grip point', () => {
+  const root = makeCharacter();
+  const scene = new THREE.Scene();
+  scene.add(root);
+  const prop = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.1), new THREE.MeshBasicMaterial());
+  mesh.position.set(0.45, 0.2, 0.1);
+  prop.add(mesh);
+  prop.position.set(3, 2, 1);
+  scene.add(prop);
+
+  const wrist = attachPhotoHandObject(root, prop, 'right', { centerAt: [0, -0.12, 0.14] });
+  const bounds = new THREE.Box3().setFromObject(prop);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const target = wrist.localToWorld(new THREE.Vector3(0, -0.12, 0.14));
+  assert.ok(center.distanceTo(target) < 1e-8);
+});
