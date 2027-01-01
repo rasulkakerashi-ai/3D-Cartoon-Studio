@@ -76,7 +76,7 @@ test('records a real browser GIF preview of a generated scenario animation', asy
   await page.goto('/');
   await expect(page.locator('#viewport canvas')).toBeVisible();
   await page.locator('#play-toggle').click();
-  await page.locator('#scenario-script').fill('0-3 | walk | Narrator: Milo enters the forest\\n3-7 | wave | Milo: Hello, Turtle!\\n7-10 | jump | Milo: Let us race!');
+  await page.locator('#scenario-script').fill(['0-3 | Milo | walk | enters the forest','3-7 | Milo | wave | Milo: Hello, Turtle!','7-10 | Milo | jump | Milo: Let us race!'].join(String.fromCharCode(10)));
   await page.locator('#scenario-generate').click();
   await expect(page.locator('#scenario-summary')).toContainText('3 scene beats');
   await expect(page.locator('#status-message')).toContainText('Scenario converted to animation');
