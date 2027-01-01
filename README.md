@@ -11,6 +11,7 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Procedural demo character (Milo) with editable pivot hierarchy.
 - GLB / glTF character import, including companion texture and buffer files.
 - Photo-assisted local character builder for human and animal styles, with editable pivots, reusable character packages and GLB export.
+- Photo-built human characters include editable wrist, finger, thumb and toe pivots, plus smooth Relax / Open / Fist / Point / Grip hand-pose presets.
 - Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
