@@ -10,6 +10,10 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
+  await expect(page.locator('#photo-hand-pose-toolbar')).toBeVisible();
+  await page.locator('[data-hand-pose="fist"]').click();
+  await expect(page.locator('[data-hand-pose="fist"]')).toHaveClass(/active/);
+  await expect(page.locator('#joint-name')).toHaveText('Right_Index_Finger_Base');
   await page.locator('#play-toggle').click();
   await page.locator('[data-action="walk"]').click();
   await page.waitForTimeout(1200);
