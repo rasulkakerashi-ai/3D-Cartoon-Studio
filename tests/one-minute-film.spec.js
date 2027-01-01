@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 test('renders a one-minute six-scene Milo adventure from scenario director', async ({ page }) => {
   test.setTimeout(600000);
   await page.setViewportSize({ width: 1100, height: 720 });
-  await page.goto('/');
+  await page.goto('/?capture=1');
   await expect(page.locator('#viewport canvas')).toBeVisible();
   await page.locator('#play-toggle').click();
 
