@@ -31,7 +31,7 @@ test('photo hand presets are available and update both articulated hands', () =>
   const root = makeHumanHands();
   assert.deepEqual(PHOTO_HAND_POSES, ['relaxed', 'open', 'fist', 'point', 'grip']);
   assert.equal(applyPhotoHandPose(root, 'fist', 'both'), 20);
-  assert.ok(root.getObjectByName('Left_Index_Finger_Base').rotation.z < -0.7);
+  assert.ok(Math.abs(root.getObjectByName('Left_Index_Finger_Base').rotation.z - (-0.92 * 0.82)) < 1e-9);
   assert.ok(root.getObjectByName('Right_Ring_Finger_Tip').rotation.z < -0.5);
   assert.equal(applyPhotoHandPose(root, 'relaxed', 'both'), 20);
   assert.ok(Math.abs(root.getObjectByName('Left_Index_Finger_Base').rotation.z) < 0.1);
