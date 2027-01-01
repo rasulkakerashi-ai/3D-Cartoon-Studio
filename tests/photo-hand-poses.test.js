@@ -41,8 +41,9 @@ test('open and point poses keep the index finger readable', () => {
   const root = makeHumanHands();
   applyPhotoHandPose(root, 'open');
   assert.notEqual(root.getObjectByName('Left_Little_Finger_Base').rotation.y, 0);
+  const leftIndexBefore = root.getObjectByName('Left_Index_Finger_Base').rotation.z;
   applyPhotoHandPose(root, 'point', 'right');
-  assert.equal(root.getObjectByName('Left_Index_Finger_Base').rotation.z, 0);
+  assert.equal(root.getObjectByName('Left_Index_Finger_Base').rotation.z, leftIndexBefore);
   assert.ok(Math.abs(root.getObjectByName('Right_Index_Finger_Base').rotation.z) < 0.1);
   assert.ok(root.getObjectByName('Right_Ring_Finger_Base').rotation.z < -0.8);
 });
