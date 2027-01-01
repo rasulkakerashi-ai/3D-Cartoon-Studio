@@ -1034,6 +1034,7 @@ function syncScenePropTransformOptions() {
   propTransformControls.setScaleSnap(scenePropSnapEnabled ? 0.1 : null);
   propTransformControls.setSpace(scenePropLocalSpace ? 'local' : 'world');
   snapButton.classList.toggle('active', scenePropSnapEnabled);
+  snapButton.textContent = scenePropSnapEnabled ? 'Snap on' : 'Snap off';
   snapButton.setAttribute('aria-pressed', String(scenePropSnapEnabled));
   spaceButton.textContent = scenePropLocalSpace ? 'Local axes' : 'World axes';
   spaceButton.setAttribute('aria-pressed', String(scenePropLocalSpace));
