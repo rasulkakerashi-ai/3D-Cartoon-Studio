@@ -1986,6 +1986,11 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     updateTimelineUI();
     summary.dataset.actorCount = String(parsed.actors.length);
     summary.dataset.actorTracks = String(scenarioActorTracks.length);
+    // Expose the actual visible top-level character roots so browser capture
+    // tests can catch stale clones that a parsed role count would miss.
+    summary.dataset.visibleActorRoots = String(scene.children.filter(child =>
+      child.visible && (child === characterManager.root || child.name.startsWith('Scenario_Actor_'))
+    ).length);
     const customRoleCount = scenarioActorInstances.filter(instance => scenarioActorAssets.has(instance.actor)).length;
     const importedClipCount = scenarioActorInstances.reduce((count, instance) => count + (instance.animationClips?.length || 0), 0);
     summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · ' + customRoleCount + ' custom role model' + (customRoleCount === 1 ? '' : 's') + ' · ' + importedClipCount + ' imported animation clip' + (importedClipCount === 1 ? '' : 's') + ' · dialogue captions synchronized';
