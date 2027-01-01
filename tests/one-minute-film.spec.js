@@ -66,7 +66,7 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   fs.mkdirSync(outputDir, { recursive: true });
   let frameIndex = 0;
 
-  for (const [sceneIndex, scene] of scenes.entries()) {
+  for (const scene of scenes) {
     await page.locator('#scenario-script').fill(scene.script.join(String.fromCharCode(10)));
     await page.locator('#scenario-generate').click();
     await expect(page.locator('#scenario-summary')).toContainText(`${scene.script.length} scene beats`);
@@ -78,14 +78,15 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }, time);
       await page.waitForTimeout(12);
-      const shot = await page.locator('#viewport').screenshot({ type: 'png' });
-      fs.writeFileSync(path.join(outputDir, `one-minute-frame-${String(frameIndex).padStart(4, '0')}.png`), shot);
+      const viewport = await page.locator('#viewport').boundingBox();
+      const shot = await page.screenshot({ type: 'jpeg', quality: 82, clip: viewport });
+      fs.writeFileSync(path.join(outputDir, `one-minute-frame-${String(frameIndex).padStart(4, '0')}.jpg`), shot);
       frameIndex += 1;
     }
   }
 
   expect(frameIndex).toBe(480);
-  const frames = path.join(outputDir, 'one-minute-frame-%04d.png');
+  const frames = path.join(outputDir, 'one-minute-frame-%04d.jpg');
   const video = path.join(outputDir, 'milo-one-minute-adventure.mp4');
   execFileSync('ffmpeg', [
     '-y', '-framerate', '8', '-i', frames,
