@@ -77,7 +77,15 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
     await expect(page.locator('#scenario-summary')).toContainText(`${scene.script.length} scene beats`);
     // Descriptive nouns must not be mistaken for extra character names.
     await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-count', '1');
+    await expect(page.locator('#scenario-summary')).toHaveAttribute('data-visible-actor-roots', '1');
     await expect(page.locator('#status-message')).toContainText('Scenario converted to animation');
+    // Re-generating must replace the previous scene rather than accumulate
+    // a second visible Milo or leave an old scenario clone in the stage.
+    if (scene.title === 'A beautiful morning') {
+      await page.locator('#scenario-generate').click();
+      await expect(page.locator('#scenario-summary')).toHaveAttribute('data-visible-actor-roots', '1');
+      await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-count', '1');
+    }
     for (let localFrame = 0; localFrame < 120; localFrame += 1) {
       const time = localFrame / 12;
       await page.locator('#timeline-scrubber').evaluate((input, value) => {
