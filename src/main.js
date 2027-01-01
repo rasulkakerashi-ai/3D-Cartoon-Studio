@@ -332,6 +332,8 @@ makeMilo();
 
 let photoCharacter = null;
 const photoHeldProps = new Map();
+const photoSceneProps = new Map();
+let selectedPhotoScenePropId = null;
 const photoHandPropLoader = new GLTFLoader();
 let photoHandPropTemplate = null;
 function disposePhotoPropObject(object) {
@@ -341,6 +343,106 @@ function disposePhotoPropObject(object) {
     const materials = Array.isArray(node.material) ? node.material : [node.material];
     materials.filter(Boolean).forEach(material => material.dispose());
   });
+}
+function clearPhotoSceneProps() {
+  for (const prop of photoSceneProps.values()) {
+    prop.parent?.remove(prop);
+    disposePhotoPropObject(prop);
+  }
+  photoSceneProps.clear();
+  selectedPhotoScenePropId = null;
+  updatePhotoScenePropEditor();
+}
+function scenePropTransform(object) {
+  return {
+    position: object.position.toArray(),
+    rotation: object.rotation.toArray().slice(0, 3),
+    scale: object.scale.toArray()
+  };
+}
+function capturePhotoScenePropPose() {
+  return Object.fromEntries([...photoSceneProps].map(([id, object]) => [id, scenePropTransform(object)]));
+}
+function updatePhotoScenePropEditor() {
+  const panel = document.querySelector('#photo-scene-prop-editor');
+  const select = document.querySelector('#photo-scene-prop-select');
+  if (!panel || !select) return;
+  const entries = [...photoSceneProps.entries()];
+  panel.hidden = entries.length === 0;
+  select.replaceChildren();
+  entries.forEach(([id, object], index) => {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = object.name || ('Scene prop ' + (index + 1));
+    select.append(option);
+  });
+  if (!photoSceneProps.has(selectedPhotoScenePropId)) selectedPhotoScenePropId = entries[0]?.[0] || null;
+  if (selectedPhotoScenePropId) select.value = selectedPhotoScenePropId;
+  syncPhotoScenePropControls();
+}
+function syncPhotoScenePropControls() {
+  const object = photoSceneProps.get(selectedPhotoScenePropId);
+  if (!object) return;
+  ['x', 'y', 'z'].forEach((axis, index) => {
+    const input = document.querySelector('#scene-prop-' + axis);
+    if (input) input.value = String(Math.round(object.position.getComponent(index) * 1000) / 1000);
+  });
+  const yaw = document.querySelector('#scene-prop-yaw');
+  if (yaw) yaw.value = String(Math.round(THREE.MathUtils.radToDeg(object.rotation.y) * 10) / 10);
+}
+function applyPhotoScenePropPose(before, after, alpha) {
+  const first = before?.props || {};
+  const second = after?.props || {};
+  for (const [id, object] of photoSceneProps) {
+    const a = first[id] || second[id];
+    const b = second[id] || first[id];
+    if (!a || !b) continue;
+    object.position.fromArray(a.position.map((value, index) => THREE.MathUtils.lerp(value, b.position[index], alpha)));
+    object.scale.fromArray(a.scale.map((value, index) => THREE.MathUtils.lerp(value, b.scale[index], alpha)));
+    const rotation = a.rotation.map((value, index) => {
+      const delta = THREE.MathUtils.euclideanModulo(b.rotation[index] - value + Math.PI, Math.PI * 2) - Math.PI;
+      return value + delta * alpha;
+    });
+    object.rotation.set(rotation[0], rotation[1], rotation[2], object.rotation.order);
+  }
+  syncPhotoScenePropControls();
+}
+async function serializePhotoSceneProps() {
+  const saved = [];
+  for (const [id, object] of photoSceneProps) {
+    saved.push({ id, glbDataUrl: await photoPropToDataUrl(object) });
+  }
+  return saved;
+}
+async function restorePhotoSceneProps(savedProps = []) {
+  clearPhotoSceneProps();
+  if (!Array.isArray(savedProps) || savedProps.length > 50) throw new Error('The saved scene-prop list is invalid.');
+  const restored = [];
+  for (const item of savedProps) {
+    if (!item || typeof item.id !== 'string' || item.id.length > 128 ||
+        typeof item.glbDataUrl !== 'string' ||
+        !item.glbDataUrl.startsWith('data:model/gltf-binary;base64,') ||
+        item.glbDataUrl.length > 28 * 1024 * 1024 ||
+        restored.some(prop => prop.id === item.id)) {
+      throw new Error('A saved scene prop is invalid or too large.');
+    }
+    const encoded = item.glbDataUrl.slice(item.glbDataUrl.indexOf(',') + 1);
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    const gltf = await photoHandPropLoader.parseAsync(bytes.buffer, '');
+    if (!gltf.scene || new THREE.Box3().setFromObject(gltf.scene).isEmpty()) throw new Error('A saved scene prop has no visible geometry.');
+    restored.push({ id: item.id, object: gltf.scene });
+  }
+  for (const { id, object } of restored) {
+    object.userData.photoScenePropId = id;
+    scene.add(object);
+    object.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+    photoSceneProps.set(id, object);
+  }
+  selectedPhotoScenePropId = restored[0]?.id || null;
+  updatePhotoScenePropEditor();
+  return restored.length;
 }
 function clearPhotoHeldProps() {
   for (const prop of photoHeldProps.values()) {
@@ -946,10 +1048,16 @@ document.querySelector('#release-held-prop').addEventListener('click', async () 
   }
   releasePhotoHandObject(prop, scene);
   photoHeldProps.delete(side);
+  const scenePropId = THREE.MathUtils.generateUUID();
+  prop.userData.photoScenePropId = scenePropId;
+  prop.name = prop.name || 'Released ' + side + ' hand prop';
+  photoSceneProps.set(scenePropId, prop);
+  selectedPhotoScenePropId = scenePropId;
+  updatePhotoScenePropEditor();
   await transitionPhotoHandPose(targetCharacter.root, 'open', side, 180);
   if (photoCharacter !== targetCharacter) return;
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
-  setStatus(`Released prop from ${side} hand · object remains in the scene`);
+  setStatus(`Released prop from ${side} hand · select it below, adjust position, then add timeline keys`);
 });
 
 const timelineScrubber = document.querySelector('#timeline-scrubber');
@@ -1123,7 +1231,8 @@ async function saveProject() {
     scenario: activeScenario,
     scenarioCameraDirector: document.querySelector('#scenario-camera-director').checked,
     scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles),
-    photoHandProps
+    photoHandProps,
+    photoSceneProps: await serializePhotoSceneProps()
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
   setStatus('Project saved · ' + keyframes.length + ' keyframes');
@@ -1152,10 +1261,12 @@ async function loadProject(project) {
     });
     const interpolation = ['linear', 'smooth', 'ease-in', 'ease-out', 'hold'].includes(frame.interpolation) ? frame.interpolation : 'linear';
     const root = frame.root && Array.isArray(frame.root.position) && frame.root.position.length === 3 && frame.root.position.every(Number.isFinite) && Number.isFinite(frame.root.yaw) ? { position: frame.root.position, yaw: frame.root.yaw } : readRootTransform();
-    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, root, interpolation };
+    const props = frame.props && typeof frame.props === 'object' ? frame.props : {};
+    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, root, props, interpolation };
   }).sort((a, b) => a.time - b.time);
   clearScenarioActors();
   keyframes = restored;
+  const restoredSceneProps = await restorePhotoSceneProps(project.photoSceneProps || []);
   timelineTime = THREE.MathUtils.clamp(Number(project.timelineTime) || 0, 0, timelineDuration);
   renderKeyframeMarkers();
   if (project.camera?.position?.length === 3 && project.camera?.target?.length === 3) {
@@ -1227,7 +1338,7 @@ async function loadProject(project) {
     setStatus('Project opened · multi-character scene needs scenario regeneration');
     return;
   }
-  setStatus('Project opened · ' + keyframes.length + ' keyframes' + (restoredPhotoProps ? ' · ' + restoredPhotoProps + ' held prop(s) restored' : ''));
+  setStatus('Project opened · ' + keyframes.length + ' keyframes' + (restoredPhotoProps ? ' · ' + restoredPhotoProps + ' held prop(s) restored' : '') + (restoredSceneProps ? ' · ' + restoredSceneProps + ' scene prop(s) restored' : ''));
 }
 document.querySelector('#save-project').addEventListener('click', saveProject);
 document.querySelector('#open-project').addEventListener('click', () => document.querySelector('#project-file').click());
@@ -1327,7 +1438,7 @@ function renderKeyframeMarkers() {
 function recordKeyframeAtCurrentTime() {
   const time = Math.round(timelineTime * 100) / 100;
   const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
-  const frame = { time, pose: capturePose(), root: readRootTransform(), interpolation: existing?.interpolation || 'linear' };
+  const frame = { time, pose: capturePose(), root: readRootTransform(), props: capturePhotoScenePropPose(), interpolation: existing?.interpolation || 'linear' };
   if (existing) Object.assign(existing, frame); else keyframes.push(frame);
   keyframes.sort((a, b) => a.time - b.time);
   renderKeyframeMarkers();
@@ -1361,6 +1472,7 @@ function applyPoseAt(time) {
     case 'hold': alpha = 0; break;
     default: break;
   }
+  applyPhotoScenePropPose(before, after, alpha);
   nodes.forEach(node => {
     const from = before.pose[node.uuid];
     const to = after.pose[node.uuid];
