@@ -32,6 +32,8 @@ jobs:
         run: npm run test:photo-character
       - name: Test articulated photo hand poses
         run: npm run test:photo-hands
+      - name: Test photo hand prop attachment
+        run: npm run test:photo-hand-object-grip
       - name: Test photo hand prop attachment and release
         run: npm run test:photo-grip
       - name: Test procedural gait solver
