@@ -90,6 +90,7 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   await expect(page.locator('#scene-prop-move')).toHaveClass(/active/);
   await page.locator('#scene-prop-snap').click();
   await expect(page.locator('#scene-prop-snap')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#scene-prop-snap')).toHaveText('Snap on');
   await page.locator('#scene-prop-space').click();
   await expect(page.locator('#scene-prop-space')).toHaveText('Local axes');
   await page.locator('#scene-prop-space').click();
