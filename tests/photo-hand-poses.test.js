@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { applyPhotoHandPose, transitionPhotoHandPose, PHOTO_HAND_POSES } from '../src/animation/photoHandPoses.js';
+import { applyPhotoHandPose, applyPhotoHandGrip, calculatePhotoGripProfile, transitionPhotoHandPose, PHOTO_HAND_POSES } from '../src/animation/photoHandPoses.js';
 
 function makeHumanHands() {
   const root = new THREE.Group();
@@ -54,6 +54,34 @@ test('hand pose application tolerates missing hands and rejects invalid presets'
   assert.throws(() => applyPhotoHandPose(makeHumanHands(), 'open', 'center'), /Unknown hand side/);
 });
 
+
+
+test('size-aware grip curls more for small objects and opens for larger objects', () => {
+  const small = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8));
+  const large = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.18));
+  const smallProfile = calculatePhotoGripProfile(small);
+  const largeProfile = calculatePhotoGripProfile(large);
+  assert.ok(smallProfile.curl > largeProfile.curl);
+  assert.ok(largeProfile.spread > smallProfile.spread);
+  assert.ok(smallProfile.thumb > 0.58 && smallProfile.thumb < 0.86);
+  assert.deepEqual(smallProfile.objectSize.map(value => Math.round(value * 1000)), [50, 50, 50]);
+});
+
+test('size-aware grip applies only to the requested hand and reports measured target size', () => {
+  const root = makeHumanHands();
+  const target = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.06));
+  const result = applyPhotoHandGrip(root, target, 'left');
+  assert.equal(result.changed, 10);
+  assert.deepEqual(result.objectSize.map(value => Math.round(value * 100)), [12, 8, 6]);
+  assert.ok(root.getObjectByName('Left_Index_Finger_Base').rotation.z < -0.3);
+  assert.equal(root.getObjectByName('Right_Index_Finger_Base').rotation.z, 0);
+});
+
+test('size-aware grip rejects non-3D and geometry-free targets', () => {
+  assert.throws(() => calculatePhotoGripProfile({}, 0.21), /Three.js Object3D/);
+  assert.throws(() => calculatePhotoGripProfile(new THREE.Group()), /no measurable geometry/);
+  assert.throws(() => applyPhotoHandGrip(makeHumanHands(), new THREE.Group()), /no measurable geometry/);
+});
 
 test('hand pose transitions reach the target pose and isolate the requested side', async () => {
   const root = makeHumanHands();
