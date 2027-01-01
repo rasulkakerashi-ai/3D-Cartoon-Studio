@@ -510,7 +510,7 @@ test('photo builder supports an animal character and rejects unsupported image t
   await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
-  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(19);
   await expect(page.locator('#status-message')).toContainText('built from photo');
 });
 
@@ -540,7 +540,7 @@ test('photo character can replace an imported model and restores the procedural 
   await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
-  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(19);
   await expect(page.locator('#clip-select')).toBeDisabled();
 });
 
@@ -563,7 +563,7 @@ test('photo characters can be saved and reopened as reusable Studio packages', a
   await page.reload();
   await page.locator('#photo-character-package').setInputFiles(path);
   await expect(page.locator('#model-source')).toHaveText('Photo character');
-  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(19);
   await expect(page.locator('#status-message')).toContainText('editable rig ready');
 });
 
