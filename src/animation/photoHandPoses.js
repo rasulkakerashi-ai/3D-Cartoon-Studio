@@ -47,3 +47,57 @@ export function applyPhotoHandPose(root, poseName, side = 'both') {
 }
 
 export const PHOTO_HAND_POSES = Object.freeze(Object.keys(POSES));
+
+
+const handTransitionTokens = new WeakMap();
+
+/**
+ * Smoothly blends the selected hand pivots into a named pose.
+ * A newer request on the same character supersedes an older transition.
+ */
+export function transitionPhotoHandPose(root, poseName, side = 'both', durationMs = 180) {
+  if (!root?.traverse) return Promise.resolve(0);
+  if (!POSES[poseName]) return Promise.reject(new RangeError(`Unknown hand pose: ${poseName}`));
+  if (!['left', 'right', 'both'].includes(side)) return Promise.reject(new RangeError(`Unknown hand side: ${side}`));
+
+  const token = (handTransitionTokens.get(root) || 0) + 1;
+  handTransitionTokens.set(root, token);
+  const selectedPrefix = side === 'both' ? null : side === 'left' ? 'Left_' : 'Right_';
+  const joints = [];
+  root.traverse(node => {
+    if (!node.isGroup || !/^(Left|Right)_(Little|Ring|Middle|Index|Thumb)_Finger_(Base|Tip)$/.test(node.name)) return;
+    if (selectedPrefix && !node.name.startsWith(selectedPrefix)) return;
+    joints.push(node);
+  });
+
+  const from = joints.map(node => node.rotation.clone());
+  const changed = applyPhotoHandPose(root, poseName, side);
+  const to = joints.map(node => node.rotation.clone());
+  joints.forEach((node, index) => node.rotation.copy(from[index]));
+
+  const duration = Math.max(0, Number(durationMs) || 0);
+  if (!duration || typeof requestAnimationFrame !== 'function') {
+    if (handTransitionTokens.get(root) !== token) return Promise.resolve(0);
+    joints.forEach((node, index) => node.rotation.copy(to[index]));
+    return Promise.resolve(changed);
+  }
+
+  return new Promise(resolve => {
+    const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const tick = now => {
+      if (handTransitionTokens.get(root) !== token) return resolve(0);
+      const progress = Math.min(1, Math.max(0, (now - start) / duration));
+      const eased = progress * progress * (3 - 2 * progress);
+      joints.forEach((node, index) => {
+        node.rotation.set(
+          THREE.MathUtils.lerp(from[index].x, to[index].x, eased),
+          THREE.MathUtils.lerp(from[index].y, to[index].y, eased),
+          THREE.MathUtils.lerp(from[index].z, to[index].z, eased)
+        );
+      });
+      if (progress < 1) requestAnimationFrame(tick);
+      else resolve(changed);
+    };
+    requestAnimationFrame(tick);
+  });
+}
