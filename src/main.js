@@ -4,6 +4,7 @@ import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
 import { buildPhotoCharacter, renderPhotoFaceCrop, validatePhotoCharacterPackage } from './characters/PhotoCharacterBuilder.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
@@ -331,14 +332,42 @@ makeMilo();
 
 let photoCharacter = null;
 const photoHeldProps = new Map();
+const photoHandPropLoader = new GLTFLoader();
+let photoHandPropTemplate = null;
+function disposePhotoPropObject(object) {
+  object?.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry?.dispose();
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    materials.filter(Boolean).forEach(material => material.dispose());
+  });
+}
 function clearPhotoHeldProps() {
   for (const prop of photoHeldProps.values()) {
     prop.parent?.remove(prop);
-    prop.geometry?.dispose();
-    const materials = Array.isArray(prop.material) ? prop.material : [prop.material];
-    materials.filter(Boolean).forEach(material => material.dispose());
+    disposePhotoPropObject(prop);
   }
   photoHeldProps.clear();
+}
+function clonePhotoHandPropTemplate() {
+  if (!photoHandPropTemplate) throw new Error('Import a GLB prop first.');
+  const clone = photoHandPropTemplate.clone(true);
+  clone.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry = node.geometry.clone();
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    node.material = materials.map(material => material.clone());
+    if (!Array.isArray(node.material)) node.material = node.material[0];
+    node.castShadow = true;
+    node.receiveShadow = true;
+  });
+  const bounds = new THREE.Box3().setFromObject(clone);
+  if (bounds.isEmpty()) throw new Error('The imported GLB prop has no visible mesh geometry.');
+  const size = bounds.getSize(new THREE.Vector3());
+  const largest = Math.max(size.x, size.y, size.z);
+  if (largest > 0) clone.scale.multiplyScalar(0.18 / largest);
+  clone.name = 'Imported_Hand_Prop';
+  return clone;
 }
 let activePhotoFile = null;
 let photoCharacterFile = null;
@@ -819,6 +848,38 @@ document.querySelectorAll('[data-hand-pose]').forEach(button => {
 });
 
 const handSideSelect = document.querySelector('#photo-hand-side');
+const photoHandPropInput = document.querySelector('#photo-hand-prop-file');
+const photoHandPropStatus = document.querySelector('#photo-hand-prop-status');
+document.querySelector('#import-photo-hand-prop').addEventListener('click', () => photoHandPropInput.click());
+photoHandPropInput.addEventListener('change', async () => {
+  const file = photoHandPropInput.files?.[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.glb')) {
+    setStatus('Custom hand props currently accept binary .glb files');
+    photoHandPropInput.value = '';
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    setStatus('Hand prop is larger than 20 MB; choose a lighter GLB');
+    photoHandPropInput.value = '';
+    return;
+  }
+  try {
+    const gltf = await photoHandPropLoader.parseAsync(await file.arrayBuffer(), '');
+    const nextTemplate = gltf.scene;
+    if (!nextTemplate) throw new Error('The GLB file does not contain a scene.');
+    const bounds = new THREE.Box3().setFromObject(nextTemplate);
+    if (bounds.isEmpty()) throw new Error('The GLB file contains no visible mesh geometry.');
+    photoHandPropTemplate = nextTemplate;
+    photoHandPropStatus.textContent = file.name + ' · ready to hold';
+    setStatus('Custom prop loaded · select a hand and press Hold imported');
+  } catch (error) {
+    console.error(error);
+    setStatus('Could not load hand prop: ' + error.message);
+  } finally {
+    photoHandPropInput.value = '';
+  }
+});
 document.querySelectorAll('[data-hold-prop]').forEach(button => {
   button.addEventListener('click', async () => {
     if (!photoCharacter || photoCharacter.root.userData.photoCharacter?.kind !== 'human') return;
@@ -827,20 +888,25 @@ document.querySelectorAll('[data-hold-prop]').forEach(button => {
     const oldProp = photoHeldProps.get(side);
     if (oldProp) {
       oldProp.parent?.remove(oldProp);
-      oldProp.geometry?.dispose();
-      oldProp.material?.dispose();
+      disposePhotoPropObject(oldProp);
       photoHeldProps.delete(side);
     }
-    const geometry = button.dataset.holdProp === 'ball'
-      ? new THREE.SphereGeometry(0.075, 20, 14)
-      : new THREE.BoxGeometry(0.12, 0.12, 0.12);
-    const material = new THREE.MeshStandardMaterial({
-      color: button.dataset.holdProp === 'ball' ? 0xf0b85b : 0x78a9e8,
-      roughness: 0.58,
-      metalness: 0.04
-    });
-    const prop = new THREE.Mesh(geometry, material);
-    prop.name = button.dataset.holdProp === 'ball' ? 'Held_Test_Ball' : 'Held_Test_Cube';
+    let prop;
+    if (button.dataset.holdProp === 'custom') {
+      try { prop = clonePhotoHandPropTemplate(); }
+      catch (error) { setStatus(error.message); return; }
+    } else {
+      const geometry = button.dataset.holdProp === 'ball'
+        ? new THREE.SphereGeometry(0.075, 20, 14)
+        : new THREE.BoxGeometry(0.12, 0.12, 0.12);
+      const material = new THREE.MeshStandardMaterial({
+        color: button.dataset.holdProp === 'ball' ? 0xf0b85b : 0x78a9e8,
+        roughness: 0.58,
+        metalness: 0.04
+      });
+      prop = new THREE.Mesh(geometry, material);
+      prop.name = button.dataset.holdProp === 'ball' ? 'Held_Test_Ball' : 'Held_Test_Cube';
+    }
     prop.castShadow = true;
     prop.receiveShadow = true;
     scene.add(prop);
@@ -858,6 +924,7 @@ document.querySelectorAll('[data-hold-prop]').forEach(button => {
       const indexFinger = targetCharacter.root.getObjectByName((side === 'left' ? 'Left' : 'Right') + '_Index_Finger_Base');
       if (indexFinger) showJoint(indexFinger);
       if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+      if (button.dataset.holdProp === 'custom') photoHandPropStatus.textContent = 'Custom prop held in ' + side + ' hand';
       setStatus(`Held ${button.dataset.holdProp} in ${side} hand · prop follows wrist · ${result.changed} finger joints adjusted`);
     } catch (error) {
       prop.parent?.remove(prop);
