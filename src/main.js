@@ -9,7 +9,7 @@ import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait
 import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
-import { applyPhotoHandPose } from './animation/photoHandPoses.js';
+import { transitionPhotoHandPose } from './animation/photoHandPoses.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
@@ -785,20 +785,20 @@ Object.entries(jointControls).forEach(([axis, input]) => {
 document.querySelector('#reset-joint').addEventListener('click', resetSelectedJoint);
 
 document.querySelectorAll('[data-hand-pose]').forEach(button => {
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
     if (!photoCharacter || photoCharacter.root.userData.photoCharacter?.kind !== 'human') return;
+    const targetCharacter = photoCharacter;
     const poseName = button.dataset.handPose;
     checkpointHistory();
     isPlaying = false;
     document.querySelector('#play-toggle').textContent = '▶';
-    const changed = applyPhotoHandPose(photoCharacter.root, poseName, 'both');
-    if (changed) {
-      document.querySelectorAll('[data-hand-pose]').forEach(item => item.classList.toggle('active', item === button));
-      const firstFinger = photoCharacter.root.getObjectByName('Right_Index_Finger_Base');
-      if (firstFinger) showJoint(firstFinger);
-      if (autoKeyEnabled) recordKeyframeAtCurrentTime();
-      setStatus(`Hand pose: ${poseName} · ${changed} editable finger joints updated`);
-    }
+    const changed = await transitionPhotoHandPose(targetCharacter.root, poseName, 'both', 190);
+    if (!changed || photoCharacter !== targetCharacter) return;
+    document.querySelectorAll('[data-hand-pose]').forEach(item => item.classList.toggle('active', item === button));
+    const firstFinger = targetCharacter.root.getObjectByName('Right_Index_Finger_Base');
+    if (firstFinger) showJoint(firstFinger);
+    if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+    setStatus(`Hand pose: ${poseName} · ${changed} editable finger joints updated`);
   });
 });
 
