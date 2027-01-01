@@ -30,6 +30,8 @@ jobs:
         run: npm run test:server
       - name: Test photo character anatomy
         run: npm run test:photo-character
+      - name: Test articulated photo hand poses
+        run: npm run test:photo-hands
       - name: Test procedural gait solver
         run: npm run test:gait
       - name: Test run and jump locomotion envelopes
