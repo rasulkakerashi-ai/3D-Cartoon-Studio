@@ -57,6 +57,25 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   await expect(page.locator('#status-message')).toContainText('Custom prop loaded');
   await page.locator('[data-hold-prop="custom"]').click();
   await expect(page.locator('#status-message')).toContainText('Held custom in left hand');
+  const projectDownloadPromise = page.waitForEvent('download');
+  await page.locator('#save-project').click();
+  const projectDownload = await projectDownloadPromise;
+  const projectStream = await projectDownload.createReadStream();
+  const projectChunks = [];
+  for await (const chunk of projectStream) projectChunks.push(chunk);
+  const projectBuffer = Buffer.concat(projectChunks);
+  const savedProject = JSON.parse(projectBuffer.toString('utf8'));
+  expect(savedProject.photoHandProps).toHaveLength(1);
+  expect(savedProject.photoHandProps[0].side).toBe('left');
+  expect(savedProject.photoHandProps[0].glbDataUrl).toMatch(/^data:model\\/gltf-binary;base64,/);
+
+  await page.locator('#release-held-prop').click();
+  await page.locator('#project-file').setInputFiles({
+    name: 'held-prop-project.json',
+    mimeType: 'application/json',
+    buffer: projectBuffer
+  });
+  await expect(page.locator('#status-message')).toContainText('1 held prop(s) restored');
   await page.locator('#release-held-prop').click();
 
   await page.locator('#play-toggle').click();
