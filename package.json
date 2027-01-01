@@ -20,7 +20,8 @@
     "test:imported-gait": "node --test tests/imported-gait-retargeter.test.js",
     "test:locomotion": "node --test tests/locomotion.test.js",
     "test:scenario": "node --test tests/scenario-director.test.js",
-    "test:photo-hands": "node --test tests/photo-hand-poses.test.js"
+    "test:photo-hands": "node --test tests/photo-hand-poses.test.js",
+    "test:photo-attachment": "node --test tests/photo-hand-attachment.test.js"
   },
   "dependencies": {
     "three": "^0.182.0"
