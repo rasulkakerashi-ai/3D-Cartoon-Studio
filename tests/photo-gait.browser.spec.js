@@ -81,6 +81,7 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   expect(savedProject.photoSceneProps).toHaveLength(2);
   expect(savedProject.keyframes.some(frame => frame.props && Object.keys(frame.props).length > 0)).toBe(true);
   await expect(page.locator('#scene-prop-move')).toBeVisible();
+  await expect(page.locator('#photo-scene-prop-editor')).toContainText('Click a released prop in the viewport');
   await expect(page.locator('#scene-prop-rotate')).toBeVisible();
   await page.locator('#scene-prop-rotate').click();
   await expect(page.locator('#scene-prop-rotate')).toHaveClass(/active/);
