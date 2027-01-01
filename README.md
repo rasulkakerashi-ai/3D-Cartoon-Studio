@@ -40,7 +40,7 @@ The local fallback uses the uploaded photo as a face texture and builds a styliz
 
 ## Photo character builder scope
 
-The local builder runs in the browser and uses a square crop of the photo as a face/reference texture. It generates a stylized body and editable pivot hierarchy. It does **not** infer a full 3D identity or hidden anatomy. Generated local characters can be saved as a compact `.3dcs-character.json` package and reopened with the pivot rig rebuilt locally. The package is Studio-specific, not a rigged GLB interchange file.
+The local builder runs in the browser and uses a square crop of the photo as a face/reference texture. It generates a stylized body and editable pivot hierarchy. It does **not** infer a full 3D identity or hidden anatomy. Generated local characters can be saved as a compact `.3dcs-character.json` package and reopened with the pivot rig rebuilt locally. The package is Studio-specific, not a rigged GLB interchange file. Human hand posing also exposes `calculatePhotoGripProfile(object, palmWidth)` and `applyPhotoHandGrip(root, object, side)`: these estimate finger curl and spread from a target object's world-space bounds, so small and large props receive different wraps. This is a geometric size estimate only; it does not yet solve hand placement, collision, or physical contact.
 
 ## Important project-file note
 
