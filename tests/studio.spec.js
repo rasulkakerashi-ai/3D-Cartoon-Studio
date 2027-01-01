@@ -22,11 +22,11 @@ test('studio opens with a live 3D viewport', async ({ page }) => {
 
 test('camera presets update the active view', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Front' }).click();
+  await page.locator('[data-view="front"]').click();
   await expect(page.locator('[data-view="front"]')).toHaveClass(/active/);
-  await page.getByRole('button', { name: 'Side' }).click();
+  await page.locator('[data-view="side"]').click();
   await expect(page.locator('[data-view="side"]')).toHaveClass(/active/);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.locator('[data-view="back"]').click();
   await expect(page.locator('[data-view="back"]')).toHaveClass(/active/);
 });
 
