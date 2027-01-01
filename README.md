@@ -12,7 +12,7 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - GLB / glTF character import, including companion texture and buffer files.
 - Photo-assisted local character builder for human and animal styles, with editable pivots, reusable character packages and GLB export.
 - Photo-built human characters include editable wrist, finger, thumb and toe pivots, plus smooth Relax / Open / Fist / Point / Grip hand-pose presets.
-- Released hand props remain as selectable scene objects. Use the viewport transform gizmo to move, rotate, or scale them directly, or enter exact position/yaw values in the inspector. W/E/R switch Move/Rotate/Scale; optional snapping uses 0.1-unit, 15-degree, and 0.1-scale increments, and the gizmo can use world or local axes. Timeline keyframes interpolate position, rotation, and scale, and JSON project files embed their GLB data and prop tracks.
+- Released hand props remain as selectable scene objects. Click a released prop in the viewport or choose it in the inspector to select it. Use the viewport transform gizmo to move, rotate, or scale it directly, or enter exact position/yaw values in the inspector. W/E/R switch Move/Rotate/Scale; optional snapping uses 0.1-unit, 15-degree, and 0.1-scale increments, and the gizmo can use world or local axes. Timeline keyframes interpolate position, rotation, and scale, and JSON project files embed their GLB data and prop tracks.
 - Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
