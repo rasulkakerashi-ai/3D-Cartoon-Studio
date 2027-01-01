@@ -497,8 +497,8 @@ test('photo builder creates a human character with an editable rig from an uploa
   await expect(page.locator('#build-photo-character')).toBeEnabled();
   await page.locator('#build-photo-character').click();
   await expect(page.locator('#model-source')).toHaveText('Photo character');
-  await expect(page.locator('#rig-info')).toHaveText('11 editable pivots');
-  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(11);
+  await expect(page.locator('#rig-info')).toHaveText('35 editable pivots');
+  await expect(page.locator('#rig-tree [role="treeitem"]')).toHaveCount(35);
   await expect(page.locator('#status-message')).toContainText('built from photo');
 });
 
