@@ -445,6 +445,8 @@ test('studio stage settings are included in saved project data', async ({ page }
   expect(project.stage.environment).toBe('night');
   expect(project.stage.furPalette).toBe('lavender');
   expect(project.stage.shadows).toBe(true);
+  expect(project.stage.rimIntensity).toBeGreaterThan(0);
+  expect(project.stage.rimIntensity).toBeLessThanOrEqual(4);
 });
 
 
