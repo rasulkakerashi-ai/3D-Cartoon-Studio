@@ -1066,7 +1066,7 @@ async function restorePhotoHeldProps(savedProps = []) {
   for (const item of savedProps) {
     if (!item || !['left', 'right'].includes(item.side) ||
         typeof item.glbDataUrl !== 'string' ||
-        !/^data:model\\/gltf-binary;base64,/.test(item.glbDataUrl) ||
+        !item.glbDataUrl.startsWith('data:model/gltf-binary;base64,') ||
         item.glbDataUrl.length > 28 * 1024 * 1024 ||
         restored.some(prop => prop.side === item.side)) {
       throw new Error('A saved hand prop is invalid or too large.');
