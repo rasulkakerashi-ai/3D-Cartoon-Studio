@@ -130,3 +130,12 @@
 .hand-pose-buttons button{flex:1 1 48px;min-width:0;padding:6px 5px;border:1px solid #41475d;border-radius:5px;background:#252b3c;color:#cbd2e2;font:9px 'DM Sans';cursor:pointer}
 .hand-pose-buttons button:hover,.hand-pose-buttons button.active{border-color:#9c85e8;background:#332e4c;color:#f0eaff}
 .hand-pose-toolbar[hidden]{display:none}
+
+.photo-hand-object-controls{display:grid;gap:7px;margin:6px 0;padding:8px;border:1px solid #3c465c;border-radius:7px;background:#1a2431}
+.photo-hand-object-controls[hidden]{display:none}
+.photo-hand-object-controls label{display:grid;grid-template-columns:42px 1fr;align-items:center;gap:7px;color:#aab5c9;font-size:8px;letter-spacing:.7px}
+.photo-hand-object-controls select{width:100%;padding:6px;border:1px solid #414b61;border-radius:5px;background:#222d3e;color:#e0e7f3;font:9px 'DM Sans'}
+.photo-hand-object-buttons{display:flex;flex-wrap:wrap;gap:5px}
+.photo-hand-object-buttons button{flex:1 1 58px;padding:7px 5px;border:1px solid #45536b;border-radius:5px;background:#263348;color:#d4e2f6;font:9px 'DM Sans';cursor:pointer}
+.photo-hand-object-buttons button:hover,.photo-hand-object-buttons button.active{border-color:#83b8e9;background:#2c4660;color:#fff}
+.photo-hand-object-controls small{color:#8e9cb1;font-size:8px;line-height:1.45}
