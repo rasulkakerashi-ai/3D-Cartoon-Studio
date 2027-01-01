@@ -67,7 +67,7 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   const savedProject = JSON.parse(projectBuffer.toString('utf8'));
   expect(savedProject.photoHandProps).toHaveLength(1);
   expect(savedProject.photoHandProps[0].side).toBe('left');
-  expect(savedProject.photoHandProps[0].glbDataUrl).toMatch(/^data:model\\/gltf-binary;base64,/);
+  expect(savedProject.photoHandProps[0].glbDataUrl.startsWith('data:model/gltf-binary;base64,')).toBe(true);
 
   await page.locator('#release-held-prop').click();
   await page.locator('#project-file').setInputFiles({
