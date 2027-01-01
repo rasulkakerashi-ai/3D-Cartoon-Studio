@@ -10,6 +10,8 @@ import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { transitionPhotoHandPose } from './animation/photoHandPoses.js';
+import { transitionPhotoHandGrip } from './animation/photoHandPoses.js';
+import { attachPhotoHandObject, releasePhotoHandObject } from './animation/photoHandObjectGrip.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
@@ -328,6 +330,16 @@ function makeMilo() {
 makeMilo();
 
 let photoCharacter = null;
+const photoHeldProps = new Map();
+function clearPhotoHeldProps() {
+  for (const prop of photoHeldProps.values()) {
+    prop.parent?.remove(prop);
+    prop.geometry?.dispose();
+    const materials = Array.isArray(prop.material) ? prop.material : [prop.material];
+    materials.filter(Boolean).forEach(material => material.dispose());
+  }
+  photoHeldProps.clear();
+}
 let activePhotoFile = null;
 let photoCharacterFile = null;
 const photoInput = document.querySelector('#character-photo');
@@ -548,6 +560,7 @@ function applyPhotoCharacter(next, file) {
       item.dispose();
     });
   });
+  clearPhotoHeldProps();
   characterRoot.clear();
   characterRoot.add(next.root);
   Object.keys(animatedParts).forEach(key => delete animatedParts[key]);
@@ -800,6 +813,73 @@ document.querySelectorAll('[data-hand-pose]').forEach(button => {
     if (autoKeyEnabled) recordKeyframeAtCurrentTime();
     setStatus(`Hand pose: ${poseName} · ${changed} editable finger joints updated`);
   });
+});
+
+const handSideSelect = document.querySelector('#photo-hand-side');
+document.querySelectorAll('[data-hold-prop]').forEach(button => {
+  button.addEventListener('click', async () => {
+    if (!photoCharacter || photoCharacter.root.userData.photoCharacter?.kind !== 'human') return;
+    const targetCharacter = photoCharacter;
+    const side = handSideSelect.value;
+    const oldProp = photoHeldProps.get(side);
+    if (oldProp) {
+      oldProp.parent?.remove(oldProp);
+      oldProp.geometry?.dispose();
+      oldProp.material?.dispose();
+      photoHeldProps.delete(side);
+    }
+    const geometry = button.dataset.holdProp === 'ball'
+      ? new THREE.SphereGeometry(0.075, 20, 14)
+      : new THREE.BoxGeometry(0.12, 0.12, 0.12);
+    const material = new THREE.MeshStandardMaterial({
+      color: button.dataset.holdProp === 'ball' ? 0xf0b85b : 0x78a9e8,
+      roughness: 0.58,
+      metalness: 0.04
+    });
+    const prop = new THREE.Mesh(geometry, material);
+    prop.name = button.dataset.holdProp === 'ball' ? 'Held_Test_Ball' : 'Held_Test_Cube';
+    prop.castShadow = true;
+    prop.receiveShadow = true;
+    scene.add(prop);
+    try {
+      const wrist = attachPhotoHandObject(targetCharacter.root, prop, side);
+      prop.position.set(0, -0.12, 0.14);
+      prop.rotation.set(0, 0, 0);
+      photoHeldProps.set(side, prop);
+      checkpointHistory();
+      isPlaying = false;
+      document.querySelector('#play-toggle').textContent = '▶';
+      const result = await transitionPhotoHandGrip(targetCharacter.root, prop, side, 210);
+      if (photoCharacter !== targetCharacter) return;
+      document.querySelectorAll('[data-hold-prop]').forEach(item => item.classList.toggle('active', item === button));
+      const indexFinger = targetCharacter.root.getObjectByName((side === 'left' ? 'Left' : 'Right') + '_Index_Finger_Base');
+      if (indexFinger) showJoint(indexFinger);
+      if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+      setStatus(`Held ${button.dataset.holdProp} in ${side} hand · prop follows wrist · ${result.changed} finger joints adjusted`);
+    } catch (error) {
+      prop.parent?.remove(prop);
+      prop.geometry.dispose();
+      prop.material.dispose();
+      photoHeldProps.delete(side);
+      setStatus('Could not hold prop: ' + error.message);
+    }
+  });
+});
+document.querySelector('#release-held-prop').addEventListener('click', async () => {
+  if (!photoCharacter) return;
+  const targetCharacter = photoCharacter;
+  const side = handSideSelect.value;
+  const prop = photoHeldProps.get(side);
+  if (!prop) {
+    setStatus(`No prop is held in the ${side} hand`);
+    return;
+  }
+  releasePhotoHandObject(prop, scene);
+  photoHeldProps.delete(side);
+  await transitionPhotoHandPose(targetCharacter.root, 'open', side, 180);
+  if (photoCharacter !== targetCharacter) return;
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+  setStatus(`Released prop from ${side} hand · object remains in the scene`);
 });
 
 const timelineScrubber = document.querySelector('#timeline-scrubber');
@@ -1558,6 +1638,7 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   if (!selectedFiles.length) return;
   try {
     await characterManager.loadFiles(selectedFiles);
+    clearPhotoHeldProps();
     photoCharacter = null;
     photoCharacterFile = null;
     document.querySelector('#save-photo-character').disabled = true;
