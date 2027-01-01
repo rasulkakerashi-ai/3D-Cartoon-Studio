@@ -23,6 +23,7 @@ import { compileScenarioCameraShots, applyScenarioCamera } from './animation/sce
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import './styles.css';
 
+const captureMode = new URLSearchParams(window.location.search).has('capture');
 const viewport = document.querySelector('#viewport');
 const statusMessage = document.querySelector('#status-message');
 const loadingLabel = document.querySelector('#loading-label');
@@ -1029,7 +1030,7 @@ function refreshRigTree() {
     button.addEventListener('click', () => showJoint(node));
     tree.append(button);
   });
-  if (nodes.length) showJoint(nodes[0]);
+  if (nodes.length) showJoint(nodes[0], !captureMode);
   else {
     document.querySelector('#joint-name').textContent = 'No joints found';
     selectedJoint = null;
