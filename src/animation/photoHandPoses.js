@@ -32,8 +32,15 @@ export function applyPhotoHandPose(root, poseName, side = 'both') {
       const tip = nodes.get(`${hand}_${finger}_Finger_Tip`);
       if (!base || !tip) continue;
       const isPointIndex = poseName === 'point' && finger === 'Index';
-      base.rotation.set(0, sign * pose.spread * (finger === 'Little' ? 1.5 : finger === 'Index' ? -1.2 : 0.35), isPointIndex ? pose.index : -pose.curl);
-      tip.rotation.set(0, 0, isPointIndex ? pose.indexTip : -pose.tip);
+      const curlFactor = { Little: 1.12, Ring: 1.04, Middle: 0.98, Index: 0.82 }[finger] || 1;
+      const tipFactor = { Little: 1.08, Ring: 1.04, Middle: 1, Index: 0.84 }[finger] || 1;
+      const fingerSpread = { Little: 1.5, Ring: 0.45, Middle: 0.15, Index: -1.2 }[finger] || 0;
+      base.rotation.set(
+        0,
+        sign * pose.spread * fingerSpread,
+        isPointIndex ? pose.index : -pose.curl * curlFactor
+      );
+      tip.rotation.set(0, 0, isPointIndex ? pose.indexTip : -pose.tip * tipFactor);
       changed += 2;
     }
 
