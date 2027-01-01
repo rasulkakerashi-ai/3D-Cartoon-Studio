@@ -177,6 +177,17 @@
               <button type="button" data-hand-pose="grip">Grip</button>
             </div>
           </div>
+          <div id="photo-hand-object-controls" class="photo-hand-object-controls" hidden>
+            <label>HAND
+              <select id="photo-hand-side" aria-label="Choose hand"><option value="right">Right hand</option><option value="left">Left hand</option></select>
+            </label>
+            <div class="photo-hand-object-buttons">
+              <button type="button" data-hold-prop="cube">Hold cube</button>
+              <button type="button" data-hold-prop="ball">Hold ball</button>
+              <button type="button" id="release-held-prop">Release</button>
+            </div>
+            <small>Props attach to the selected wrist and follow arm movement. Release leaves the prop in the scene.</small>
+          </div>
           <div class="joint-editor" id="joint-editor">
             <div class="joint-title"><span>SELECTED JOINT</span><b id="joint-name">Head_Rig</b></div>
             <label class="axis-control">ROTATION X <input id="joint-x" type="range" min="-90" max="90" value="0" step="1"><output id="joint-x-value">0°</output></label>
