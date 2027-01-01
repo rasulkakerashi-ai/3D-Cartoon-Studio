@@ -422,6 +422,35 @@ function updatePhotoScenePropEditor() {
   }
   syncPhotoScenePropControls();
 }
+const scenePropRaycaster = new THREE.Raycaster();
+const scenePropPointer = new THREE.Vector2();
+let scenePropPointerDown = null;
+renderer.domElement.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  scenePropPointerDown = { x: event.clientX, y: event.clientY };
+});
+renderer.domElement.addEventListener('pointerup', event => {
+  if (!scenePropPointerDown || event.button !== 0) return;
+  const start = scenePropPointerDown;
+  scenePropPointerDown = null;
+  if (propTransformControls.dragging || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  scenePropPointer.set(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1
+  );
+  scenePropRaycaster.setFromCamera(scenePropPointer, camera);
+  const hits = scenePropRaycaster.intersectObjects([...photoSceneProps.values()], true);
+  if (!hits.length) return;
+  let hit = hits[0].object;
+  while (hit && ![...photoSceneProps.values()].includes(hit)) hit = hit.parent;
+  if (!hit) return;
+  const entry = [...photoSceneProps.entries()].find(([, object]) => object === hit);
+  if (!entry) return;
+  selectedPhotoScenePropId = entry[0];
+  updatePhotoScenePropEditor();
+});
 function syncPhotoScenePropControls() {
   const object = photoSceneProps.get(selectedPhotoScenePropId);
   if (!object) return;
