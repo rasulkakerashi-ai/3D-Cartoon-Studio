@@ -50,7 +50,7 @@ propTransformControls.addEventListener('objectChange', () => {
 });
 propTransformControls.addEventListener('mouseUp', () => {
   syncPhotoScenePropControls();
-  if (selectedJoint && propTransformControls.object === selectedJoint) showJoint(selectedJoint);
+  if (activeTransformTarget === 'joint' && selectedJoint) showJoint(selectedJoint, false);
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
 });
 const characterRoot = new THREE.Group();
