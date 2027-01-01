@@ -83,6 +83,10 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 - Large imported characters and high-resolution textures can use substantial memory.
 - Keep the viewport resolution modest when recording on lower-powered systems.
 
+## Photo character hand interaction
+
+Photo-built human characters expose wrist and finger pivots, five smooth hand poses, and a simple prop-grip workflow. Choose the left or right hand, create a test cube or ball, and the prop is parented to that wrist so it follows arm movement. Release reparents the prop to the scene while preserving its world transform. The size-aware grip pose adjusts finger curl from the prop's measured bounds. This is a practical attachment workflow, not a physical grasp solver: there is no collision detection, contact simulation, finger wrapping around arbitrary meshes, or automatic object placement/constraint solving yet. Props created by these controls are temporary scene objects and are not currently serialized into project files or character packages.
+
 ## Roadmap
 
 - [x] Three.js viewport foundation and camera presets
