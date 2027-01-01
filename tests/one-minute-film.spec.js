@@ -75,6 +75,8 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
     await page.locator('#scenario-script').fill(scene.script.join(String.fromCharCode(10)));
     await page.locator('#scenario-generate').click();
     await expect(page.locator('#scenario-summary')).toContainText(`${scene.script.length} scene beats`);
+    // Descriptive nouns must not be mistaken for extra character names.
+    await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-count', '1');
     await expect(page.locator('#status-message')).toContainText('Scenario converted to animation');
     for (let localFrame = 0; localFrame < 80; localFrame += 1) {
       const time = localFrame / 8;
