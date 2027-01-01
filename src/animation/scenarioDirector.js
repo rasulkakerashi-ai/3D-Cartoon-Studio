@@ -89,8 +89,11 @@ function parseLine(line, index, duration) {
   }
   const inferredActor = actionText.match(/^([\p{L}][\p{L}\d_-]{1,24})\s+(?:enters?|walks?|runs?|waves?|jumps?|turns?|sits?|dances?|looks?|talks?|exits?|leaves?)\b/iu)?.[1] || '';
   const actor = explicitActor || (speaker && !/^narrator$/i.test(speaker) ? speaker : inferredActor);
-  const combinedText = [actionText, dialogueText, descriptionText].join(' ');
-  const targetMatch = combinedText.match(/(?:to|toward|towards|at|with|به|با)\s+(?!me\b|you\b|him\b|her\b|them\b|us\b|see\b|meet\b|help\b|make\b|take\b|come\b|go\b|be\b|do\b|say\b|tell\b|look\b|watch\b|know\b|find\b|give\b|show\b)([\p{L}][\p{L}\d_-]{1,24})/iu);
+  // Only spoken dialogue can establish a named interaction target. Scene
+  // descriptions routinely contain phrases such as “to inspect”, “with a
+  // joyful dance”, or “toward the forest path”; treating those nouns as
+  // character names silently creates extra duplicate actors in the scene.
+  const targetMatch = dialogueText.match(/(?:to|toward|towards|at|with|به|با)\s+(?!me\b|you\b|him\b|her\b|them\b|us\b|see\b|meet\b|help\b|make\b|take\b|come\b|go\b|be\b|do\b|say\b|tell\b|look\b|watch\b|know\b|find\b|give\b|show\b)([\p{L}][\p{L}\d_-]{1,24})/iu);
   const vocative = dialogueText.match(/[,،]\s*([\p{Lu}][\p{L}\d_-]{1,24})[!؟?.]?$/u);
   const greeting = dialogueText.match(/(?:hello|hi|hey|dear|سلام)\s*[,،]?\s*([\p{Lu}][\p{L}\d_-]{1,24})/iu);
   const target = targetMatch?.[1] || vocative?.[1] || greeting?.[1] || '';
