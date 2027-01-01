@@ -80,6 +80,12 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   expect(savedProject.photoHandProps[0].glbDataUrl.startsWith('data:model/gltf-binary;base64,')).toBe(true);
   expect(savedProject.photoSceneProps).toHaveLength(2);
   expect(savedProject.keyframes.some(frame => frame.props && Object.keys(frame.props).length > 0)).toBe(true);
+  await expect(page.locator('#scene-prop-move')).toBeVisible();
+  await expect(page.locator('#scene-prop-rotate')).toBeVisible();
+  await page.locator('#scene-prop-rotate').click();
+  await expect(page.locator('#scene-prop-rotate')).toHaveClass(/active/);
+  await page.locator('#scene-prop-move').click();
+  await expect(page.locator('#scene-prop-move')).toHaveClass(/active/);
 
   await page.locator('#release-held-prop').click();
   await page.locator('#project-file').setInputFiles({
