@@ -201,6 +201,10 @@
               <button type="button" id="scene-prop-rotate" aria-pressed="false">⟳ Rotate</button>
               <button type="button" id="scene-prop-scale" aria-pressed="false">⤢ Scale</button>
             </div>
+            <div class="photo-scene-prop-tools photo-scene-prop-options">
+              <button type="button" id="scene-prop-snap" aria-pressed="false" title="Snap: 0.1 units, 15 degrees, 0.1 scale">Snap off</button>
+              <button type="button" id="scene-prop-space" aria-pressed="false">World axes</button>
+            </div>
             <div class="photo-scene-prop-grid">
               <label>X <input id="scene-prop-x" type="number" step="0.05"></label>
               <label>Y <input id="scene-prop-y" type="number" step="0.05"></label>
@@ -208,7 +212,7 @@
               <label>YAW° <input id="scene-prop-yaw" type="number" step="5"></label>
             </div>
             <button type="button" id="remove-scene-prop">Remove selected prop</button>
-            <small>Move or rotate the prop, then add a timeline key. Playback interpolates its position, rotation and scale.</small>
+            <small>Drag the gizmo or use W (move), E (rotate), R (scale). Snap uses 0.1-unit, 15° and 0.1-scale steps. Switch between world and local axes. Add a timeline key to save the pose.</small>
           </div>
           <div class="joint-editor" id="joint-editor">
             <div class="joint-title"><span>SELECTED JOINT</span><b id="joint-name">Head_Rig</b></div>
