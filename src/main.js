@@ -1038,8 +1038,68 @@ function downloadFile(blob, filename) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function saveProject() {
+async function photoPropToDataUrl(prop) {
+  const exporter = new GLTFExporter();
+  const binary = await exporter.parseAsync(prop, { binary: true });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not package a held prop.'));
+    reader.readAsDataURL(new Blob([binary], { type: 'model/gltf-binary' }));
+  });
+}
+async function serializePhotoHeldProps() {
+  const saved = [];
+  for (const [side, prop] of [...photoHeldProps.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    saved.push({ side, glbDataUrl: await photoPropToDataUrl(prop) });
+  }
+  return saved;
+}
+async function restorePhotoHeldProps(savedProps = []) {
+  clearPhotoHeldProps();
+  if (!Array.isArray(savedProps) || savedProps.length > 2) throw new Error('The saved hand-prop list is invalid.');
+  if (!savedProps.length) return 0;
+  if (!photoCharacter || photoCharacter.root.userData.photoCharacter?.kind !== 'human') {
+    throw new Error('Load the matching photo-built human character before restoring its held props.');
+  }
+  const restored = [];
+  for (const item of savedProps) {
+    if (!item || !['left', 'right'].includes(item.side) ||
+        typeof item.glbDataUrl !== 'string' ||
+        !/^data:model\\/gltf-binary;base64,/.test(item.glbDataUrl) ||
+        item.glbDataUrl.length > 28 * 1024 * 1024 ||
+        restored.some(prop => prop.side === item.side)) {
+      throw new Error('A saved hand prop is invalid or too large.');
+    }
+    const encoded = item.glbDataUrl.slice(item.glbDataUrl.indexOf(',') + 1);
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    const gltf = await photoHandPropLoader.parseAsync(bytes.buffer, '');
+    if (!gltf.scene || new THREE.Box3().setFromObject(gltf.scene).isEmpty()) {
+      throw new Error('A saved hand prop contains no visible geometry.');
+    }
+    restored.push({ side: item.side, object: gltf.scene });
+  }
+  for (const { side, object } of restored) {
+    const wrist = photoCharacter.root.getObjectByName(side === 'left' ? 'Left_Wrist' : 'Right_Wrist');
+    if (!wrist) throw new Error('The matching character wrist is missing.');
+    wrist.add(object);
+    object.userData.photoHandGripSide = side;
+    object.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+    photoHeldProps.set(side, object);
+  }
+  return restored.length;
+}
+async function saveProject() {
   const nodes = rigNodes();
+  let photoHandProps;
+  try {
+    photoHandProps = await serializePhotoHeldProps();
+  } catch (error) {
+    setStatus('Could not save held props: ' + error.message);
+    return;
+  }
   const project = {
     format: '3d-cartoon-studio-project',
     version: 1,
@@ -1062,12 +1122,13 @@ function saveProject() {
     characterSource: document.querySelector('#model-source').textContent,
     scenario: activeScenario,
     scenarioCameraDirector: document.querySelector('#scenario-camera-director').checked,
-    scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles)
+    scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles),
+    photoHandProps
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
   setStatus('Project saved · ' + keyframes.length + ' keyframes');
 }
-function loadProject(project) {
+async function loadProject(project) {
   if (!project || project.format !== '3d-cartoon-studio-project' || project.version !== 1) {
     throw new Error('Unsupported or invalid project file');
   }
@@ -1137,6 +1198,12 @@ function loadProject(project) {
   isPlaying = false;
   document.querySelector('#play-toggle').textContent = '▶';
   applyPoseAt(timelineTime);
+  let restoredPhotoProps = 0;
+  if (Array.isArray(project.photoHandProps) && project.photoHandProps.length) {
+    restoredPhotoProps = await restorePhotoHeldProps(project.photoHandProps);
+  } else {
+    clearPhotoHeldProps();
+  }
   updateTimelineUI();
   if (activeScenario?.actors?.length > 1) {
     const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => !scenarioActorAssets.has(actor));
@@ -1160,7 +1227,7 @@ function loadProject(project) {
     setStatus('Project opened · multi-character scene needs scenario regeneration');
     return;
   }
-  setStatus('Project opened · ' + keyframes.length + ' keyframes restored');
+  setStatus('Project opened · ' + keyframes.length + ' keyframes' + (restoredPhotoProps ? ' · ' + restoredPhotoProps + ' held prop(s) restored' : ''));
 }
 document.querySelector('#save-project').addEventListener('click', saveProject);
 document.querySelector('#open-project').addEventListener('click', () => document.querySelector('#project-file').click());
@@ -1168,7 +1235,7 @@ document.querySelector('#project-file').addEventListener('change', async event =
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    loadProject(JSON.parse(await file.text()));
+    await loadProject(JSON.parse(await file.text()));
   } catch (error) {
     console.error(error);
     setStatus('Could not open project: ' + error.message);
