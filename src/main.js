@@ -5,6 +5,7 @@ import { createCharacterManager } from './characters/CharacterManager.js';
 import { buildPhotoCharacter, renderPhotoFaceCrop, validatePhotoCharacterPackage } from './characters/PhotoCharacterBuilder.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
@@ -28,6 +29,24 @@ const {
   scene, camera, renderer, controls,
   keyLight, rimLight, fillLight, floor, grid
 } = createStudioRuntime(viewport);
+const propTransformControls = new TransformControls(camera, renderer.domElement);
+propTransformControls.setMode('translate');
+propTransformControls.setSpace('world');
+scene.add(propTransformControls.getHelper());
+propTransformControls.visible = false;
+propTransformControls.addEventListener('dragging-changed', event => {
+  controls.enabled = !event.value;
+  if (event.value) {
+    checkpointHistory();
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
+  }
+});
+propTransformControls.addEventListener('objectChange', syncPhotoScenePropControls);
+propTransformControls.addEventListener('mouseUp', () => {
+  syncPhotoScenePropControls();
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+});
 const characterRoot = new THREE.Group();
 characterRoot.name = 'Procedural_Character_Root';
 scene.add(characterRoot);
@@ -137,7 +156,8 @@ function captureEditorState() {
       time: frame.time,
       interpolation: frame.interpolation || 'linear',
       pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z]),
-      root: frame.root || readRootTransform()
+      root: frame.root || readRootTransform(),
+      props: frame.props || {}
     })),
     timelineTime,
     props: typeof capturePhotoScenePropPose === 'function' ? capturePhotoScenePropPose() : {}
@@ -379,7 +399,17 @@ function updatePhotoScenePropEditor() {
     select.append(option);
   });
   if (!photoSceneProps.has(selectedPhotoScenePropId)) selectedPhotoScenePropId = entries[0]?.[0] || null;
-  if (selectedPhotoScenePropId) select.value = selectedPhotoScenePropId;
+  if (selectedPhotoScenePropId) {
+    select.value = selectedPhotoScenePropId;
+    const selected = photoSceneProps.get(selectedPhotoScenePropId);
+    if (selected) {
+      propTransformControls.attach(selected);
+      propTransformControls.visible = true;
+    }
+  } else {
+    propTransformControls.detach();
+    propTransformControls.visible = false;
+  }
   syncPhotoScenePropControls();
 }
 function syncPhotoScenePropControls() {
@@ -960,7 +990,22 @@ const photoHandPropInput = document.querySelector('#photo-hand-prop-file');
 const photoHandPropStatus = document.querySelector('#photo-hand-prop-status');
 document.querySelector('#photo-scene-prop-select').addEventListener('change', event => {
   selectedPhotoScenePropId = event.target.value;
+  const selected = photoSceneProps.get(selectedPhotoScenePropId);
+  if (selected) {
+    propTransformControls.attach(selected);
+    propTransformControls.visible = true;
+  }
   syncPhotoScenePropControls();
+});
+document.querySelector('#scene-prop-move').addEventListener('click', () => {
+  propTransformControls.setMode('translate');
+  document.querySelector('#scene-prop-move').classList.add('active');
+  document.querySelector('#scene-prop-rotate').classList.remove('active');
+});
+document.querySelector('#scene-prop-rotate').addEventListener('click', () => {
+  propTransformControls.setMode('rotate');
+  document.querySelector('#scene-prop-rotate').classList.add('active');
+  document.querySelector('#scene-prop-move').classList.remove('active');
 });
 function updateSelectedPhotoScenePropFromControls() {
   const object = photoSceneProps.get(selectedPhotoScenePropId);
@@ -1257,7 +1302,8 @@ async function saveProject() {
       time: frame.time,
       interpolation: frame.interpolation || 'linear',
       pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z]),
-      root: frame.root || readRootTransform()
+      root: frame.root || readRootTransform(),
+      props: frame.props || {}
     })),
     timelineTime,
     camera: { position: camera.position.toArray(), target: controls.target.toArray() },
