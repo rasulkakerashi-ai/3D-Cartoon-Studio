@@ -355,9 +355,9 @@ function clonePhotoHandPropTemplate() {
   clone.traverse(node => {
     if (!node.isMesh) return;
     node.geometry = node.geometry.clone();
-    const materials = Array.isArray(node.material) ? node.material : [node.material];
-    node.material = materials.map(material => material.clone());
-    if (!Array.isArray(node.material)) node.material = node.material[0];
+    node.material = Array.isArray(node.material)
+      ? node.material.map(material => material.clone())
+      : node.material.clone();
     node.castShadow = true;
     node.receiveShadow = true;
   });
