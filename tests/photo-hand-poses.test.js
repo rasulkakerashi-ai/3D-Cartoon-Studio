@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { applyPhotoHandPose, PHOTO_HAND_POSES } from '../src/animation/photoHandPoses.js';
+
+function makeHumanHands() {
+  const root = new THREE.Group();
+  for (const side of ['Left', 'Right']) {
+    const wrist = new THREE.Group();
+    wrist.name = side + '_Wrist';
+    root.add(wrist);
+    for (const finger of ['Little', 'Ring', 'Middle', 'Index', 'Thumb']) {
+      const base = new THREE.Group();
+      base.name = side + '_' + finger + '_Finger_Base';
+      wrist.add(base);
+      if (finger !== 'Thumb') {
+        const tip = new THREE.Group();
+        tip.name = side + '_' + finger + '_Finger_Tip';
+        base.add(tip);
+      } else {
+        const tip = new THREE.Group();
+        tip.name = side + '_Thumb_Finger_Tip';
+        base.add(tip);
+      }
+    }
+  }
+  return root;
+}
+
+test('photo hand presets are available and update both articulated hands', () => {
+  const root = makeHumanHands();
+  assert.deepEqual(PHOTO_HAND_POSES, ['relaxed', 'open', 'fist', 'point', 'grip']);
+  assert.equal(applyPhotoHandPose(root, 'fist', 'both'), 20);
+  assert.ok(root.getObjectByName('Left_Index_Finger_Base').rotation.z < -0.8);
+  assert.ok(root.getObjectByName('Right_Ring_Finger_Tip').rotation.z < -0.5);
+  assert.equal(applyPhotoHandPose(root, 'relaxed', 'both'), 20);
+  assert.ok(Math.abs(root.getObjectByName('Left_Index_Finger_Base').rotation.z) < 0.1);
+});
+
+test('open and point poses keep the index finger readable', () => {
+  const root = makeHumanHands();
+  applyPhotoHandPose(root, 'open');
+  assert.notEqual(root.getObjectByName('Left_Little_Finger_Base').rotation.y, 0);
+  applyPhotoHandPose(root, 'point', 'right');
+  assert.equal(root.getObjectByName('Left_Index_Finger_Base').rotation.z, 0);
+  assert.ok(Math.abs(root.getObjectByName('Right_Index_Finger_Base').rotation.z) < 0.1);
+  assert.ok(root.getObjectByName('Right_Ring_Finger_Base').rotation.z < -0.8);
+});
+
+test('hand pose application tolerates missing hands and rejects invalid presets', () => {
+  assert.equal(applyPhotoHandPose(new THREE.Group(), 'open'), 0);
+  assert.throws(() => applyPhotoHandPose(makeHumanHands(), 'wave'), /Unknown hand pose/);
+  assert.throws(() => applyPhotoHandPose(makeHumanHands(), 'open', 'center'), /Unknown hand side/);
+});
