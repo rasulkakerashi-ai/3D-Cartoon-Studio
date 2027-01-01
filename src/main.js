@@ -46,7 +46,7 @@ propTransformControls.addEventListener('dragging-changed', event => {
 });
 propTransformControls.addEventListener('objectChange', () => {
   syncPhotoScenePropControls();
-  if (selectedJoint && propTransformControls.object === selectedJoint) showJoint(selectedJoint);
+  if (activeTransformTarget === 'joint' && selectedJoint) showJoint(selectedJoint, false);
 });
 propTransformControls.addEventListener('mouseUp', () => {
   syncPhotoScenePropControls();
@@ -85,6 +85,7 @@ const stageController = createStageController({
   setStatus: message => setStatus(message)
 });
 let selectedJoint = null;
+let activeTransformTarget = null;
 let currentAction = 'idle';
 let currentExpression = 'neutral';
 let isPlaying = true;
@@ -231,12 +232,12 @@ document.addEventListener('keydown', event => {
   const target = event.target;
   const typing = target instanceof HTMLElement && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName));
   if (typing) return;
-  if (!event.ctrlKey && !event.metaKey && !event.altKey && selectedJoint && propTransformControls.object === selectedJoint && event.key.toLowerCase() === 'e') {
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && activeTransformTarget === 'joint' && selectedJoint && event.key.toLowerCase() === 'e') {
     event.preventDefault();
     propTransformControls.setMode('rotate');
     return;
   }
-  if (!event.ctrlKey && !event.metaKey && !event.altKey && photoSceneProps.has(selectedPhotoScenePropId) && propTransformControls.object !== selectedJoint) {
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && activeTransformTarget === 'prop' && photoSceneProps.has(selectedPhotoScenePropId)) {
     const mode = ({ w: 'translate', e: 'rotate', r: 'scale' })[event.key.toLowerCase()];
     if (mode) {
       event.preventDefault();
@@ -424,6 +425,7 @@ function updatePhotoScenePropEditor() {
     const selected = photoSceneProps.get(selectedPhotoScenePropId);
     if (selected) {
       propTransformControls.attach(selected);
+      activeTransformTarget = 'prop';
       propTransformHelper.visible = true;
       setScenePropTransformMode('translate');
       syncScenePropTransformOptions();
@@ -431,9 +433,11 @@ function updatePhotoScenePropEditor() {
   } else if (selectedJoint) {
     propTransformControls.setMode('rotate');
     propTransformControls.attach(selectedJoint);
+    activeTransformTarget = 'joint';
     propTransformHelper.visible = true;
   } else {
     propTransformControls.detach();
+    activeTransformTarget = null;
     propTransformHelper.visible = false;
   }
   syncPhotoScenePropControls();
@@ -998,6 +1002,7 @@ function showJoint(node, attachTransform = true) {
   if (attachTransform) {
     propTransformControls.setMode('rotate');
     propTransformControls.attach(node);
+    activeTransformTarget = 'joint';
     propTransformHelper.visible = true;
     syncJointTransformOptions();
   }
@@ -1137,6 +1142,7 @@ document.querySelector('#photo-scene-prop-select').addEventListener('change', ev
   const selected = photoSceneProps.get(selectedPhotoScenePropId);
   if (selected) {
     propTransformControls.attach(selected);
+    activeTransformTarget = 'prop';
     propTransformHelper.visible = true;
     setScenePropTransformMode('translate');
     syncScenePropTransformOptions();
