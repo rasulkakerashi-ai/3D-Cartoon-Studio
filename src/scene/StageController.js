@@ -83,7 +83,7 @@ function createForestSet(scene) {
  * settings. Project persistence goes through getState/applyState, not DOM reads.
  */
 export function createStageController({
-  scene, camera, renderer, keyLight, fillLight, floor, grid,
+  scene, camera, renderer, keyLight, rimLight, fillLight, floor, grid,
   characterRoot, isImportedModel, setStatus
 }) {
   let activeEnvironment = 'studio';
@@ -116,6 +116,8 @@ export function createStageController({
     floor.material.color.setHex(preset.floor);
     keyLight.color.setHex(preset.key);
     fillLight.color.setHex(preset.fill);
+    rimLight.color.setHex(preset.rim ?? 0x8e9dff);
+    rimLight.intensity = preset.rimPower ?? 1.4;
     keyLight.intensity = preset.keyPower;
     fillLight.intensity = preset.fillPower;
     keyLight.position.set(...(preset.keyPosition || [-4, 7, 5]));
@@ -145,6 +147,7 @@ export function createStageController({
       environment: activeEnvironment,
       keyIntensity: keyLight.intensity,
       fillIntensity: fillLight.intensity,
+      rimIntensity: rimLight.intensity,
       exposure: renderer.toneMappingExposure,
       fov: camera.fov,
       ground: floor.visible,
@@ -159,6 +162,7 @@ export function createStageController({
     if (Object.hasOwn(STAGE_PRESETS, stage.environment)) setEnvironment(stage.environment);
     if (Number.isFinite(stage.keyIntensity)) keyLight.intensity = THREE.MathUtils.clamp(stage.keyIntensity, 0, 5);
     if (Number.isFinite(stage.fillIntensity)) fillLight.intensity = THREE.MathUtils.clamp(stage.fillIntensity, 0, 4);
+    if (Number.isFinite(stage.rimIntensity)) rimLight.intensity = THREE.MathUtils.clamp(stage.rimIntensity, 0, 4);
     if (Number.isFinite(stage.exposure)) renderer.toneMappingExposure = THREE.MathUtils.clamp(stage.exposure, 0.6, 1.8);
     if (Number.isFinite(stage.fov)) {
       camera.fov = THREE.MathUtils.clamp(stage.fov, 24, 60);
