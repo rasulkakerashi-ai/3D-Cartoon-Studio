@@ -85,7 +85,7 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 
 ## Photo character hand interaction
 
-Photo-built human characters expose wrist and finger pivots, five smooth hand poses, and a simple prop-grip workflow. Choose the left or right hand, create a test cube or ball, and the prop is parented to that wrist so it follows arm movement. Release reparents the prop to the scene while preserving its world transform. The size-aware grip pose adjusts finger curl from the prop's measured bounds. This is a practical attachment workflow, not a physical grasp solver: there is no collision detection, contact simulation, finger wrapping around arbitrary meshes, or automatic object placement/constraint solving yet. Props created by these controls are temporary scene objects and are not currently serialized into project files or character packages.
+Photo-built human characters expose wrist and finger pivots, five smooth hand poses, and a prop-grip workflow. Choose the left or right hand, create a test cube or ball, or import a lightweight binary `.glb` prop (up to 20 MB) and hold a clone of it. The prop is parented to that wrist so it follows arm movement; Release reparents it to the scene while preserving its world transform. The size-aware grip pose adjusts finger curl from the prop's measured bounds. This is a practical attachment workflow, not a physical grasp solver: there is no collision detection, contact simulation, finger wrapping around arbitrary meshes, or automatic object placement/constraint solving yet. Held props are temporary scene objects and are not currently serialized into project files or character packages; the imported GLB template remains available during the current editor session.
 
 ## Roadmap
 
