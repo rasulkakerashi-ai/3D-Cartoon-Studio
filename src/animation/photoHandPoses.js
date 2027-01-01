@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 /**
  * Deterministic pose presets for the articulated hands on photo-built humans.
  * These are local pivot rotations, so they remain editable and keyframeable.
