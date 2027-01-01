@@ -8,7 +8,6 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   await page.setViewportSize({ width: 1100, height: 720 });
   await page.goto('/?capture=1');
   await expect(page.locator('#viewport canvas')).toBeVisible();
-  await page.locator('#play-toggle').click();
 
   const scenes = [
     {
@@ -67,6 +66,10 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   let frameIndex = 0;
 
   for (const scene of scenes) {
+    await page.goto('/?capture=1');
+    await expect(page.locator('#viewport canvas')).toBeVisible();
+    const cameraDirector = page.locator('#scenario-camera-director');
+    if (await cameraDirector.isChecked()) await cameraDirector.uncheck();
     await page.locator('#scenario-script').fill(scene.script.join(String.fromCharCode(10)));
     await page.locator('#scenario-generate').click();
     await expect(page.locator('#scenario-summary')).toContainText(`${scene.script.length} scene beats`);
