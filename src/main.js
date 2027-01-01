@@ -870,6 +870,7 @@ photoHandPropInput.addEventListener('change', async () => {
     if (!nextTemplate) throw new Error('The GLB file does not contain a scene.');
     const bounds = new THREE.Box3().setFromObject(nextTemplate);
     if (bounds.isEmpty()) throw new Error('The GLB file contains no visible mesh geometry.');
+    if (photoHandPropTemplate) disposePhotoPropObject(photoHandPropTemplate);
     photoHandPropTemplate = nextTemplate;
     photoHandPropStatus.textContent = file.name + ' · ready to hold';
     setStatus('Custom prop loaded · select a hand and press Hold imported');
