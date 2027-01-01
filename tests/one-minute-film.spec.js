@@ -94,10 +94,21 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
     }
     for (let localFrame = 0; localFrame < 120; localFrame += 1) {
       const time = localFrame / 12;
-      await timelineScrubber.evaluate((input, value) => {
+      const timelineState = await page.evaluate((value) => {
+        const input = document.querySelector('#timeline-scrubber');
+        if (!input) {
+          return {
+            error: 'Timeline scrubber disappeared during frame capture',
+            url: location.href,
+            title: document.title,
+            bodyText: document.body.innerText.slice(0, 1200)
+          };
+        }
         input.value = String(value);
         input.dispatchEvent(new Event('input', { bubbles: true }));
+        return { value: input.value, max: input.max };
       }, time);
+      expect(timelineState.error, JSON.stringify(timelineState)).toBeUndefined();
       await page.waitForTimeout(10);
       const dataUrl = await page.locator('#viewport canvas').evaluate((canvas) => canvas.toDataURL('image/jpeg', 0.85));
       const encoded = dataUrl.slice(dataUrl.indexOf(',') + 1);
