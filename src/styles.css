@@ -181,3 +181,7 @@
 }
 .photo-scene-prop-editor button { width: 100%; }
 .photo-scene-prop-editor small { line-height: 1.45; color: var(--muted, #9ba3b4); }
+
+.photo-scene-prop-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.photo-scene-prop-tools button { min-height: 30px; border: 1px solid var(--line, rgba(255,255,255,.14)); border-radius: 6px; background: rgba(255,255,255,.04); color: var(--text, #e8ebf2); }
+.photo-scene-prop-tools button.active { border-color: #83b8e9; background: #2c4660; color: #fff; }
