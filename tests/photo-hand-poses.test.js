@@ -62,3 +62,24 @@ test('hand pose transitions reach the target pose and isolate the requested side
   assert.ok(root.getObjectByName('Left_Index_Finger_Base').rotation.z < -0.5);
   assert.equal(root.getObjectByName('Right_Index_Finger_Base').rotation.z, 0);
 });
+
+
+test('hand pose transition interpolates instead of snapping to its endpoint', async () => {
+  const root = makeHumanHands();
+  const previousRaf = globalThis.requestAnimationFrame;
+  const frames = [];
+  globalThis.requestAnimationFrame = callback => { frames.push(callback); return frames.length; };
+  try {
+    const finished = transitionPhotoHandPose(root, 'fist', 'right', 100);
+    assert.equal(frames.length, 1);
+    frames.shift()(performance.now() + 50);
+    const middle = root.getObjectByName('Right_Index_Finger_Base').rotation.z;
+    assert.ok(middle < -0.05 && middle > -0.8, `expected intermediate curl, got ${middle}`);
+    frames.shift()(performance.now() + 200);
+    assert.equal(await finished, 10);
+    assert.ok(root.getObjectByName('Right_Index_Finger_Base').rotation.z < -0.6);
+  } finally {
+    if (previousRaf === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRaf;
+  }
+});
