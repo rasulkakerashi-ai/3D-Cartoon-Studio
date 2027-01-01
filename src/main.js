@@ -32,8 +32,9 @@ const {
 const propTransformControls = new TransformControls(camera, renderer.domElement);
 propTransformControls.setMode('translate');
 propTransformControls.setSpace('world');
-scene.add(propTransformControls.getHelper());
-propTransformControls.visible = false;
+const propTransformHelper = propTransformControls.getHelper();
+scene.add(propTransformHelper);
+propTransformHelper.visible = false;
 propTransformControls.addEventListener('dragging-changed', event => {
   controls.enabled = !event.value;
   if (event.value) {
@@ -186,7 +187,7 @@ function restoreEditorState(state) {
     keyframes = state.keyframes.map(frame => {
       const pose = {};
       nodes.forEach((node, index) => { pose[node.uuid] = frame.pose[index]; });
-      return { time: frame.time, pose, root: frame.root, interpolation: frame.interpolation };
+      return { time: frame.time, pose, root: frame.root, props: frame.props || {}, interpolation: frame.interpolation };
     });
     timelineTime = state.timelineTime;
     if (state.props) applyPhotoScenePropPose({ props: state.props }, { props: state.props }, 0);
@@ -404,11 +405,11 @@ function updatePhotoScenePropEditor() {
     const selected = photoSceneProps.get(selectedPhotoScenePropId);
     if (selected) {
       propTransformControls.attach(selected);
-      propTransformControls.visible = true;
+      propTransformHelper.visible = true;
     }
   } else {
     propTransformControls.detach();
-    propTransformControls.visible = false;
+    propTransformHelper.visible = false;
   }
   syncPhotoScenePropControls();
 }
