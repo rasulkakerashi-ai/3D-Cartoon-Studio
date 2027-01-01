@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 
 test('renders a one-minute six-scene Milo adventure from scenario director', async ({ page }) => {
   test.setTimeout(600000);
-  await page.setViewportSize({ width: 1600, height: 900 });
+  // A smaller capture viewport keeps the browser render lightweight while the final MP4 is upscaled to 720p.
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?capture=1');
   await expect(page.locator('#viewport canvas')).toBeVisible();
 
@@ -92,8 +93,10 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
         await expect(page.locator('#scenario-summary')).toHaveAttribute('data-actor-count', '1');
       }
     }
-    for (let localFrame = 0; localFrame < 120; localFrame += 1) {
-      const time = localFrame / 12;
+    // Capture at 8 fps to keep software-WebGL CI runs within the job budget.
+    // FFmpeg converts the finished 60-second preview to 12 fps for playback.
+    for (let localFrame = 0; localFrame < 80; localFrame += 1) {
+      const time = localFrame / 8;
       const timelineState = await page.evaluate((value) => {
         const input = document.querySelector('#timeline-scrubber');
         if (!input) {
@@ -109,8 +112,7 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
         return { value: input.value, max: input.max };
       }, time);
       expect(timelineState.error, JSON.stringify(timelineState)).toBeUndefined();
-      await page.waitForTimeout(10);
-      const dataUrl = await page.locator('#viewport canvas').evaluate((canvas) => canvas.toDataURL('image/jpeg', 0.85));
+      const dataUrl = await page.locator('#viewport canvas').evaluate((canvas) => canvas.toDataURL('image/jpeg', 0.68));
       const encoded = dataUrl.slice(dataUrl.indexOf(',') + 1);
       fs.writeFileSync(path.join(outputDir, `one-minute-frame-${String(frameIndex).padStart(4, '0')}.jpg`), Buffer.from(encoded, 'base64'));
       frameIndex += 1;
@@ -121,8 +123,8 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   const frames = path.join(outputDir, 'one-minute-frame-%04d.jpg');
   const video = path.join(outputDir, 'milo-one-minute-adventure.mp4');
   execFileSync('ffmpeg', [
-    '-y', '-framerate', '12', '-i', frames,
-    '-vf', 'scale=1280:720:flags=lanczos',
+    '-y', '-framerate', '8', '-i', frames,
+    '-vf', 'scale=1280:720:flags=lanczos', '-r', '12',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
     video
