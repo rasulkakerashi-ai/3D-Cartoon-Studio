@@ -144,13 +144,14 @@
                     <div class="section-title">STAGE & LIGHTING</div>
           <div class="studio-controls">
             <label class="studio-field">ENVIRONMENT
-              <select id="environment-preset"><option value="studio">Studio</option><option value="sunset">Sunset</option><option value="night">Night</option></select>
+              <select id="environment-preset"><option value="studio">Studio</option><option value="sunset">Sunset</option><option value="night">Night</option><option value="forest">Forest</option></select>
             </label>
             <label class="studio-toggle"><input id="ground-visible" type="checkbox" checked> Ground</label>
             <label class="studio-toggle"><input id="grid-visible" type="checkbox" checked> Composition grid</label>
             <label class="studio-toggle"><input id="shadows-enabled" type="checkbox" checked> Cast shadows</label>
             <label class="studio-slider">KEY LIGHT <input id="key-intensity" type="range" min="0" max="5" step="0.1" value="3.1"><output id="key-intensity-value">3.1</output></label>
             <label class="studio-slider">FILL LIGHT <input id="fill-intensity" type="range" min="0" max="4" step="0.1" value="2"><output id="fill-intensity-value">2.0</output></label>
+            <label class="studio-slider">RIM LIGHT <input id="rim-intensity" type="range" min="0" max="4" step="0.1" value="2.2"><output id="rim-intensity-value">2.2</output></label>
             <label class="studio-slider">EXPOSURE <input id="exposure" type="range" min="0.6" max="1.8" step="0.05" value="1.15"><output id="exposure-value">1.15</output></label>
           </div>
           <div class="section-title">CAMERA LENS</div>
@@ -167,8 +168,57 @@
           <div class="section-title">RIG HIERARCHY</div>
           <div class="rig-toolbar"><span id="rig-kind">PROCEDURAL PIVOTS</span><button id="reset-joint" type="button">Reset joint</button></div>
           <div id="rig-tree" class="rig-tree" role="tree" aria-label="Character rig hierarchy"></div>
+          <div id="photo-hand-pose-toolbar" class="hand-pose-toolbar" hidden aria-label="Photo character hand poses">
+            <span>HAND POSE</span>
+            <div class="hand-pose-buttons">
+              <button type="button" data-hand-pose="relaxed">Relax</button>
+              <button type="button" data-hand-pose="open">Open</button>
+              <button type="button" data-hand-pose="fist">Fist</button>
+              <button type="button" data-hand-pose="point">Point</button>
+              <button type="button" data-hand-pose="grip">Grip</button>
+            </div>
+          </div>
+          <div id="photo-hand-object-controls" class="photo-hand-object-controls" hidden>
+            <label>HAND
+              <select id="photo-hand-side" aria-label="Choose hand"><option value="right">Right hand</option><option value="left">Left hand</option></select>
+            </label>
+            <div class="photo-hand-object-buttons">
+              <button type="button" data-hold-prop="cube">Hold cube</button>
+              <button type="button" data-hold-prop="ball">Hold ball</button>
+              <button type="button" id="import-photo-hand-prop">Import GLB prop</button>
+              <button type="button" data-hold-prop="custom">Hold imported</button>
+              <button type="button" id="release-held-prop">Release</button>
+              <input id="photo-hand-prop-file" type="file" accept=".glb,model/gltf-binary" hidden />
+            </div>
+            <small id="photo-hand-prop-status">No custom prop loaded</small>
+            <small>Import a lightweight .glb object, choose a hand, then hold it. Held props follow wrist movement and can be released into the scene.</small>
+          </div>
+          <div id="photo-scene-prop-editor" class="photo-scene-prop-editor" hidden>
+            <label>RELEASED SCENE PROP
+              <select id="photo-scene-prop-select" aria-label="Select released scene prop"></select>
+            </label>
+            <div class="photo-scene-prop-tools" aria-label="3D prop transform tools">
+              <button type="button" id="scene-prop-move" class="active" aria-pressed="true">↔ Move</button>
+              <button type="button" id="scene-prop-rotate" aria-pressed="false">⟳ Rotate</button>
+              <button type="button" id="scene-prop-scale" aria-pressed="false">⤢ Scale</button>
+            </div>
+            <div class="photo-scene-prop-tools photo-scene-prop-options">
+              <button type="button" id="scene-prop-snap" aria-pressed="false" title="Snap: 0.1 units, 15 degrees, 0.1 scale">Snap off</button>
+              <button type="button" id="scene-prop-space" aria-pressed="false">World axes</button>
+            </div>
+            <div class="photo-scene-prop-grid">
+              <label>X <input id="scene-prop-x" type="number" step="0.05"></label>
+              <label>Y <input id="scene-prop-y" type="number" step="0.05"></label>
+              <label>Z <input id="scene-prop-z" type="number" step="0.05"></label>
+              <label>YAW° <input id="scene-prop-yaw" type="number" step="5"></label>
+            </div>
+            <button type="button" id="remove-scene-prop">Remove selected prop</button>
+            <small>Click a released prop in the viewport to select it. Drag the gizmo or use W (move), E (rotate), R (scale). Snap uses 0.1-unit, 15° and 0.1-scale steps. Switch between world and local axes. Add a timeline key to save the pose.</small>
+          </div>
+          <p class="hint-copy" id="viewport-joint-hint">Click a visible body part on a photo-built character to select its nearest editable joint. Use the rotation sliders below or choose a joint from the rig tree.</p>
           <div class="joint-editor" id="joint-editor">
             <div class="joint-title"><span>SELECTED JOINT</span><b id="joint-name">Head_Rig</b></div>
+            <div class="joint-transform-tools" id="joint-transform-toolbar" aria-label="Joint transform tools"><button type="button" id="joint-snap" aria-pressed="false">5° snap off</button><button type="button" id="joint-space" aria-pressed="true">Local axes</button><button type="button" id="mirror-joint">Mirror to other side</button></div>
             <label class="axis-control">ROTATION X <input id="joint-x" type="range" min="-90" max="90" value="0" step="1"><output id="joint-x-value">0°</output></label>
             <label class="axis-control">ROTATION Y <input id="joint-y" type="range" min="-90" max="90" value="0" step="1"><output id="joint-y-value">0°</output></label>
             <label class="axis-control">ROTATION Z <input id="joint-z" type="range" min="-90" max="90" value="0" step="1"><output id="joint-z-value">0°</output></label>

@@ -4,11 +4,17 @@ import { createStageController } from './scene/StageController.js';
 import { createCharacterManager } from './characters/CharacterManager.js';
 import { buildPhotoCharacter, renderPhotoFaceCrop, validatePhotoCharacterPackage } from './characters/PhotoCharacterBuilder.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { createHistoryStack } from './core/HistoryStack.js';
 import { solveWalkLegPose, getWalkRootAdvance } from './animation/proceduralGait.js';
 import { solveWalkBodyPose } from './animation/walkBody.js';
 import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
+import { transitionPhotoHandPose } from './animation/photoHandPoses.js';
+import { transitionPhotoHandGrip } from './animation/photoHandPoses.js';
+import { pickEditablePivot } from './characters/viewportRigPicking.js';
+import { attachPhotoHandObject, releasePhotoHandObject } from './animation/photoHandObjectGrip.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
 import { createScenarioActorInstances, applyScenarioActorTrack, applyScenarioActorAnimation, applyScenarioActorFace, disposeScenarioActorInstances } from './animation/scenarioActorRuntime.js';
@@ -17,6 +23,7 @@ import { compileScenarioCameraShots, applyScenarioCamera } from './animation/sce
 import { RUN_PHASE_RATE, JUMP_DURATION, solveJumpPose, solveRunDynamics } from './animation/locomotion.js';
 import './styles.css';
 
+const captureMode = new URLSearchParams(window.location.search).has('capture');
 const viewport = document.querySelector('#viewport');
 const statusMessage = document.querySelector('#status-message');
 const loadingLabel = document.querySelector('#loading-label');
@@ -24,6 +31,29 @@ const {
   scene, camera, renderer, controls,
   keyLight, rimLight, fillLight, floor, grid
 } = createStudioRuntime(viewport);
+const propTransformControls = new TransformControls(camera, renderer.domElement);
+propTransformControls.setMode('translate');
+propTransformControls.setSpace('world');
+const propTransformHelper = propTransformControls.getHelper();
+scene.add(propTransformHelper);
+propTransformHelper.visible = false;
+propTransformControls.addEventListener('dragging-changed', event => {
+  controls.enabled = !event.value;
+  if (event.value) {
+    checkpointHistory();
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
+  }
+});
+propTransformControls.addEventListener('objectChange', () => {
+  syncPhotoScenePropControls();
+  if (activeTransformTarget === 'joint' && selectedJoint) showJoint(selectedJoint, false);
+});
+propTransformControls.addEventListener('mouseUp', () => {
+  syncPhotoScenePropControls();
+  if (activeTransformTarget === 'joint' && selectedJoint) showJoint(selectedJoint, false);
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+});
 const characterRoot = new THREE.Group();
 characterRoot.name = 'Procedural_Character_Root';
 scene.add(characterRoot);
@@ -51,11 +81,12 @@ const characterManager = createCharacterManager({
   }
 });
 const stageController = createStageController({
-  scene, camera, renderer, keyLight, fillLight, floor, grid,
+  scene, camera, renderer, keyLight, rimLight, fillLight, floor, grid,
   characterRoot, isImportedModel: () => characterManager.isImported,
   setStatus: message => setStatus(message)
 });
 let selectedJoint = null;
+let activeTransformTarget = null;
 let currentAction = 'idle';
 let currentExpression = 'neutral';
 let isPlaying = true;
@@ -105,6 +136,11 @@ function pruneScenarioActorAssets(actorNames) {
 function clearScenarioActors() {
   if (scenarioSourceRoot) scenarioSourceRoot.visible = scenarioSourceWasVisible;
   disposeScenarioActorInstances(scene, scenarioActorInstances);
+  // Also sweep orphaned scenario roots. A previous interrupted generation or
+  // restored project must never leave untracked clones visible in the scene.
+  scene.children
+    .filter(child => child.name?.startsWith('Scenario_Actor_'))
+    .forEach(child => scene.remove(child));
   scenarioActorInstances = [];
   scenarioActorTracks = [];
   scenarioSourceRoot = null;
@@ -133,9 +169,11 @@ function captureEditorState() {
       time: frame.time,
       interpolation: frame.interpolation || 'linear',
       pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z]),
-      root: frame.root || readRootTransform()
+      root: frame.root || readRootTransform(),
+      props: frame.props || {}
     })),
-    timelineTime
+    timelineTime,
+    props: typeof capturePhotoScenePropPose === 'function' ? capturePhotoScenePropPose() : {}
   };
 }
 function restoreEditorState(state) {
@@ -161,9 +199,10 @@ function restoreEditorState(state) {
     keyframes = state.keyframes.map(frame => {
       const pose = {};
       nodes.forEach((node, index) => { pose[node.uuid] = frame.pose[index]; });
-      return { time: frame.time, pose, root: frame.root, interpolation: frame.interpolation };
+      return { time: frame.time, pose, root: frame.root, props: frame.props || {}, interpolation: frame.interpolation };
     });
     timelineTime = state.timelineTime;
+    if (state.props) applyPhotoScenePropPose({ props: state.props }, { props: state.props }, 0);
     renderKeyframeMarkers();
     if (selectedJoint && !nodes.includes(selectedJoint)) selectedJoint = null;
     if (selectedJoint) showJoint(selectedJoint);
@@ -198,7 +237,21 @@ document.querySelector('#redo-edit').addEventListener('click', redoEdit);
 document.addEventListener('keydown', event => {
   const target = event.target;
   const typing = target instanceof HTMLElement && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName));
-  if (typing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if (typing) return;
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && activeTransformTarget === 'joint' && selectedJoint && event.key.toLowerCase() === 'e') {
+    event.preventDefault();
+    propTransformControls.setMode('rotate');
+    return;
+  }
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && activeTransformTarget === 'prop' && photoSceneProps.has(selectedPhotoScenePropId)) {
+    const mode = ({ w: 'translate', e: 'rotate', r: 'scale' })[event.key.toLowerCase()];
+    if (mode) {
+      event.preventDefault();
+      setScenePropTransformMode(mode);
+      return;
+    }
+  }
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   if (event.key.toLowerCase() === 'z') {
     event.preventDefault();
     if (event.shiftKey) redoEdit(); else undoEdit();
@@ -327,6 +380,214 @@ function makeMilo() {
 makeMilo();
 
 let photoCharacter = null;
+const photoHeldProps = new Map();
+const photoSceneProps = new Map();
+let selectedPhotoScenePropId = null;
+const photoHandPropLoader = new GLTFLoader();
+let photoHandPropTemplate = null;
+function disposePhotoPropObject(object) {
+  object?.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry?.dispose();
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    materials.filter(Boolean).forEach(material => material.dispose());
+  });
+}
+function clearPhotoSceneProps() {
+  for (const prop of photoSceneProps.values()) {
+    prop.parent?.remove(prop);
+    disposePhotoPropObject(prop);
+  }
+  photoSceneProps.clear();
+  selectedPhotoScenePropId = null;
+  updatePhotoScenePropEditor();
+}
+function scenePropTransform(object) {
+  return {
+    position: object.position.toArray(),
+    rotation: object.rotation.toArray().slice(0, 3),
+    scale: object.scale.toArray()
+  };
+}
+function capturePhotoScenePropPose() {
+  return Object.fromEntries([...photoSceneProps].map(([id, object]) => [id, scenePropTransform(object)]));
+}
+function updatePhotoScenePropEditor() {
+  const panel = document.querySelector('#photo-scene-prop-editor');
+  const select = document.querySelector('#photo-scene-prop-select');
+  if (!panel || !select) return;
+  const entries = [...photoSceneProps.entries()];
+  panel.hidden = entries.length === 0;
+  select.replaceChildren();
+  entries.forEach(([id, object], index) => {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = object.name || ('Scene prop ' + (index + 1));
+    select.append(option);
+  });
+  if (!photoSceneProps.has(selectedPhotoScenePropId)) selectedPhotoScenePropId = entries[0]?.[0] || null;
+  if (selectedPhotoScenePropId) {
+    select.value = selectedPhotoScenePropId;
+    const selected = photoSceneProps.get(selectedPhotoScenePropId);
+    if (selected) {
+      propTransformControls.attach(selected);
+      activeTransformTarget = 'prop';
+      propTransformHelper.visible = true;
+      setScenePropTransformMode('translate');
+      syncScenePropTransformOptions();
+    }
+  } else if (selectedJoint) {
+    propTransformControls.setMode('rotate');
+    propTransformControls.attach(selectedJoint);
+    activeTransformTarget = 'joint';
+    propTransformHelper.visible = true;
+  } else {
+    propTransformControls.detach();
+    activeTransformTarget = null;
+    propTransformHelper.visible = false;
+  }
+  syncPhotoScenePropControls();
+}
+const scenePropRaycaster = new THREE.Raycaster();
+const scenePropPointer = new THREE.Vector2();
+let scenePropPointerDown = null;
+renderer.domElement.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  scenePropPointerDown = { x: event.clientX, y: event.clientY };
+});
+renderer.domElement.addEventListener('pointerup', event => {
+  if (!scenePropPointerDown || event.button !== 0) return;
+  const start = scenePropPointerDown;
+  scenePropPointerDown = null;
+  if (propTransformControls.dragging || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  scenePropPointer.set(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1
+  );
+  scenePropRaycaster.setFromCamera(scenePropPointer, camera);
+  const hits = scenePropRaycaster.intersectObjects([...photoSceneProps.values()], true);
+  if (hits.length) {
+    let hit = hits[0].object;
+    while (hit && ![...photoSceneProps.values()].includes(hit)) hit = hit.parent;
+    if (hit) {
+      const entry = [...photoSceneProps.entries()].find(([, object]) => object === hit);
+      if (entry) {
+        selectedPhotoScenePropId = entry[0];
+        updatePhotoScenePropEditor();
+        return;
+      }
+    }
+  }
+
+  // Photo-built characters expose rigid editable pivots. Resolve the visible
+  // mesh hit to its nearest pivot so users can select body parts in the viewport.
+  if (photoCharacter?.root) {
+    const joint = pickEditablePivot(photoCharacter.root, scenePropRaycaster);
+    if (joint) {
+      showJoint(joint);
+      const treeItem = document.querySelector('[data-joint="' + joint.uuid + '"]');
+      treeItem?.scrollIntoView?.({ block: 'nearest' });
+      setStatus('Selected ' + (joint.name || 'character joint') + ' from viewport');
+    }
+  }
+});
+function syncPhotoScenePropControls() {
+  const object = photoSceneProps.get(selectedPhotoScenePropId);
+  if (!object) return;
+  ['x', 'y', 'z'].forEach((axis, index) => {
+    const input = document.querySelector('#scene-prop-' + axis);
+    if (input) input.value = String(Math.round(object.position.getComponent(index) * 1000) / 1000);
+  });
+  const yaw = document.querySelector('#scene-prop-yaw');
+  if (yaw) yaw.value = String(Math.round(THREE.MathUtils.radToDeg(object.rotation.y) * 10) / 10);
+}
+function applyPhotoScenePropPose(before, after, alpha) {
+  const first = before?.props || {};
+  const second = after?.props || {};
+  for (const [id, object] of photoSceneProps) {
+    const from = first[id];
+    const to = second[id];
+    if (!from && !to) { object.visible = false; continue; }
+    object.visible = Boolean(from) || alpha >= 1;
+    const a = from || to;
+    const b = to || from;
+    if (!a || !b) continue;
+    object.position.fromArray(a.position.map((value, index) => THREE.MathUtils.lerp(value, b.position[index], alpha)));
+    object.scale.fromArray(a.scale.map((value, index) => THREE.MathUtils.lerp(value, b.scale[index], alpha)));
+    const rotation = a.rotation.map((value, index) => {
+      const delta = THREE.MathUtils.euclideanModulo(b.rotation[index] - value + Math.PI, Math.PI * 2) - Math.PI;
+      return value + delta * alpha;
+    });
+    object.rotation.set(rotation[0], rotation[1], rotation[2], object.rotation.order);
+  }
+  syncPhotoScenePropControls();
+}
+async function serializePhotoSceneProps() {
+  const saved = [];
+  for (const [id, object] of photoSceneProps) {
+    saved.push({ id, glbDataUrl: await photoPropToDataUrl(object) });
+  }
+  return saved;
+}
+async function restorePhotoSceneProps(savedProps = []) {
+  clearPhotoSceneProps();
+  if (!Array.isArray(savedProps) || savedProps.length > 50) throw new Error('The saved scene-prop list is invalid.');
+  const restored = [];
+  for (const item of savedProps) {
+    if (!item || typeof item.id !== 'string' || item.id.length > 128 ||
+        typeof item.glbDataUrl !== 'string' ||
+        !item.glbDataUrl.startsWith('data:model/gltf-binary;base64,') ||
+        item.glbDataUrl.length > 28 * 1024 * 1024 ||
+        restored.some(prop => prop.id === item.id)) {
+      throw new Error('A saved scene prop is invalid or too large.');
+    }
+    const encoded = item.glbDataUrl.slice(item.glbDataUrl.indexOf(',') + 1);
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    const gltf = await photoHandPropLoader.parseAsync(bytes.buffer, '');
+    if (!gltf.scene || new THREE.Box3().setFromObject(gltf.scene).isEmpty()) throw new Error('A saved scene prop has no visible geometry.');
+    restored.push({ id: item.id, object: gltf.scene });
+  }
+  for (const { id, object } of restored) {
+    object.userData.photoScenePropId = id;
+    scene.add(object);
+    object.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+    photoSceneProps.set(id, object);
+  }
+  selectedPhotoScenePropId = restored[0]?.id || null;
+  updatePhotoScenePropEditor();
+  return restored.length;
+}
+function clearPhotoHeldProps() {
+  for (const prop of photoHeldProps.values()) {
+    prop.parent?.remove(prop);
+    disposePhotoPropObject(prop);
+  }
+  photoHeldProps.clear();
+}
+function clonePhotoHandPropTemplate() {
+  if (!photoHandPropTemplate) throw new Error('Import a GLB prop first.');
+  const clone = photoHandPropTemplate.clone(true);
+  clone.traverse(node => {
+    if (!node.isMesh) return;
+    node.geometry = node.geometry.clone();
+    node.material = Array.isArray(node.material)
+      ? node.material.map(material => material.clone())
+      : node.material.clone();
+    node.castShadow = true;
+    node.receiveShadow = true;
+  });
+  const bounds = new THREE.Box3().setFromObject(clone);
+  if (bounds.isEmpty()) throw new Error('The imported GLB prop has no visible mesh geometry.');
+  const size = bounds.getSize(new THREE.Vector3());
+  const largest = Math.max(size.x, size.y, size.z);
+  if (largest > 0) clone.scale.multiplyScalar(0.18 / largest);
+  clone.name = 'Imported_Hand_Prop';
+  return clone;
+}
 let activePhotoFile = null;
 let photoCharacterFile = null;
 const photoInput = document.querySelector('#character-photo');
@@ -454,6 +715,8 @@ photoAiGenerateButton.addEventListener('click', async () => {
     photoCharacterFile = null;
     document.querySelector('#save-photo-character').disabled = true;
     document.querySelector('#export-photo-character').disabled = true;
+    document.querySelector('#photo-hand-pose-toolbar').hidden = true;
+    document.querySelector('#photo-hand-object-controls').hidden = true;
     document.querySelector('.inspector-title small').textContent = rigged
       ? 'AI 3D character · auto-rigged ' + rigType
       : 'AI 3D character · unrigged mesh';
@@ -538,6 +801,7 @@ function applyPhotoCharacter(next, file) {
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
   characterRoot.visible = true;
+  clearPhotoHeldProps();
   characterRoot.traverse(node => {
     if (!node.isMesh) return;
     node.geometry?.dispose();
@@ -552,6 +816,8 @@ function applyPhotoCharacter(next, file) {
   Object.keys(animatedParts).forEach(key => delete animatedParts[key]);
   Object.assign(animatedParts, next.parts);
   photoCharacter = next;
+  document.querySelector('#photo-hand-pose-toolbar').hidden = next.root.userData.photoCharacter?.kind !== 'human';
+  document.querySelector('#photo-hand-object-controls').hidden = next.root.userData.photoCharacter?.kind !== 'human';
   setExpression(currentExpression);
   characterRoot.position.set(0, 0, 0);
   characterRoot.rotation.set(0, 0, 0);
@@ -714,19 +980,38 @@ function rigNodes() {
     return nodes;
   }
   characterRoot.traverse(node => {
-    if (node.isGroup && /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/.test(node.name)) nodes.push(node);
+    if (node.isGroup && (node.userData.isEditablePivot || /Torso_Rig|Head_Rig|Left_Shoulder|Right_Shoulder|Left_Elbow|Right_Elbow|Left_Hip|Right_Hip|Left_Knee|Right_Knee|Left_Ankle|Right_Ankle|Left_Toe|Right_Toe/.test(node.name))) nodes.push(node);
   });
   return nodes;
 }
-function showJoint(node) {
+function jointRotationLimit(node, axis) {
+  const name = (node?.name || '').toLowerCase();
+  if (name.includes('finger') || name.includes('thumb')) return axis === 'x' ? [-15, 110] : [-75, 75];
+  if (name.includes('toe') || name.includes('ankle')) return axis === 'x' ? [-55, 55] : [-45, 45];
+  if (name.includes('knee') || name.includes('elbow')) return axis === 'x' ? [-10, 125] : [-45, 45];
+  return [-90, 90];
+}
+function showJoint(node, attachTransform = true) {
   selectedJoint = node;
   document.querySelector('#joint-name').textContent = node.name || 'Unnamed joint';
   ['x', 'y', 'z'].forEach(axis => {
+    const [min, max] = jointRotationLimit(node, axis);
+    jointControls[axis].min = String(min);
+    jointControls[axis].max = String(max);
     const degrees = THREE.MathUtils.radToDeg(node.rotation[axis]);
-    jointControls[axis].value = String(Math.round(degrees));
+    jointControls[axis].value = String(Math.round(THREE.MathUtils.clamp(degrees, min, max)));
     jointOutputs[axis].textContent = `${Math.round(degrees)}°`;
   });
   document.querySelectorAll('[data-joint]').forEach(button => button.classList.toggle('selected', button.dataset.joint === node.uuid));
+  const treeItem = document.querySelector('[data-joint="' + node.uuid + '"]');
+  treeItem?.scrollIntoView?.({ block: 'nearest' });
+  if (attachTransform) {
+    propTransformControls.setMode('rotate');
+    propTransformControls.attach(node);
+    activeTransformTarget = 'joint';
+    propTransformHelper.visible = true;
+    syncJointTransformOptions();
+  }
 }
 function refreshRigTree() {
   const tree = document.querySelector('#rig-tree');
@@ -750,7 +1035,7 @@ function refreshRigTree() {
     button.addEventListener('click', () => showJoint(node));
     tree.append(button);
   });
-  if (nodes.length) showJoint(nodes[0]);
+  if (nodes.length) showJoint(nodes[0], !captureMode);
   else {
     document.querySelector('#joint-name').textContent = 'No joints found';
     selectedJoint = null;
@@ -768,6 +1053,34 @@ function resetSelectedJoint() {
   if (base) selectedJoint.rotation.copy(base);
   else selectedJoint.rotation.set(0, 0, 0);
   showJoint(selectedJoint);
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+}
+function mirrorSelectedJointPose() {
+  if (!selectedJoint) return;
+  const name = selectedJoint.name || '';
+  const oppositeName = name.includes('Left_') ? name.replace('Left_', 'Right_') : name.includes('Right_') ? name.replace('Right_', 'Left_') : null;
+  if (!oppositeName) {
+    setStatus('This joint has no named opposite-side partner');
+    return;
+  }
+  const counterpart = rigNodes().find(node => node.name === oppositeName);
+  if (!counterpart) {
+    setStatus('Opposite joint not found: ' + oppositeName);
+    return;
+  }
+  checkpointHistory();
+  const jointName = selectedJoint.name || '';
+  const isFingerBase = /_(Little|Ring|Middle|Index)_Finger_Base$/.test(jointName);
+  const isFingerTip = /_(Little|Ring|Middle|Index)_Finger_Tip$/.test(jointName);
+  const mirrored = isFingerBase
+    ? [selectedJoint.rotation.x, -selectedJoint.rotation.y, selectedJoint.rotation.z]
+    : isFingerTip
+      ? [selectedJoint.rotation.x, selectedJoint.rotation.y, selectedJoint.rotation.z]
+      : [selectedJoint.rotation.x, -selectedJoint.rotation.y, -selectedJoint.rotation.z];
+  counterpart.rotation.set(...mirrored, counterpart.rotation.order);
+  showJoint(counterpart);
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+  setStatus('Mirrored pose to ' + oppositeName);
 }
 Object.entries(jointControls).forEach(([axis, input]) => {
   input.addEventListener('input', () => {
@@ -775,12 +1088,250 @@ Object.entries(jointControls).forEach(([axis, input]) => {
     isPlaying = false;
     document.querySelector('#play-toggle').textContent = '▶';
     checkpointHistory();
-    selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(Number(input.value));
-    jointOutputs[axis].textContent = `${input.value}°`;
+    const [min, max] = jointRotationLimit(selectedJoint, axis);
+    const degrees = THREE.MathUtils.clamp(Number(input.value), min, max);
+    selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(degrees);
+    input.value = String(Math.round(degrees));
+    jointOutputs[axis].textContent = `${Math.round(degrees)}°`;
     if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   });
 });
 document.querySelector('#reset-joint').addEventListener('click', resetSelectedJoint);
+document.querySelector('#mirror-joint').addEventListener('click', mirrorSelectedJointPose);
+let jointSnapEnabled = false;
+let jointLocalSpace = true;
+function syncJointTransformOptions() {
+  propTransformControls.setMode('rotate');
+  propTransformControls.setRotationSnap(jointSnapEnabled ? THREE.MathUtils.degToRad(5) : null);
+  propTransformControls.setSpace(jointLocalSpace ? 'local' : 'world');
+  const snap = document.querySelector('#joint-snap');
+  const space = document.querySelector('#joint-space');
+  snap.classList.toggle('active', jointSnapEnabled);
+  snap.textContent = jointSnapEnabled ? '5° snap on' : '5° snap off';
+  snap.setAttribute('aria-pressed', String(jointSnapEnabled));
+  space.textContent = jointLocalSpace ? 'Local axes' : 'World axes';
+  space.setAttribute('aria-pressed', String(jointLocalSpace));
+}
+document.querySelector('#joint-snap').addEventListener('click', () => {
+  jointSnapEnabled = !jointSnapEnabled;
+  syncJointTransformOptions();
+});
+document.querySelector('#joint-space').addEventListener('click', () => {
+  jointLocalSpace = !jointLocalSpace;
+  syncJointTransformOptions();
+});
+syncJointTransformOptions();
+
+document.querySelectorAll('[data-hand-pose]').forEach(button => {
+  button.addEventListener('click', async () => {
+    if (!photoCharacter || photoCharacter.root.userData.photoCharacter?.kind !== 'human') return;
+    const targetCharacter = photoCharacter;
+    const poseName = button.dataset.handPose;
+    checkpointHistory();
+    isPlaying = false;
+    document.querySelector('#play-toggle').textContent = '▶';
+    const changed = await transitionPhotoHandPose(targetCharacter.root, poseName, 'both', 190);
+    if (!changed || photoCharacter !== targetCharacter) return;
+    document.querySelectorAll('[data-hand-pose]').forEach(item => item.classList.toggle('active', item === button));
+    const firstFinger = targetCharacter.root.getObjectByName('Right_Index_Finger_Base');
+    if (firstFinger) showJoint(firstFinger);
+    if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+    setStatus(`Hand pose: ${poseName} · ${changed} editable finger joints updated`);
+  });
+});
+
+const handSideSelect = document.querySelector('#photo-hand-side');
+const photoHandPropInput = document.querySelector('#photo-hand-prop-file');
+const photoHandPropStatus = document.querySelector('#photo-hand-prop-status');
+document.querySelector('#photo-scene-prop-select').addEventListener('change', event => {
+  selectedPhotoScenePropId = event.target.value;
+  const selected = photoSceneProps.get(selectedPhotoScenePropId);
+  if (selected) {
+    propTransformControls.attach(selected);
+    activeTransformTarget = 'prop';
+    propTransformHelper.visible = true;
+    setScenePropTransformMode('translate');
+    syncScenePropTransformOptions();
+  }
+  syncPhotoScenePropControls();
+});
+const scenePropModeButtons = {
+  translate: document.querySelector('#scene-prop-move'),
+  rotate: document.querySelector('#scene-prop-rotate'),
+  scale: document.querySelector('#scene-prop-scale')
+};
+function setScenePropTransformMode(mode) {
+  if (!Object.hasOwn(scenePropModeButtons, mode)) return;
+  propTransformControls.setMode(mode);
+  Object.entries(scenePropModeButtons).forEach(([candidate, control]) => {
+    const active = candidate === mode;
+    control.classList.toggle('active', active);
+    control.setAttribute('aria-pressed', String(active));
+  });
+}
+Object.entries(scenePropModeButtons).forEach(([mode, button]) => {
+  button.addEventListener('click', () => setScenePropTransformMode(mode));
+});
+let scenePropSnapEnabled = false;
+let scenePropLocalSpace = false;
+const snapButton = document.querySelector('#scene-prop-snap');
+const spaceButton = document.querySelector('#scene-prop-space');
+function syncScenePropTransformOptions() {
+  propTransformControls.setTranslationSnap(scenePropSnapEnabled ? 0.1 : null);
+  propTransformControls.setRotationSnap(scenePropSnapEnabled ? THREE.MathUtils.degToRad(15) : null);
+  propTransformControls.setScaleSnap(scenePropSnapEnabled ? 0.1 : null);
+  propTransformControls.setSpace(scenePropLocalSpace ? 'local' : 'world');
+  snapButton.classList.toggle('active', scenePropSnapEnabled);
+  snapButton.textContent = scenePropSnapEnabled ? 'Snap on' : 'Snap off';
+  snapButton.setAttribute('aria-pressed', String(scenePropSnapEnabled));
+  spaceButton.textContent = scenePropLocalSpace ? 'Local axes' : 'World axes';
+  spaceButton.setAttribute('aria-pressed', String(scenePropLocalSpace));
+}
+snapButton.addEventListener('click', () => {
+  scenePropSnapEnabled = !scenePropSnapEnabled;
+  syncScenePropTransformOptions();
+});
+spaceButton.addEventListener('click', () => {
+  scenePropLocalSpace = !scenePropLocalSpace;
+  syncScenePropTransformOptions();
+});
+syncScenePropTransformOptions();
+function updateSelectedPhotoScenePropFromControls() {
+  const object = photoSceneProps.get(selectedPhotoScenePropId);
+  if (!object) return;
+  ['x', 'y', 'z'].forEach((axis, index) => {
+    const value = Number(document.querySelector('#scene-prop-' + axis).value);
+    if (Number.isFinite(value)) object.position.setComponent(index, value);
+  });
+  const yaw = Number(document.querySelector('#scene-prop-yaw').value);
+  if (Number.isFinite(yaw)) object.rotation.y = THREE.MathUtils.degToRad(yaw);
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+}
+['x', 'y', 'z', 'yaw'].forEach(axis => {
+  document.querySelector('#scene-prop-' + axis).addEventListener('change', () => {
+    checkpointHistory();
+    updateSelectedPhotoScenePropFromControls();
+  });
+});
+document.querySelector('#remove-scene-prop').addEventListener('click', () => {
+  const object = photoSceneProps.get(selectedPhotoScenePropId);
+  if (!object) return;
+  checkpointHistory();
+  object.parent?.remove(object);
+  disposePhotoPropObject(object);
+  photoSceneProps.delete(selectedPhotoScenePropId);
+  selectedPhotoScenePropId = null;
+  updatePhotoScenePropEditor();
+  setStatus('Released scene prop removed');
+});
+document.querySelector('#import-photo-hand-prop').addEventListener('click', () => photoHandPropInput.click());
+photoHandPropInput.addEventListener('change', async () => {
+  const file = photoHandPropInput.files?.[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.glb')) {
+    setStatus('Custom hand props currently accept binary .glb files');
+    photoHandPropInput.value = '';
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    setStatus('Hand prop is larger than 20 MB; choose a lighter GLB');
+    photoHandPropInput.value = '';
+    return;
+  }
+  try {
+    const gltf = await photoHandPropLoader.parseAsync(await file.arrayBuffer(), '');
+    const nextTemplate = gltf.scene;
+    if (!nextTemplate) throw new Error('The GLB file does not contain a scene.');
+    const bounds = new THREE.Box3().setFromObject(nextTemplate);
+    if (bounds.isEmpty()) throw new Error('The GLB file contains no visible mesh geometry.');
+    if (photoHandPropTemplate) disposePhotoPropObject(photoHandPropTemplate);
+    photoHandPropTemplate = nextTemplate;
+    photoHandPropStatus.textContent = file.name + ' · ready to hold';
+    setStatus('Custom prop loaded · select a hand and press Hold imported');
+  } catch (error) {
+    console.error(error);
+    setStatus('Could not load hand prop: ' + error.message);
+  } finally {
+    photoHandPropInput.value = '';
+  }
+});
+document.querySelectorAll('[data-hold-prop]').forEach(button => {
+  button.addEventListener('click', async () => {
+    if (!photoCharacter || photoCharacter.root.userData.photoCharacter?.kind !== 'human') return;
+    const targetCharacter = photoCharacter;
+    const side = handSideSelect.value;
+    const oldProp = photoHeldProps.get(side);
+    if (oldProp) {
+      oldProp.parent?.remove(oldProp);
+      disposePhotoPropObject(oldProp);
+      photoHeldProps.delete(side);
+    }
+    let prop;
+    if (button.dataset.holdProp === 'custom') {
+      try { prop = clonePhotoHandPropTemplate(); }
+      catch (error) { setStatus(error.message); return; }
+    } else {
+      const geometry = button.dataset.holdProp === 'ball'
+        ? new THREE.SphereGeometry(0.075, 20, 14)
+        : new THREE.BoxGeometry(0.12, 0.12, 0.12);
+      const material = new THREE.MeshStandardMaterial({
+        color: button.dataset.holdProp === 'ball' ? 0xf0b85b : 0x78a9e8,
+        roughness: 0.58,
+        metalness: 0.04
+      });
+      prop = new THREE.Mesh(geometry, material);
+      prop.name = button.dataset.holdProp === 'ball' ? 'Held_Test_Ball' : 'Held_Test_Cube';
+    }
+    prop.castShadow = true;
+    prop.receiveShadow = true;
+    scene.add(prop);
+    try {
+      const wrist = attachPhotoHandObject(targetCharacter.root, prop, side, { centerAt: [0, -0.12, 0.14] });
+      prop.rotation.set(0, 0, 0);
+      photoHeldProps.set(side, prop);
+      checkpointHistory();
+      isPlaying = false;
+      document.querySelector('#play-toggle').textContent = '▶';
+      const result = await transitionPhotoHandGrip(targetCharacter.root, prop, side, 210);
+      if (photoCharacter !== targetCharacter) return;
+      document.querySelectorAll('[data-hold-prop]').forEach(item => item.classList.toggle('active', item === button));
+      const indexFinger = targetCharacter.root.getObjectByName((side === 'left' ? 'Left' : 'Right') + '_Index_Finger_Base');
+      if (indexFinger) showJoint(indexFinger);
+      if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+      if (button.dataset.holdProp === 'custom') photoHandPropStatus.textContent = 'Custom prop held in ' + side + ' hand';
+      setStatus(`Held ${button.dataset.holdProp} in ${side} hand · prop follows wrist · ${result.changed} finger joints adjusted`);
+    } catch (error) {
+      prop.parent?.remove(prop);
+      prop.geometry.dispose();
+      prop.material.dispose();
+      photoHeldProps.delete(side);
+      setStatus('Could not hold prop: ' + error.message);
+    }
+  });
+});
+document.querySelector('#release-held-prop').addEventListener('click', async () => {
+  if (!photoCharacter) return;
+  const targetCharacter = photoCharacter;
+  const side = handSideSelect.value;
+  const prop = photoHeldProps.get(side);
+  if (!prop) {
+    setStatus(`No prop is held in the ${side} hand`);
+    return;
+  }
+  releasePhotoHandObject(prop, scene);
+  photoHeldProps.delete(side);
+  const scenePropId = THREE.MathUtils.generateUUID();
+  prop.userData.photoScenePropId = scenePropId;
+  prop.name = prop.name || 'Released ' + side + ' hand prop';
+  photoSceneProps.set(scenePropId, prop);
+  selectedPhotoScenePropId = scenePropId;
+  updatePhotoScenePropEditor();
+  await transitionPhotoHandPose(targetCharacter.root, 'open', side, 180);
+  if (photoCharacter !== targetCharacter) return;
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+  else recordPhotoScenePropKeyframeAtCurrentTime();
+  setStatus(`Released prop from ${side} hand · select it below, adjust position, then add timeline keys`);
+});
 
 const timelineScrubber = document.querySelector('#timeline-scrubber');
 const keyframeMarkers = document.querySelector('#keyframe-markers');
@@ -868,8 +1419,68 @@ function downloadFile(blob, filename) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function saveProject() {
+async function photoPropToDataUrl(prop) {
+  const exporter = new GLTFExporter();
+  const binary = await exporter.parseAsync(prop, { binary: true });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not package a held prop.'));
+    reader.readAsDataURL(new Blob([binary], { type: 'model/gltf-binary' }));
+  });
+}
+async function serializePhotoHeldProps() {
+  const saved = [];
+  for (const [side, prop] of [...photoHeldProps.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    saved.push({ side, glbDataUrl: await photoPropToDataUrl(prop) });
+  }
+  return saved;
+}
+async function restorePhotoHeldProps(savedProps = []) {
+  clearPhotoHeldProps();
+  if (!Array.isArray(savedProps) || savedProps.length > 2) throw new Error('The saved hand-prop list is invalid.');
+  if (!savedProps.length) return 0;
+  if (!photoCharacter || photoCharacter.root.userData.photoCharacter?.kind !== 'human') {
+    throw new Error('Load the matching photo-built human character before restoring its held props.');
+  }
+  const restored = [];
+  for (const item of savedProps) {
+    if (!item || !['left', 'right'].includes(item.side) ||
+        typeof item.glbDataUrl !== 'string' ||
+        !item.glbDataUrl.startsWith('data:model/gltf-binary;base64,') ||
+        item.glbDataUrl.length > 28 * 1024 * 1024 ||
+        restored.some(prop => prop.side === item.side)) {
+      throw new Error('A saved hand prop is invalid or too large.');
+    }
+    const encoded = item.glbDataUrl.slice(item.glbDataUrl.indexOf(',') + 1);
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    const gltf = await photoHandPropLoader.parseAsync(bytes.buffer, '');
+    if (!gltf.scene || new THREE.Box3().setFromObject(gltf.scene).isEmpty()) {
+      throw new Error('A saved hand prop contains no visible geometry.');
+    }
+    restored.push({ side: item.side, object: gltf.scene });
+  }
+  for (const { side, object } of restored) {
+    const wrist = photoCharacter.root.getObjectByName(side === 'left' ? 'Left_Wrist' : 'Right_Wrist');
+    if (!wrist) throw new Error('The matching character wrist is missing.');
+    wrist.add(object);
+    object.userData.photoHandGripSide = side;
+    object.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+    photoHeldProps.set(side, object);
+  }
+  return restored.length;
+}
+async function saveProject() {
   const nodes = rigNodes();
+  let photoHandProps;
+  try {
+    photoHandProps = await serializePhotoHeldProps();
+  } catch (error) {
+    setStatus('Could not save held props: ' + error.message);
+    return;
+  }
   const project = {
     format: '3d-cartoon-studio-project',
     version: 1,
@@ -880,7 +1491,8 @@ function saveProject() {
       time: frame.time,
       interpolation: frame.interpolation || 'linear',
       pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z]),
-      root: frame.root || readRootTransform()
+      root: frame.root || readRootTransform(),
+      props: frame.props || {}
     })),
     timelineTime,
     camera: { position: camera.position.toArray(), target: controls.target.toArray() },
@@ -892,12 +1504,14 @@ function saveProject() {
     characterSource: document.querySelector('#model-source').textContent,
     scenario: activeScenario,
     scenarioCameraDirector: document.querySelector('#scenario-camera-director').checked,
-    scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles)
+    scenarioActorAssets: Object.fromEntries(scenarioActorAssetFiles),
+    photoHandProps,
+    photoSceneProps: await serializePhotoSceneProps()
   };
   downloadFile(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'cartoon-studio-project.json');
   setStatus('Project saved · ' + keyframes.length + ' keyframes');
 }
-function loadProject(project) {
+async function loadProject(project) {
   if (!project || project.format !== '3d-cartoon-studio-project' || project.version !== 1) {
     throw new Error('Unsupported or invalid project file');
   }
@@ -921,10 +1535,12 @@ function loadProject(project) {
     });
     const interpolation = ['linear', 'smooth', 'ease-in', 'ease-out', 'hold'].includes(frame.interpolation) ? frame.interpolation : 'linear';
     const root = frame.root && Array.isArray(frame.root.position) && frame.root.position.length === 3 && frame.root.position.every(Number.isFinite) && Number.isFinite(frame.root.yaw) ? { position: frame.root.position, yaw: frame.root.yaw } : readRootTransform();
-    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, root, interpolation };
+    const props = frame.props && typeof frame.props === 'object' ? frame.props : {};
+    return { time: THREE.MathUtils.clamp(frame.time, 0, timelineDuration), pose, root, props, interpolation };
   }).sort((a, b) => a.time - b.time);
   clearScenarioActors();
   keyframes = restored;
+  const restoredSceneProps = await restorePhotoSceneProps(project.photoSceneProps || []);
   timelineTime = THREE.MathUtils.clamp(Number(project.timelineTime) || 0, 0, timelineDuration);
   renderKeyframeMarkers();
   if (project.camera?.position?.length === 3 && project.camera?.target?.length === 3) {
@@ -967,6 +1583,12 @@ function loadProject(project) {
   isPlaying = false;
   document.querySelector('#play-toggle').textContent = '▶';
   applyPoseAt(timelineTime);
+  let restoredPhotoProps = 0;
+  if (Array.isArray(project.photoHandProps) && project.photoHandProps.length) {
+    restoredPhotoProps = await restorePhotoHeldProps(project.photoHandProps);
+  } else {
+    clearPhotoHeldProps();
+  }
   updateTimelineUI();
   if (activeScenario?.actors?.length > 1) {
     const missingRoleAssets = [...scenarioActorAssetRequirements].filter(([actor]) => !scenarioActorAssets.has(actor));
@@ -990,7 +1612,7 @@ function loadProject(project) {
     setStatus('Project opened · multi-character scene needs scenario regeneration');
     return;
   }
-  setStatus('Project opened · ' + keyframes.length + ' keyframes restored');
+  setStatus('Project opened · ' + keyframes.length + ' keyframes' + (restoredPhotoProps ? ' · ' + restoredPhotoProps + ' held prop(s) restored' : '') + (restoredSceneProps ? ' · ' + restoredSceneProps + ' scene prop(s) restored' : ''));
 }
 document.querySelector('#save-project').addEventListener('click', saveProject);
 document.querySelector('#open-project').addEventListener('click', () => document.querySelector('#project-file').click());
@@ -998,7 +1620,7 @@ document.querySelector('#project-file').addEventListener('change', async event =
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    loadProject(JSON.parse(await file.text()));
+    await loadProject(JSON.parse(await file.text()));
   } catch (error) {
     console.error(error);
     setStatus('Could not open project: ' + error.message);
@@ -1090,12 +1712,27 @@ function renderKeyframeMarkers() {
 function recordKeyframeAtCurrentTime() {
   const time = Math.round(timelineTime * 100) / 100;
   const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
-  const frame = { time, pose: capturePose(), root: readRootTransform(), interpolation: existing?.interpolation || 'linear' };
+  const frame = { time, pose: capturePose(), root: readRootTransform(), props: capturePhotoScenePropPose(), interpolation: existing?.interpolation || 'linear' };
   if (existing) Object.assign(existing, frame); else keyframes.push(frame);
   keyframes.sort((a, b) => a.time - b.time);
   renderKeyframeMarkers();
   updateTimelineUI();
   return frame;
+}
+function recordPhotoScenePropKeyframeAtCurrentTime() {
+  const time = Math.round(timelineTime * 100) / 100;
+  const existing = keyframes.find(frame => Math.abs(frame.time - time) < 0.025);
+  if (existing) existing.props = capturePhotoScenePropPose();
+  else keyframes.push({
+    time,
+    pose: capturePose(),
+    root: readRootTransform(),
+    props: capturePhotoScenePropPose(),
+    interpolation: 'linear'
+  });
+  keyframes.sort((left, right) => left.time - right.time);
+  renderKeyframeMarkers();
+  updateTimelineUI();
 }
 function addKeyframe() {
   checkpointHistory();
@@ -1124,6 +1761,7 @@ function applyPoseAt(time) {
     case 'hold': alpha = 0; break;
     default: break;
   }
+  applyPhotoScenePropPose(before, after, alpha);
   nodes.forEach(node => {
     const from = before.pose[node.uuid];
     const to = after.pose[node.uuid];
@@ -1147,7 +1785,7 @@ function applyPoseAt(time) {
     root.rotation.y = characterManager.baseYaw + start.yaw + yawDelta * alpha;
     syncRootControls();
   }
-  if (selectedJoint) showJoint(selectedJoint);
+  if (selectedJoint) showJoint(selectedJoint, false);
   scenarioActorInstances.forEach(instance => {
     const track = scenarioActorTracks.find(item => item.actor === instance.actor);
     const ownBeat = activeScenario?.beats.find(item =>
@@ -1353,6 +1991,11 @@ document.querySelector('#scenario-generate').addEventListener('click', () => {
     updateTimelineUI();
     summary.dataset.actorCount = String(parsed.actors.length);
     summary.dataset.actorTracks = String(scenarioActorTracks.length);
+    // Expose the actual visible top-level character roots so browser capture
+    // tests can catch stale clones that a parsed role count would miss.
+    summary.dataset.visibleActorRoots = String(scene.children.filter(child =>
+      child.visible && (child === characterManager.root || child.name.startsWith('Scenario_Actor_'))
+    ).length);
     const customRoleCount = scenarioActorInstances.filter(instance => scenarioActorAssets.has(instance.actor)).length;
     const importedClipCount = scenarioActorInstances.reduce((count, instance) => count + (instance.animationClips?.length || 0), 0);
     summary.textContent = parsed.beats.length + ' scene beats · ' + (parsed.actors.length ? parsed.actors.length + ' roles (' + parsed.actors.join(', ') + ') · ' : '') + frames.length + ' generated poses · ' + parsed.interactions.length + ' interaction cues · ' + (scenarioActorInstances.length ? 'independent character tracks active' : 'single character track') + ' · ' + customRoleCount + ' custom role model' + (customRoleCount === 1 ? '' : 's') + ' · ' + importedClipCount + ' imported animation clip' + (importedClipCount === 1 ? '' : 's') + ' · dialogue captions synchronized';
@@ -1538,6 +2181,7 @@ document.querySelector('#model-file').addEventListener('change', async event => 
   if (!selectedFiles.length) return;
   try {
     await characterManager.loadFiles(selectedFiles);
+    clearPhotoHeldProps();
     photoCharacter = null;
     photoCharacterFile = null;
     document.querySelector('#save-photo-character').disabled = true;

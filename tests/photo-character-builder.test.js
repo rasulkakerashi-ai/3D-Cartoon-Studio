@@ -26,11 +26,19 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.ok(human.root.getObjectByName('Shoe_Sole'));
     assert.ok(human.root.getObjectByName('Shoe_Lace'));
     assert.equal(human.root.getObjectByName('Photo_Face_Texture').geometry.type, 'SphereGeometry');
-    assert.equal(human.root.getObjectByName('Finger').name, 'Finger');
-    assert.equal(human.root.getObjectByName('Thumb').name, 'Thumb');
-    assert.equal(human.rig.length, 11);
+    assert.equal(human.root.getObjectByName('Left_Index_Finger_Segment').name, 'Left_Index_Finger_Segment');
+    assert.equal(human.root.getObjectByName('Left_Thumb_Finger_Segment').name, 'Left_Thumb_Finger_Segment');
+    assert.equal(human.rig.length, 35);
+    assert.ok(human.root.getObjectByName('Left_Wrist'));
+    assert.ok(human.root.getObjectByName('Right_Wrist'));
+    assert.ok(human.root.getObjectByName('Left_Index_Finger_Base'));
+    assert.ok(human.root.getObjectByName('Left_Index_Finger_Tip'));
+    assert.ok(human.root.getObjectByName('Right_Thumb_Finger_Base'));
+    assert.ok(human.root.getObjectByName('Left_Toe_Roll'));
+    assert.equal(human.root.getObjectByName('Left_Index_Finger_Base').parent.name, 'Left_Wrist');
     assert.equal(human.parts.bodyBaseScaleY, human.parts.body.scale.y);
-    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v4');
+    assert.equal(human.root.userData.photoCharacter.generation, 'photo-assisted-procedural-v5');
+    assert.equal(human.root.userData.photoCharacter.rigProfile, 'articulated-wrists-fingers-toes-v1');
     assert.deepEqual(human.root.userData.photoCharacter.sourceDimensions, [1024, 1536]);
     assert.deepEqual(human.root.userData.photoCharacter.faceCrop, { x: 100, y: 0, zoom: 2.4 });
 
@@ -39,7 +47,10 @@ test('human photo builds have human anatomy, no tail, and keep the editable rig'
     assert.ok(animal.root.getObjectByName('Muzzle'));
     assert.ok(animal.root.getObjectByName('Chest_Patch'));
     assert.ok(animal.root.getObjectByName('Paw_Toe'));
-    assert.equal(animal.rig.length, 11);
+    assert.equal(animal.rig.length, 19);
+    assert.ok(animal.root.getObjectByName('Left_Wrist'));
+    assert.ok(animal.root.getObjectByName('Right_Paw_Toe_3'));
+    assert.ok(animal.root.getObjectByName('Left_Paw_Toe_1'));
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;

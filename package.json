@@ -19,7 +19,10 @@
     "test:skeleton-mapping": "node --test tests/skeleton-mapping.test.js",
     "test:imported-gait": "node --test tests/imported-gait-retargeter.test.js",
     "test:locomotion": "node --test tests/locomotion.test.js",
-    "test:scenario": "node --test tests/scenario-director.test.js"
+    "test:scenario": "node --test tests/scenario-director.test.js",
+    "test:photo-hands": "node --test tests/photo-hand-poses.test.js",
+    "test:photo-hand-object-grip": "node --test tests/photo-hand-object-grip.test.js",
+    "test:viewport-rig-picking": "node --test tests/viewport-rig-picking.test.js"
   },
   "dependencies": {
     "three": "^0.182.0"

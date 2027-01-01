@@ -119,6 +119,11 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   const root = new THREE.Group();
   root.name = isHuman ? 'Photo_Human_Character' : 'Photo_Animal_Character';
   const rig = [];
+  const markPivot = pivot => {
+    pivot.userData.isEditablePivot = true;
+    rig.push(pivot);
+    return pivot;
+  };
   const colors = isHuman
     ? { skin: 0xc98e70, shirt: 0x242936, pants: 0x315b91, shoes: 0xe9e9e9, hair: 0x302a2a, accent: 0x493b3b }
     : { skin: 0xb9825e, shirt: 0xb9825e, pants: 0x9a6d4d, shoes: 0x503b38, hair: 0x503b38, accent: 0xd98b85 };
@@ -171,7 +176,7 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   head.name = 'Head_Rig';
   head.position.set(0, 1.75, 0);
   root.add(head);
-  rig.push(head);
+  markPivot(head);
   sphere(head, 'Head', isHuman ? colors.skin : 0xe9c9a7, [0, 0.16, 0], isHuman ? [0.39, 0.49, 0.34] : [0.49, 0.51, 0.43]);
 
   if (isHuman) {
@@ -243,50 +248,93 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
 
   const arms = [];
   const legs = [];
+  const sideName = sideSign => sideSign < 0 ? 'Left' : 'Right';
   for (const sideSign of [-1, 1]) {
+    const side = sideName(sideSign);
     const shoulder = new THREE.Group();
-    shoulder.name = sideSign < 0 ? 'Left_Shoulder' : 'Right_Shoulder';
+    shoulder.name = side + '_Shoulder';
     shoulder.position.set(sideSign * 0.4, 1.42, 0);
     root.add(shoulder);
-    rig.push(shoulder);
+    markPivot(shoulder);
     capsule(shoulder, 'UpperArm', colors.shirt, 0.27, 0.105, [0, -0.19, 0]);
     sphere(shoulder, 'Sleeve_Cuff', isHuman ? 0x566174 : colors.accent, [0, -0.345, 0], [0.108, 0.035, 0.108]);
+
     const elbow = new THREE.Group();
-    elbow.name = sideSign < 0 ? 'Left_Elbow' : 'Right_Elbow';
+    elbow.name = side + '_Elbow';
     elbow.position.set(0, -0.38, 0);
     shoulder.add(elbow);
-    rig.push(elbow);
+    markPivot(elbow);
     capsule(elbow, 'Forearm', colors.skin, 0.22, 0.09, [0, -0.15, 0]);
-    sphere(elbow, 'Hand', colors.skin, [0, -0.31, 0.025], [0.11, 0.12, 0.11]);
+
+    // Wrist is a true pivot: the palm and every digit inherit its rotation.
+    const wrist = new THREE.Group();
+    wrist.name = side + '_Wrist';
+    wrist.position.set(0, -0.31, 0.025);
+    elbow.add(wrist);
+    markPivot(wrist);
+    sphere(wrist, 'Hand_Palm', colors.skin, [0, 0, 0], [0.105, 0.105, 0.105]);
+
     if (isHuman) {
-      // Five individually modeled digits per hand, using low-poly capsules.
-      for (let finger = 0; finger < 4; finger += 1) {
-        const offset = (finger - 1.5) * 0.047;
-        const length = [0.105, 0.125, 0.115, 0.09][finger];
-        capsule(elbow, 'Finger', colors.skin, length, 0.022, [offset, -0.405 - length * 0.38, 0.035]);
-      }
-      const thumb = capsule(elbow, 'Thumb', colors.skin, 0.075, 0.027, [sideSign * 0.105, -0.345, 0.055]);
+      const fingerNames = ['Little', 'Ring', 'Middle', 'Index'];
+      const fingerLengths = [0.085, 0.105, 0.115, 0.10];
+      fingerNames.forEach((fingerName, index) => {
+        const offset = (index - 1.5) * 0.047;
+        const base = new THREE.Group();
+        base.name = side + '_' + fingerName + '_Finger_Base';
+        base.position.set(offset, -0.075, 0.035);
+        wrist.add(base);
+        markPivot(base);
+        const segment = capsule(base, side + '_' + fingerName + '_Finger_Segment', colors.skin, fingerLengths[index], 0.022, [0, -fingerLengths[index] * 0.42, 0]);
+        const tip = new THREE.Group();
+        tip.name = side + '_' + fingerName + '_Finger_Tip';
+        tip.position.set(0, -fingerLengths[index] * 0.84, 0);
+        base.add(tip);
+        markPivot(tip);
+        capsule(tip, side + '_' + fingerName + '_Finger_Tip_Segment', colors.skin, fingerLengths[index] * 0.45, 0.018, [0, -fingerLengths[index] * 0.23, 0]);
+      });
+      const thumb = new THREE.Group();
+      thumb.name = side + '_Thumb_Finger_Base';
+      thumb.position.set(sideSign * 0.095, -0.015, 0.035);
       thumb.rotation.z = sideSign * -0.72;
+      wrist.add(thumb);
+      markPivot(thumb);
+      capsule(thumb, side + '_Thumb_Finger_Segment', colors.skin, 0.075, 0.027, [0, -0.035, 0]);
+      const thumbTip = new THREE.Group();
+      thumbTip.name = side + '_Thumb_Finger_Tip';
+      thumbTip.position.set(0, -0.07, 0);
+      thumb.add(thumbTip);
+      markPivot(thumbTip);
+      capsule(thumbTip, side + '_Thumb_Finger_Tip_Segment', colors.skin, 0.04, 0.021, [0, -0.02, 0]);
+    } else {
+      // Animal paws use three independently poseable toes per hand/paw.
+      for (let toe = 0; toe < 3; toe += 1) {
+        const toePivot = new THREE.Group();
+        toePivot.name = side + '_Paw_Toe_' + (toe + 1);
+        toePivot.position.set((toe - 1) * 0.065, -0.035, 0.075);
+        wrist.add(toePivot);
+        markPivot(toePivot);
+        sphere(toePivot, 'Paw_Toe', colors.shoes, [0, 0, 0.025], [0.043, 0.045, 0.07]);
+      }
     }
-    arms.push({ shoulder, elbow });
+    arms.push({ shoulder, elbow, wrist });
 
     const hip = new THREE.Group();
-    hip.name = sideSign < 0 ? 'Left_Hip' : 'Right_Hip';
+    hip.name = side + '_Hip';
     hip.position.set(sideSign * 0.2, 0.66, 0);
     root.add(hip);
-    rig.push(hip);
+    markPivot(hip);
     capsule(hip, 'Thigh', isHuman ? colors.pants : colors.shirt, 0.25, 0.13, [0, -0.16, 0]);
     const knee = new THREE.Group();
-    knee.name = sideSign < 0 ? 'Left_Knee' : 'Right_Knee';
+    knee.name = side + '_Knee';
     knee.position.set(0, -0.34, 0);
     hip.add(knee);
-    rig.push(knee);
+    markPivot(knee);
     capsule(knee, 'Shin', isHuman ? colors.pants : colors.shirt, 0.22, 0.10, [0, -0.14, 0]);
     const ankle = new THREE.Group();
-    ankle.name = sideSign < 0 ? 'Left_Ankle' : 'Right_Ankle';
+    ankle.name = side + '_Ankle';
     ankle.position.set(0, -0.3, 0.015);
     knee.add(ankle);
-    rig.push(ankle);
+    markPivot(ankle);
     sphere(ankle, 'Shoe_Sole', 0x343943, [0, -0.078, 0.14], [0.145, 0.026, 0.225]);
     sphere(ankle, 'Foot', colors.shoes, [0, -0.015, 0.13], [0.14, 0.09, 0.22]);
     if (isHuman) {
@@ -294,14 +342,15 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
         const lace = capsule(ankle, 'Shoe_Lace', 0x777e89, 0.12, 0.009, [0, laceY, 0.285]);
         lace.rotation.z = Math.PI / 2;
       }
-    } else {
-      for (const toeX of [-0.065, 0, 0.065]) {
-        sphere(ankle, 'Paw_Toe', colors.shoes, [toeX, -0.01, 0.30], [0.045, 0.045, 0.065]);
-      }
+      const toeRoll = new THREE.Group();
+      toeRoll.name = side + '_Toe_Roll';
+      toeRoll.position.set(0, -0.015, 0.29);
+      ankle.add(toeRoll);
+      markPivot(toeRoll);
+      sphere(toeRoll, 'Toe_Cap', colors.shoes, [0, 0, 0.015], [0.105, 0.065, 0.09]);
     }
     legs.push({ hip, knee, ankle, upperLength: 0.34, lowerLength: 0.30 });
   }
-
   let tail = null;
   if (!isHuman) {
     tail = sphere(root, 'Tail', colors.shirt, [0, 0.88, -0.34], [0.13, 0.28, 0.13]);
@@ -319,7 +368,8 @@ export async function buildPhotoCharacter({ file, kind = 'human', style = 'toon'
   root.userData.photoCharacter = {
     kind, style, sourceName: file.name,
     sourceSize: [faceCanvas.width, faceCanvas.height],
-    generation: 'photo-assisted-procedural-v4',
+    generation: 'photo-assisted-procedural-v5',
+    rigProfile: 'articulated-wrists-fingers-toes-v1',
     sourceDimensions,
     faceCrop: normalizePhotoFraming(framing, bitmap.height / bitmap.width > 1.25),
     limitations: 'The face is photo-textured and the body is a stylized procedural estimate; this is not full single-image 3D reconstruction.'

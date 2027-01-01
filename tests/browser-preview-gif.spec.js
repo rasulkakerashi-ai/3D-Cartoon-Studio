@@ -68,3 +68,33 @@ test('records a real browser preview GIF of a human photo-generated character an
   execFileSync('ffmpeg', ['-y', '-framerate', '10', '-i', frames, '-i', palette, '-lavfi', 'paletteuse=dither=bayer:bayer_scale=3', '-loop', '0', gif]);
   expect(fs.statSync(gif).size).toBeGreaterThan(10000);
 });
+
+
+test('records a real browser GIF preview of a generated scenario animation', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.goto('/');
+  await expect(page.locator('#viewport canvas')).toBeVisible();
+  await page.locator('#play-toggle').click();
+  await page.locator('#scenario-script').fill(['0-3 | Milo | walk | enters the forest','3-7 | Milo | wave | Milo: Hello, Turtle!','7-10 | Milo | jump | Milo: Let us race!'].join(String.fromCharCode(10)));
+  await page.locator('#scenario-generate').click();
+  await expect(page.locator('#scenario-summary')).toContainText('3 scene beats');
+  await expect(page.locator('#status-message')).toContainText('Scenario converted to animation');
+  const outputDir = path.resolve('artifacts');
+  fs.mkdirSync(outputDir, { recursive: true });
+  for (let frame = 0; frame < 24; frame += 1) {
+    const time = (frame / 23) * 10;
+    await page.locator('#timeline-scrubber').evaluate((input, value) => {
+      input.value = String(value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, time);
+    await page.waitForTimeout(70);
+    fs.writeFileSync(path.join(outputDir, `scenario-frame-${String(frame).padStart(2, '0')}.png`), await page.screenshot({ type: 'png' }));
+  }
+  const frames = path.join(outputDir, 'scenario-frame-%02d.png');
+  const palette = path.join(outputDir, 'scenario-palette.png');
+  const gif = path.join(outputDir, 'scenario-animation-preview.gif');
+  execFileSync('ffmpeg', ['-y', '-framerate', '8', '-i', frames, '-vf', 'palettegen=stats_mode=diff', palette]);
+  execFileSync('ffmpeg', ['-y', '-framerate', '8', '-i', frames, '-i', palette, '-lavfi', 'paletteuse=dither=bayer:bayer_scale=3', '-loop', '0', gif]);
+  expect(fs.statSync(gif).size).toBeGreaterThan(10000);
+});

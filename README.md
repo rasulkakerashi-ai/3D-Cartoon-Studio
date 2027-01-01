@@ -11,6 +11,10 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Procedural demo character (Milo) with editable pivot hierarchy.
 - GLB / glTF character import, including companion texture and buffer files.
 - Photo-assisted local character builder for human and animal styles, with editable pivots, reusable character packages and GLB export.
+- Photo-built human characters include editable wrist, finger, thumb and toe pivots, plus smooth Relax / Open / Fist / Point / Grip hand-pose presets.
+- Click a visible part of a photo-built character in the 3D viewport to select its nearest editable rig pivot; the rig tree and joint rotation sliders stay synchronized. This direct picking currently targets photo-built characters, while imported skeleton bones remain selectable through the rig tree.
+- Selected joints can be rotated with a three-axis viewport gizmo or the X/Y/Z sliders. Joint controls support 5-degree snapping, local/world axes, joint-specific slider ranges, mirrored left/right joint poses, reset, undo/redo, and Auto Key recording. Imported bones remain selectable from the rig tree; direct mesh picking currently targets photo-built characters.
+- Released hand props remain as selectable scene objects. Click a released prop in the viewport or choose it in the inspector to select it. Use the viewport transform gizmo to move, rotate, or scale it directly, or enter exact position/yaw values in the inspector. W/E/R switch Move/Rotate/Scale; optional snapping uses 0.1-unit, 15-degree, and 0.1-scale increments, and the gizmo can use world or local axes. Timeline keyframes interpolate position, rotation, and scale, and JSON project files embed their GLB data and prop tracks.
 - Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
@@ -39,7 +43,7 @@ The local fallback uses the uploaded photo as a face texture and builds a styliz
 
 ## Photo character builder scope
 
-The local builder runs in the browser and uses a square crop of the photo as a face/reference texture. It generates a stylized body and editable pivot hierarchy. It does **not** infer a full 3D identity or hidden anatomy. Generated local characters can be saved as a compact `.3dcs-character.json` package and reopened with the pivot rig rebuilt locally. The package is Studio-specific, not a rigged GLB interchange file.
+The local builder runs in the browser and uses a square crop of the photo as a face/reference texture. It generates a stylized body and editable pivot hierarchy. It does **not** infer a full 3D identity or hidden anatomy. Generated local characters can be saved as a compact `.3dcs-character.json` package and reopened with the pivot rig rebuilt locally. The package is Studio-specific, not a rigged GLB interchange file. Human hand posing also exposes `calculatePhotoGripProfile(object, palmWidth)`, `applyPhotoHandGrip(root, object, side)`, and `transitionPhotoHandGrip(root, object, side, durationMs)`: these estimate finger curl and spread from a target object's world-space bounds, so small and large props receive different wraps. This is a geometric size estimate only; it does not yet solve hand placement, collision, or physical contact.
 
 ## Important project-file note
 
@@ -50,6 +54,10 @@ Photo-built GLB exports include the generated mesh parts, face texture, and rigi
 - Node.js 20 or newer.
 - A modern browser with WebGL support.
 - For video export: browser support for `MediaRecorder` and canvas `captureStream()`.
+
+## Windows test package
+
+The CI workflow creates a portable browser test ZIP named `3D-Cartoon-Studio-Windows-Test.zip`. Extract it and double-click `START-WINDOWS.bat`; it serves the prebuilt `dist` folder locally and opens the default browser. Python 3 is required, but Node.js and `npm install` are not needed for this prebuilt test package. Keep the terminal window open while testing. This is a browser preview package, not a native Windows installer, and it has not yet been validated on the user's Windows PC.
 
 ## Run locally
 
@@ -81,6 +89,10 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 - Start with **Low** or **Balanced** quality on integrated or older GPUs.
 - Large imported characters and high-resolution textures can use substantial memory.
 - Keep the viewport resolution modest when recording on lower-powered systems.
+
+## Photo character hand interaction
+
+Photo-built human characters expose wrist and finger pivots, five smooth hand poses, and a prop-grip workflow. Choose the left or right hand, create a test cube or ball, or import a lightweight binary `.glb` prop (up to 20 MB) and hold a clone of it. The prop is parented to that wrist so it follows arm movement; Release reparents it to the scene while preserving its world transform. The size-aware grip pose adjusts finger curl from the prop's measured bounds. This is a practical attachment workflow, not a physical grasp solver: there is no collision detection, contact simulation, finger wrapping around arbitrary meshes, or automatic object placement/constraint solving yet. Held props are embedded in JSON project saves as binary GLB data and restored to the same wrist when the matching photo-built human character is loaded. This keeps the project self-contained, including imported props, but increases project-file size. The reusable character package remains focused on the character and does not include held or released props. Scene props are embedded in editor project JSON and can increase file size.
 
 ## Roadmap
 

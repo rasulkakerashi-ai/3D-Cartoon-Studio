@@ -15,10 +15,14 @@ export function createStudioRuntime(viewport) {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   camera.position.set(4.4, 3.1, 6.8);
 
+  // Preserve the WebGL drawing buffer only for automated film capture. Keeping
+  // it disabled during normal editing avoids the permanent GPU readback cost.
+  const captureMode = new URLSearchParams(window.location.search).has('capture');
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: false,
-    powerPreference: 'low-power'
+    powerPreference: 'low-power',
+    preserveDrawingBuffer: captureMode
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
@@ -41,10 +45,20 @@ export function createStudioRuntime(viewport) {
   keyLight.name = 'Studio_Key_Light';
   keyLight.position.set(-4, 7, 5);
   keyLight.castShadow = true;
+  // Keep the shadow frustum centered on the character instead of the floor.
+  // A modest map and soft PCF filtering balance clean contact shadows with
+  // older integrated GPUs and entry-level graphics cards.
+  keyLight.target.position.set(0, 1.05, 0);
+  scene.add(keyLight.target);
   keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.bias = -0.00012;
+  keyLight.shadow.normalBias = 0.025;
+  keyLight.shadow.radius = 3;
   Object.assign(keyLight.shadow.camera, {
-    left: -5, right: 5, top: 6, bottom: -4
+    near: 0.5, far: 24,
+    left: -4.5, right: 4.5, top: 5.2, bottom: -3.8
   });
+  keyLight.shadow.camera.updateProjectionMatrix();
   scene.add(keyLight);
 
   const rimLight = new THREE.DirectionalLight(0x8e9dff, 2.2);
