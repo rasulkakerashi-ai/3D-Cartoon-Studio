@@ -998,15 +998,20 @@ document.querySelector('#photo-scene-prop-select').addEventListener('change', ev
   }
   syncPhotoScenePropControls();
 });
-document.querySelector('#scene-prop-move').addEventListener('click', () => {
-  propTransformControls.setMode('translate');
-  document.querySelector('#scene-prop-move').classList.add('active');
-  document.querySelector('#scene-prop-rotate').classList.remove('active');
-});
-document.querySelector('#scene-prop-rotate').addEventListener('click', () => {
-  propTransformControls.setMode('rotate');
-  document.querySelector('#scene-prop-rotate').classList.add('active');
-  document.querySelector('#scene-prop-move').classList.remove('active');
+const scenePropModeButtons = {
+  translate: document.querySelector('#scene-prop-move'),
+  rotate: document.querySelector('#scene-prop-rotate'),
+  scale: document.querySelector('#scene-prop-scale')
+};
+Object.entries(scenePropModeButtons).forEach(([mode, button]) => {
+  button.addEventListener('click', () => {
+    propTransformControls.setMode(mode);
+    Object.entries(scenePropModeButtons).forEach(([candidate, control]) => {
+      const active = candidate === mode;
+      control.classList.toggle('active', active);
+      control.setAttribute('aria-pressed', String(active));
+    });
+  });
 });
 function updateSelectedPhotoScenePropFromControls() {
   const object = photoSceneProps.get(selectedPhotoScenePropId);
