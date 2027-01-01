@@ -308,3 +308,26 @@ test('jump overlay is neutral for incomplete rigs and safely exits on landing', 
   assert.equal(retargeter.applyJump({ kneeFold: 0.8 }).applied, 0);
   assert.equal(retargeter.applyJump({ finished: true, kneeFold: 0.8 }).jumping, false);
 });
+
+test('stance foot stays planted during combined root translation and rotation', () => {
+  const root = makeHumanoid();
+  const mapping = analyzeHumanoidSkeleton(root);
+  const retargeter = createImportedGaitRetargeter(mapping, root);
+  const foot = mapping.bones.leftFoot;
+
+  retargeter.apply(Math.PI * 0.5, true);
+  root.updateMatrixWorld(true);
+  const planted = foot.getWorldPosition(new THREE.Vector3());
+
+  root.position.set(0.18, 0.03, -0.11);
+  root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 5);
+  retargeter.beginFrame();
+  retargeter.apply(Math.PI * 0.82, true);
+  root.updateMatrixWorld(true);
+
+  const afterTransform = foot.getWorldPosition(new THREE.Vector3());
+  assert.ok(
+    planted.distanceTo(afterTransform) < 1e-4,
+    `planted foot drifted after root transform: ${planted.distanceTo(afterTransform)}`
+  );
+});
