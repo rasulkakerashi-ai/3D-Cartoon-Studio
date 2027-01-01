@@ -981,7 +981,7 @@ function jointRotationLimit(node, axis) {
   if (name.includes('knee') || name.includes('elbow')) return axis === 'x' ? [-10, 125] : [-45, 45];
   return [-90, 90];
 }
-function showJoint(node) {
+function showJoint(node, attachTransform = true) {
   selectedJoint = node;
   document.querySelector('#joint-name').textContent = node.name || 'Unnamed joint';
   ['x', 'y', 'z'].forEach(axis => {
@@ -995,10 +995,12 @@ function showJoint(node) {
   document.querySelectorAll('[data-joint]').forEach(button => button.classList.toggle('selected', button.dataset.joint === node.uuid));
   const treeItem = document.querySelector('[data-joint="' + node.uuid + '"]');
   treeItem?.scrollIntoView?.({ block: 'nearest' });
-  propTransformControls.setMode('rotate');
-  propTransformControls.attach(node);
-  propTransformHelper.visible = true;
-  syncJointTransformOptions();
+  if (attachTransform) {
+    propTransformControls.setMode('rotate');
+    propTransformControls.attach(node);
+    propTransformHelper.visible = true;
+    syncJointTransformOptions();
+  }
 }
 function refreshRigTree() {
   const tree = document.querySelector('#rig-tree');
@@ -1771,7 +1773,7 @@ function applyPoseAt(time) {
     root.rotation.y = characterManager.baseYaw + start.yaw + yawDelta * alpha;
     syncRootControls();
   }
-  if (selectedJoint) showJoint(selectedJoint);
+  if (selectedJoint) showJoint(selectedJoint, false);
   scenarioActorInstances.forEach(instance => {
     const track = scenarioActorTracks.find(item => item.actor === instance.actor);
     const ownBeat = activeScenario?.beats.find(item =>
