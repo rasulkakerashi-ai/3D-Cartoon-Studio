@@ -13,6 +13,7 @@ import { solveUpperBodyPose } from './animation/upperBodyGait.js';
 import { solveFullBodyWalkPose } from './animation/fullBodyGait.js';
 import { transitionPhotoHandPose } from './animation/photoHandPoses.js';
 import { transitionPhotoHandGrip } from './animation/photoHandPoses.js';
+import { pickEditablePivot } from './characters/viewportRigPicking.js';
 import { attachPhotoHandObject, releasePhotoHandObject } from './animation/photoHandObjectGrip.js';
 import { solveHeadExpression } from './animation/headExpression.js';
 import { parseScenario, compileScenario, compileScenarioTracks } from './animation/scenarioDirector.js';
@@ -442,14 +443,30 @@ renderer.domElement.addEventListener('pointerup', event => {
   );
   scenePropRaycaster.setFromCamera(scenePropPointer, camera);
   const hits = scenePropRaycaster.intersectObjects([...photoSceneProps.values()], true);
-  if (!hits.length) return;
-  let hit = hits[0].object;
-  while (hit && ![...photoSceneProps.values()].includes(hit)) hit = hit.parent;
-  if (!hit) return;
-  const entry = [...photoSceneProps.entries()].find(([, object]) => object === hit);
-  if (!entry) return;
-  selectedPhotoScenePropId = entry[0];
-  updatePhotoScenePropEditor();
+  if (hits.length) {
+    let hit = hits[0].object;
+    while (hit && ![...photoSceneProps.values()].includes(hit)) hit = hit.parent;
+    if (hit) {
+      const entry = [...photoSceneProps.entries()].find(([, object]) => object === hit);
+      if (entry) {
+        selectedPhotoScenePropId = entry[0];
+        updatePhotoScenePropEditor();
+        return;
+      }
+    }
+  }
+
+  // Photo-built characters expose rigid editable pivots. Resolve the visible
+  // mesh hit to its nearest pivot so users can select body parts in the viewport.
+  if (photoCharacter?.root) {
+    const joint = pickEditablePivot(photoCharacter.root, scenePropRaycaster);
+    if (joint) {
+      showJoint(joint);
+      const treeItem = document.querySelector('[data-joint="' + joint.uuid + '"]');
+      treeItem?.scrollIntoView?.({ block: 'nearest' });
+      setStatus('Selected ' + (joint.name || 'character joint') + ' from viewport');
+    }
+  }
 });
 function syncPhotoScenePropControls() {
   const object = photoSceneProps.get(selectedPhotoScenePropId);
