@@ -188,3 +188,9 @@
 
 .photo-scene-prop-options { grid-template-columns: 1fr 1fr; }
 .photo-scene-prop-tools button:focus-visible { outline: 2px solid #83b8e9; outline-offset: 2px; }
+
+.joint-transform-tools{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0 9px}
+.joint-transform-tools button{min-width:0;padding:6px 5px;border:1px solid #41475d;border-radius:5px;background:#252b3c;color:#cbd2e2;font:8px 'DM Sans';cursor:pointer}
+.joint-transform-tools button:hover,.joint-transform-tools button.active{border-color:#9c85e8;background:#332e4c;color:#f0eaff}
+.joint-transform-tools #mirror-joint{grid-column:1/-1}
+.joint-transform-tools button:focus-visible{outline:2px solid #a995f3;outline-offset:2px}
