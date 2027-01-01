@@ -23,6 +23,42 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   await page.locator('[data-hold-prop="ball"]').click();
   await expect(page.locator('#status-message')).toContainText('Held ball in left hand');
   await page.locator('#release-held-prop').click();
+
+  const json = Buffer.from(JSON.stringify({
+    asset: { version: '2.0', generator: '3D Cartoon Studio browser test' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ byteLength: 36 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36, target: 34962 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-0.5, 0, 0], max: [0.5, 1, 0] }]
+  }));
+  const jsonPadding = (4 - json.length % 4) % 4;
+  const binary = Buffer.alloc(36);
+  const coords = [-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0];
+  coords.forEach((value, index) => binary.writeFloatLE(value, index * 4));
+  const jsonChunk = Buffer.concat([json, Buffer.alloc(jsonPadding, 0x20)]);
+  const binaryPadding = (4 - binary.length % 4) % 4;
+  const binaryChunk = Buffer.concat([binary, Buffer.alloc(binaryPadding)]);
+  const totalLength = 12 + 8 + jsonChunk.length + 8 + binaryChunk.length;
+  const glb = Buffer.alloc(totalLength);
+  glb.writeUInt32LE(0x46546c67, 0);
+  glb.writeUInt32LE(2, 4);
+  glb.writeUInt32LE(totalLength, 8);
+  glb.writeUInt32LE(jsonChunk.length, 12);
+  glb.writeUInt32LE(0x4e4f534a, 16);
+  jsonChunk.copy(glb, 20);
+  const binHeader = 20 + jsonChunk.length;
+  glb.writeUInt32LE(binaryChunk.length, binHeader);
+  glb.writeUInt32LE(0x004e4942, binHeader + 4);
+  binaryChunk.copy(glb, binHeader + 8);
+  await page.locator('#photo-hand-prop-file').setInputFiles({ name: 'tiny-prop.glb', mimeType: 'model/gltf-binary', buffer: glb });
+  await expect(page.locator('#status-message')).toContainText('Custom prop loaded');
+  await page.locator('[data-hold-prop="custom"]').click();
+  await expect(page.locator('#status-message')).toContainText('Held custom in left hand');
+  await page.locator('#release-held-prop').click();
+
   await page.locator('#play-toggle').click();
   await page.locator('[data-action="walk"]').click();
   await page.waitForTimeout(1200);
