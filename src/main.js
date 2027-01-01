@@ -467,6 +467,8 @@ photoAiGenerateButton.addEventListener('click', async () => {
     photoCharacterFile = null;
     document.querySelector('#save-photo-character').disabled = true;
     document.querySelector('#export-photo-character').disabled = true;
+    document.querySelector('#photo-hand-pose-toolbar').hidden = true;
+    document.querySelector('#photo-hand-object-controls').hidden = true;
     document.querySelector('.inspector-title small').textContent = rigged
       ? 'AI 3D character · auto-rigged ' + rigType
       : 'AI 3D character · unrigged mesh';
@@ -551,6 +553,7 @@ function applyPhotoCharacter(next, file) {
   // Replace the previous character only after the new photo model is valid.
   if (characterManager.isImported) characterManager.clearImported();
   characterRoot.visible = true;
+  clearPhotoHeldProps();
   characterRoot.traverse(node => {
     if (!node.isMesh) return;
     node.geometry?.dispose();
@@ -560,13 +563,13 @@ function applyPhotoCharacter(next, file) {
       item.dispose();
     });
   });
-  clearPhotoHeldProps();
   characterRoot.clear();
   characterRoot.add(next.root);
   Object.keys(animatedParts).forEach(key => delete animatedParts[key]);
   Object.assign(animatedParts, next.parts);
   photoCharacter = next;
   document.querySelector('#photo-hand-pose-toolbar').hidden = next.root.userData.photoCharacter?.kind !== 'human';
+  document.querySelector('#photo-hand-object-controls').hidden = next.root.userData.photoCharacter?.kind !== 'human';
   setExpression(currentExpression);
   characterRoot.position.set(0, 0, 0);
   characterRoot.rotation.set(0, 0, 0);
