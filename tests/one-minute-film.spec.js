@@ -68,6 +68,8 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   for (const scene of scenes) {
     await page.goto('/?capture=1');
     await expect(page.locator('#viewport canvas')).toBeVisible();
+    const timelineScrubber = page.getByRole('slider', { name: 'Animation timeline' });
+    await expect(timelineScrubber).toBeVisible();
     const cameraDirector = page.locator('#scenario-camera-director');
     if (await cameraDirector.isChecked()) await cameraDirector.uncheck();
     await page.locator('#environment-preset').selectOption('forest');
@@ -90,7 +92,7 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
     }
     for (let localFrame = 0; localFrame < 120; localFrame += 1) {
       const time = localFrame / 12;
-      await page.locator('#timeline-scrubber').evaluate((input, value) => {
+      await timelineScrubber.evaluate((input, value) => {
         input.value = String(value);
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }, time);
