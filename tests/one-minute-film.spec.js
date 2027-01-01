@@ -124,7 +124,7 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   const video = path.join(outputDir, 'milo-one-minute-adventure.mp4');
   execFileSync('ffmpeg', [
     '-y', '-framerate', '8', '-i', frames,
-    '-vf', 'scale=1280:720:flags=lanczos', '-r', '12',
+    '-vf', 'scale=1280:720:force_original_aspect_ratio=increase:flags=lanczos,crop=1280:720', '-r', '12',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
     video
@@ -132,9 +132,19 @@ test('renders a one-minute six-scene Milo adventure from scenario director', asy
   const stats = fs.statSync(video);
   expect(stats.size).toBeGreaterThan(100000);
   const probe = execFileSync('ffprobe', [
-    '-v', 'error', '-show_entries', 'format=duration',
-    '-of', 'default=noprint_wrappers=1:nokey=1', video
+    '-v', 'error',
+    '-show_entries', 'format=duration:stream=codec_name,width,height,r_frame_rate,nb_frames',
+    '-select_streams', 'v:0',
+    '-of', 'json', video
   ], { encoding: 'utf8' });
-  expect(Number(probe.trim())).toBeGreaterThanOrEqual(59.5);
-  expect(Number(probe.trim())).toBeLessThanOrEqual(60.5);
+  const metadata = JSON.parse(probe);
+  const stream = metadata.streams?.[0];
+  const duration = Number(metadata.format?.duration);
+  expect(duration).toBeGreaterThanOrEqual(59.5);
+  expect(duration).toBeLessThanOrEqual(60.5);
+  expect(stream?.codec_name).toBe('h264');
+  expect(stream?.width).toBe(1280);
+  expect(stream?.height).toBe(720);
+  expect(stream?.r_frame_rate).toBe('12/1');
+  expect(Number(stream?.nb_frames)).toBeGreaterThanOrEqual(718);
 });
