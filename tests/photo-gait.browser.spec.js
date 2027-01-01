@@ -14,6 +14,15 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   await page.locator('[data-hand-pose="fist"]').click();
   await expect(page.locator('[data-hand-pose="fist"]')).toHaveClass(/active/);
   await expect(page.locator('#joint-name')).toHaveText('Right_Index_Finger_Base');
+  await expect(page.locator('#photo-hand-object-controls')).toBeVisible();
+  await page.locator('[data-hold-prop="cube"]').click();
+  await expect(page.locator('#status-message')).toContainText('Held cube in right hand');
+  await page.locator('#release-held-prop').click();
+  await expect(page.locator('#status-message')).toContainText('Released prop from right hand');
+  await page.locator('#photo-hand-side').selectOption('left');
+  await page.locator('[data-hold-prop="ball"]').click();
+  await expect(page.locator('#status-message')).toContainText('Held ball in left hand');
+  await page.locator('#release-held-prop').click();
   await page.locator('#play-toggle').click();
   await page.locator('[data-action="walk"]').click();
   await page.waitForTimeout(1200);
