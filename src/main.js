@@ -44,9 +44,13 @@ propTransformControls.addEventListener('dragging-changed', event => {
     document.querySelector('#play-toggle').textContent = '▶';
   }
 });
-propTransformControls.addEventListener('objectChange', syncPhotoScenePropControls);
+propTransformControls.addEventListener('objectChange', () => {
+  syncPhotoScenePropControls();
+  if (selectedJoint && propTransformControls.object === selectedJoint) showJoint(selectedJoint);
+});
 propTransformControls.addEventListener('mouseUp', () => {
   syncPhotoScenePropControls();
+  if (selectedJoint && propTransformControls.object === selectedJoint) showJoint(selectedJoint);
   if (autoKeyEnabled) recordKeyframeAtCurrentTime();
 });
 const characterRoot = new THREE.Group();
@@ -227,7 +231,12 @@ document.addEventListener('keydown', event => {
   const target = event.target;
   const typing = target instanceof HTMLElement && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName));
   if (typing) return;
-  if (!event.ctrlKey && !event.metaKey && !event.altKey && photoSceneProps.has(selectedPhotoScenePropId)) {
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && selectedJoint && propTransformControls.object === selectedJoint && event.key.toLowerCase() === 'e') {
+    event.preventDefault();
+    propTransformControls.setMode('rotate');
+    return;
+  }
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && photoSceneProps.has(selectedPhotoScenePropId) && propTransformControls.object !== selectedJoint) {
     const mode = ({ w: 'translate', e: 'rotate', r: 'scale' })[event.key.toLowerCase()];
     if (mode) {
       event.preventDefault();
@@ -959,15 +968,31 @@ function rigNodes() {
   });
   return nodes;
 }
+function jointRotationLimit(node, axis) {
+  const name = (node?.name || '').toLowerCase();
+  if (name.includes('finger') || name.includes('thumb')) return axis === 'x' ? [-15, 110] : [-75, 75];
+  if (name.includes('toe') || name.includes('ankle')) return axis === 'x' ? [-55, 55] : [-45, 45];
+  if (name.includes('knee') || name.includes('elbow')) return axis === 'x' ? [-10, 125] : [-45, 45];
+  return [-90, 90];
+}
 function showJoint(node) {
   selectedJoint = node;
   document.querySelector('#joint-name').textContent = node.name || 'Unnamed joint';
   ['x', 'y', 'z'].forEach(axis => {
+    const [min, max] = jointRotationLimit(node, axis);
+    jointControls[axis].min = String(min);
+    jointControls[axis].max = String(max);
     const degrees = THREE.MathUtils.radToDeg(node.rotation[axis]);
-    jointControls[axis].value = String(Math.round(degrees));
+    jointControls[axis].value = String(Math.round(THREE.MathUtils.clamp(degrees, min, max)));
     jointOutputs[axis].textContent = `${Math.round(degrees)}°`;
   });
   document.querySelectorAll('[data-joint]').forEach(button => button.classList.toggle('selected', button.dataset.joint === node.uuid));
+  const treeItem = document.querySelector('[data-joint="' + node.uuid + '"]');
+  treeItem?.scrollIntoView?.({ block: 'nearest' });
+  propTransformControls.setMode('rotate');
+  propTransformControls.attach(node);
+  propTransformHelper.visible = true;
+  syncJointTransformOptions();
 }
 function refreshRigTree() {
   const tree = document.querySelector('#rig-tree');
@@ -1009,6 +1034,26 @@ function resetSelectedJoint() {
   if (base) selectedJoint.rotation.copy(base);
   else selectedJoint.rotation.set(0, 0, 0);
   showJoint(selectedJoint);
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+}
+function mirrorSelectedJointPose() {
+  if (!selectedJoint) return;
+  const name = selectedJoint.name || '';
+  const oppositeName = name.includes('Left_') ? name.replace('Left_', 'Right_') : name.includes('Right_') ? name.replace('Right_', 'Left_') : null;
+  if (!oppositeName) {
+    setStatus('This joint has no named opposite-side partner');
+    return;
+  }
+  const counterpart = rigNodes().find(node => node.name === oppositeName);
+  if (!counterpart) {
+    setStatus('Opposite joint not found: ' + oppositeName);
+    return;
+  }
+  checkpointHistory();
+  counterpart.rotation.set(-selectedJoint.rotation.x, -selectedJoint.rotation.y, selectedJoint.rotation.z, counterpart.rotation.order);
+  showJoint(counterpart);
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+  setStatus('Mirrored pose to ' + oppositeName);
 }
 Object.entries(jointControls).forEach(([axis, input]) => {
   input.addEventListener('input', () => {
@@ -1016,12 +1061,39 @@ Object.entries(jointControls).forEach(([axis, input]) => {
     isPlaying = false;
     document.querySelector('#play-toggle').textContent = '▶';
     checkpointHistory();
-    selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(Number(input.value));
-    jointOutputs[axis].textContent = `${input.value}°`;
+    const [min, max] = jointRotationLimit(selectedJoint, axis);
+    const degrees = THREE.MathUtils.clamp(Number(input.value), min, max);
+    selectedJoint.rotation[axis] = THREE.MathUtils.degToRad(degrees);
+    input.value = String(Math.round(degrees));
+    jointOutputs[axis].textContent = `${Math.round(degrees)}°`;
     if (autoKeyEnabled) recordKeyframeAtCurrentTime();
   });
 });
 document.querySelector('#reset-joint').addEventListener('click', resetSelectedJoint);
+document.querySelector('#mirror-joint').addEventListener('click', mirrorSelectedJointPose);
+let jointSnapEnabled = false;
+let jointLocalSpace = true;
+function syncJointTransformOptions() {
+  propTransformControls.setMode('rotate');
+  propTransformControls.setRotationSnap(jointSnapEnabled ? THREE.MathUtils.degToRad(5) : null);
+  propTransformControls.setSpace(jointLocalSpace ? 'local' : 'world');
+  const snap = document.querySelector('#joint-snap');
+  const space = document.querySelector('#joint-space');
+  snap.classList.toggle('active', jointSnapEnabled);
+  snap.textContent = jointSnapEnabled ? '5° snap on' : '5° snap off';
+  snap.setAttribute('aria-pressed', String(jointSnapEnabled));
+  space.textContent = jointLocalSpace ? 'Local axes' : 'World axes';
+  space.setAttribute('aria-pressed', String(jointLocalSpace));
+}
+document.querySelector('#joint-snap').addEventListener('click', () => {
+  jointSnapEnabled = !jointSnapEnabled;
+  syncJointTransformOptions();
+});
+document.querySelector('#joint-space').addEventListener('click', () => {
+  jointLocalSpace = !jointLocalSpace;
+  syncJointTransformOptions();
+});
+syncJointTransformOptions();
 
 document.querySelectorAll('[data-hand-pose]').forEach(button => {
   button.addEventListener('click', async () => {
