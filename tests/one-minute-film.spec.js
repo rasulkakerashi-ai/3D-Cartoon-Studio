@@ -1,0 +1,104 @@
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+test('renders a one-minute six-scene Milo adventure from scenario director', async ({ page }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.goto('/');
+  await expect(page.locator('#viewport canvas')).toBeVisible();
+  await page.locator('#play-toggle').click();
+
+  const scenes = [
+    {
+      title: 'A beautiful morning',
+      script: [
+        '0-3 | Milo | walk | enters a sunny forest clearing',
+        '3-6 | Milo | look | notices the flowers and trees',
+        '6-10 | Milo | talk | Milo: What a beautiful morning!'
+      ]
+    },
+    {
+      title: 'A strange sound',
+      script: [
+        '0-2 | Milo | turn | hears a sound behind the trees',
+        '2-5 | Milo | walk | carefully approaches the sound',
+        '5-8 | Milo | look | searches between the trees',
+        '8-10 | Milo | talk | Milo: Hello? Is somebody there?'
+      ]
+    },
+    {
+      title: 'The little discovery',
+      script: [
+        '0-3 | Milo | look | discovers a tiny trail on the ground',
+        '3-6 | Milo | sit | kneels down to inspect it',
+        '6-10 | Milo | talk | Milo: Someone may need my help!'
+      ]
+    },
+    {
+      title: 'Hurry to help',
+      script: [
+        '0-4 | Milo | run | runs along the forest path',
+        '4-7 | Milo | jump | jumps over a fallen branch',
+        '7-10 | Milo | talk | Milo: I am coming! Hold on!'
+      ]
+    },
+    {
+      title: 'A happy moment',
+      script: [
+        '0-3 | Milo | walk | reaches a quiet sunny spot',
+        '3-6 | Milo | wave | Milo: There you are, little friend!',
+        '6-10 | Milo | dance | celebrates with a joyful dance'
+      ]
+    },
+    {
+      title: 'The adventure continues',
+      script: [
+        '0-3 | Milo | look | looks toward the bright forest path',
+        '3-6 | Milo | jump | jumps with excitement',
+        '6-10 | Milo | wave | Milo: Every day can be an adventure!'
+      ]
+    }
+  ];
+
+  const outputDir = path.resolve('artifacts');
+  fs.mkdirSync(outputDir, { recursive: true });
+  let frameIndex = 0;
+
+  for (const [sceneIndex, scene] of scenes.entries()) {
+    await page.locator('#scenario-script').fill(scene.script.join(String.fromCharCode(10)));
+    await page.locator('#scenario-generate').click();
+    await expect(page.locator('#scenario-summary')).toContainText('3 scene beats');
+    await expect(page.locator('#status-message')).toContainText('Scenario converted to animation');
+    for (let localFrame = 0; localFrame < 80; localFrame += 1) {
+      const time = localFrame / 8;
+      await page.locator('#timeline-scrubber').evaluate((input, value) => {
+        input.value = String(value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }, time);
+      await page.waitForTimeout(12);
+      const shot = await page.locator('#viewport').screenshot({ type: 'png' });
+      fs.writeFileSync(path.join(outputDir, `one-minute-frame-${String(frameIndex).padStart(4, '0')}.png`), shot);
+      frameIndex += 1;
+    }
+  }
+
+  expect(frameIndex).toBe(480);
+  const frames = path.join(outputDir, 'one-minute-frame-%04d.png');
+  const video = path.join(outputDir, 'milo-one-minute-adventure.mp4');
+  execFileSync('ffmpeg', [
+    '-y', '-framerate', '8', '-i', frames,
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22',
+    '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    video
+  ]);
+  const stats = fs.statSync(video);
+  expect(stats.size).toBeGreaterThan(100000);
+  const probe = execFileSync('ffprobe', [
+    '-v', 'error', '-show_entries', 'format=duration',
+    '-of', 'default=noprint_wrappers=1:nokey=1', video
+  ], { encoding: 'utf8' });
+  expect(Number(probe.trim())).toBeGreaterThanOrEqual(59.5);
+  expect(Number(probe.trim())).toBeLessThanOrEqual(60.5);
+});
