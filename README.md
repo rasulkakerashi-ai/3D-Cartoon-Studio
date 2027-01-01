@@ -13,6 +13,7 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - Photo-assisted local character builder for human and animal styles, with editable pivots, reusable character packages and GLB export.
 - Photo-built human characters include editable wrist, finger, thumb and toe pivots, plus smooth Relax / Open / Fist / Point / Grip hand-pose presets.
 - Click a visible part of a photo-built character in the 3D viewport to select its nearest editable rig pivot; the rig tree and joint rotation sliders stay synchronized. This direct picking currently targets photo-built characters, while imported skeleton bones remain selectable through the rig tree.
+- Selected joints can be rotated with a three-axis viewport gizmo or the X/Y/Z sliders. Joint controls support 5-degree snapping, local/world axes, joint-specific slider ranges, mirrored left/right joint poses, reset, undo/redo, and Auto Key recording. Imported bones remain selectable from the rig tree; direct mesh picking currently targets photo-built characters.
 - Released hand props remain as selectable scene objects. Click a released prop in the viewport or choose it in the inspector to select it. Use the viewport transform gizmo to move, rotate, or scale it directly, or enter exact position/yaw values in the inspector. W/E/R switch Move/Rotate/Scale; optional snapping uses 0.1-unit, 15-degree, and 0.1-scale increments, and the gizmo can use world or local axes. Timeline keyframes interpolate position, rotation, and scale, and JSON project files embed their GLB data and prop tracks.
 - Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
@@ -53,6 +54,10 @@ Photo-built GLB exports include the generated mesh parts, face texture, and rigi
 - Node.js 20 or newer.
 - A modern browser with WebGL support.
 - For video export: browser support for `MediaRecorder` and canvas `captureStream()`.
+
+## Windows test package
+
+The CI workflow creates a portable browser test ZIP named `3D-Cartoon-Studio-Windows-Test.zip`. Extract it and double-click `START-WINDOWS.bat`; it serves the prebuilt `dist` folder locally and opens the default browser. Python 3 is required, but Node.js and `npm install` are not needed for this prebuilt test package. Keep the terminal window open while testing. This is a browser preview package, not a native Windows installer, and it has not yet been validated on the user's Windows PC.
 
 ## Run locally
 
