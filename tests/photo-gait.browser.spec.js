@@ -19,6 +19,16 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   await expect(page.locator('#status-message')).toContainText('Held cube in right hand');
   await page.locator('#release-held-prop').click();
   await expect(page.locator('#status-message')).toContainText('Released prop from right hand');
+  await expect(page.locator('#photo-scene-prop-editor')).toBeVisible();
+  await page.locator('#scene-prop-x').fill('0.25');
+  await page.locator('#scene-prop-x').dispatchEvent('change');
+  await page.locator('#add-keyframe').click();
+  await page.locator('#timeline-scrubber').evaluate(el => { el.value = '2'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#scene-prop-x').fill('1.25');
+  await page.locator('#scene-prop-x').dispatchEvent('change');
+  await page.locator('#add-keyframe').click();
+  await page.locator('#timeline-scrubber').evaluate(el => { el.value = '1'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('#scene-prop-x')).toHaveValue('0.75');
   await page.locator('#photo-hand-side').selectOption('left');
   await page.locator('[data-hold-prop="ball"]').click();
   await expect(page.locator('#status-message')).toContainText('Held ball in left hand');
@@ -68,6 +78,8 @@ test('photo-built human can walk without runtime errors or body-scale distortion
   expect(savedProject.photoHandProps).toHaveLength(1);
   expect(savedProject.photoHandProps[0].side).toBe('left');
   expect(savedProject.photoHandProps[0].glbDataUrl.startsWith('data:model/gltf-binary;base64,')).toBe(true);
+  expect(savedProject.photoSceneProps).toHaveLength(2);
+  expect(savedProject.keyframes.some(frame => frame.props && Object.keys(frame.props).length > 0)).toBe(true);
 
   await page.locator('#release-held-prop').click();
   await page.locator('#project-file').setInputFiles({
@@ -76,6 +88,8 @@ test('photo-built human can walk without runtime errors or body-scale distortion
     buffer: projectBuffer
   });
   await expect(page.locator('#status-message')).toContainText('1 held prop(s) restored');
+  await expect(page.locator('#status-message')).toContainText('2 scene prop(s) restored');
+  await expect(page.locator('#photo-scene-prop-editor')).toBeVisible();
   await page.locator('#release-held-prop').click();
 
   await page.locator('#play-toggle').click();
