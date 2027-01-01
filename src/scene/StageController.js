@@ -93,6 +93,7 @@ export function createStageController({
   const inputs = {
     key: document.querySelector('#key-intensity'),
     fill: document.querySelector('#fill-intensity'),
+    rim: document.querySelector('#rim-intensity'),
     exposure: document.querySelector('#exposure'),
     fov: document.querySelector('#camera-fov'),
     roughness: document.querySelector('#fur-roughness')
@@ -101,6 +102,7 @@ export function createStageController({
   function syncOutputs() {
     document.querySelector('#key-intensity-value').textContent = Number(inputs.key.value).toFixed(1);
     document.querySelector('#fill-intensity-value').textContent = Number(inputs.fill.value).toFixed(1);
+    document.querySelector('#rim-intensity-value').textContent = Number(inputs.rim.value).toFixed(1);
     document.querySelector('#exposure-value').textContent = Number(inputs.exposure.value).toFixed(2);
     document.querySelector('#camera-fov-value').textContent = inputs.fov.value + '°';
     document.querySelector('#fur-roughness-value').textContent = Number(inputs.roughness.value).toFixed(2);
@@ -124,6 +126,7 @@ export function createStageController({
     forestSet.visible = activeEnvironment === 'forest';
     inputs.key.value = String(preset.keyPower);
     inputs.fill.value = String(preset.fillPower);
+    inputs.rim.value = String(rimLight.intensity);
     document.querySelector('#environment-preset').value = activeEnvironment;
     syncOutputs();
     setStatus('Environment: ' + activeEnvironment);
@@ -181,6 +184,7 @@ export function createStageController({
     document.querySelector('#fur-palette').value = furPalette;
     inputs.key.value = String(keyLight.intensity);
     inputs.fill.value = String(fillLight.intensity);
+    inputs.rim.value = String(rimLight.intensity);
     inputs.exposure.value = String(renderer.toneMappingExposure);
     inputs.fov.value = String(camera.fov);
     inputs.roughness.value = String(furRoughness);
@@ -192,6 +196,7 @@ export function createStageController({
     document.querySelector('#environment-preset').addEventListener('change', event => setEnvironment(event.target.value));
     inputs.key.addEventListener('input', () => { keyLight.intensity = Number(inputs.key.value); syncOutputs(); });
     inputs.fill.addEventListener('input', () => { fillLight.intensity = Number(inputs.fill.value); syncOutputs(); });
+    inputs.rim.addEventListener('input', () => { rimLight.intensity = Number(inputs.rim.value); syncOutputs(); });
     inputs.exposure.addEventListener('input', () => { renderer.toneMappingExposure = Number(inputs.exposure.value); syncOutputs(); });
     inputs.fov.addEventListener('input', () => {
       camera.fov = Number(inputs.fov.value);
