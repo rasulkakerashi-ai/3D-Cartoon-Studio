@@ -12,6 +12,7 @@ export function attachObjectToPhotoHand(root, object, side = 'right', options = 
   if (!object?.isObject3D) throw new TypeError('Grip target must be a Three.js Object3D.');
   if (!['left', 'right'].includes(side)) throw new RangeError(`Unknown hand side: ${side}`);
   if (object === root || object.getObjectById(root.id)) throw new Error('A character cannot hold itself.');
+  if (root.getObjectById(object.id)) throw new Error('The prop is already inside the character hierarchy.');
   let ancestor = root;
   while (ancestor) {
     if (ancestor === object) throw new Error('The prop cannot be an ancestor of the character.');
