@@ -192,6 +192,19 @@
             <small id="photo-hand-prop-status">No custom prop loaded</small>
             <small>Import a lightweight .glb object, choose a hand, then hold it. Held props follow wrist movement and can be released into the scene.</small>
           </div>
+          <div id="photo-scene-prop-editor" class="photo-scene-prop-editor" hidden>
+            <label>RELEASED SCENE PROP
+              <select id="photo-scene-prop-select" aria-label="Select released scene prop"></select>
+            </label>
+            <div class="photo-scene-prop-grid">
+              <label>X <input id="scene-prop-x" type="number" step="0.05"></label>
+              <label>Y <input id="scene-prop-y" type="number" step="0.05"></label>
+              <label>Z <input id="scene-prop-z" type="number" step="0.05"></label>
+              <label>YAW° <input id="scene-prop-yaw" type="number" step="5"></label>
+            </div>
+            <button type="button" id="remove-scene-prop">Remove selected prop</button>
+            <small>Move or rotate the prop, then add a timeline key. Playback interpolates its position, rotation and scale.</small>
+          </div>
           <div class="joint-editor" id="joint-editor">
             <div class="joint-title"><span>SELECTED JOINT</span><b id="joint-name">Head_Rig</b></div>
             <label class="axis-control">ROTATION X <input id="joint-x" type="range" min="-90" max="90" value="0" step="1"><output id="joint-x-value">0°</output></label>
