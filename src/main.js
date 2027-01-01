@@ -139,7 +139,8 @@ function captureEditorState() {
       pose: nodes.map(node => frame.pose[node.uuid] || [node.rotation.x, node.rotation.y, node.rotation.z]),
       root: frame.root || readRootTransform()
     })),
-    timelineTime
+    timelineTime,
+    props: typeof capturePhotoScenePropPose === 'function' ? capturePhotoScenePropPose() : {}
   };
 }
 function restoreEditorState(state) {
@@ -168,6 +169,7 @@ function restoreEditorState(state) {
       return { time: frame.time, pose, root: frame.root, interpolation: frame.interpolation };
     });
     timelineTime = state.timelineTime;
+    if (state.props) applyPhotoScenePropPose({ props: state.props }, { props: state.props }, 0);
     renderKeyframeMarkers();
     if (selectedJoint && !nodes.includes(selectedJoint)) selectedJoint = null;
     if (selectedJoint) showJoint(selectedJoint);
