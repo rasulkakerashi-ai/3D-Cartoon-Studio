@@ -20,6 +20,14 @@ jobs:
         run: npm install
       - name: Build application
         run: npm run build
+      - name: Package portable Windows test build
+        run: zip -r 3D-Cartoon-Studio-Windows-Test.zip dist START-WINDOWS.bat WINDOWS-TEST-README.txt
+      - name: Upload portable Windows test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3d-cartoon-studio-windows-test
+          path: 3D-Cartoon-Studio-Windows-Test.zip
+          retention-days: 14
       - name: Install FFmpeg for browser GIF capture
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get install -y ffmpeg; fi
