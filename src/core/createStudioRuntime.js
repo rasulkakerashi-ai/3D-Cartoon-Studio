@@ -15,10 +15,14 @@ export function createStudioRuntime(viewport) {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   camera.position.set(4.4, 3.1, 6.8);
 
+  // Preserve the WebGL drawing buffer only for automated film capture. Keeping
+  // it disabled during normal editing avoids the permanent GPU readback cost.
+  const captureMode = new URLSearchParams(window.location.search).has('capture');
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: false,
-    powerPreference: 'low-power'
+    powerPreference: 'low-power',
+    preserveDrawingBuffer: captureMode
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
