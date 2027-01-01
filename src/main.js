@@ -136,6 +136,11 @@ function pruneScenarioActorAssets(actorNames) {
 function clearScenarioActors() {
   if (scenarioSourceRoot) scenarioSourceRoot.visible = scenarioSourceWasVisible;
   disposeScenarioActorInstances(scene, scenarioActorInstances);
+  // Also sweep orphaned scenario roots. A previous interrupted generation or
+  // restored project must never leave untracked clones visible in the scene.
+  scene.children
+    .filter(child => child.name?.startsWith('Scenario_Actor_'))
+    .forEach(child => scene.remove(child));
   scenarioActorInstances = [];
   scenarioActorTracks = [];
   scenarioSourceRoot = null;
