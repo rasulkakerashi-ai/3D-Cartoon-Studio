@@ -425,7 +425,13 @@ function updatePhotoScenePropEditor() {
     if (selected) {
       propTransformControls.attach(selected);
       propTransformHelper.visible = true;
+      setScenePropTransformMode('translate');
+      syncScenePropTransformOptions();
     }
+  } else if (selectedJoint) {
+    propTransformControls.setMode('rotate');
+    propTransformControls.attach(selectedJoint);
+    propTransformHelper.visible = true;
   } else {
     propTransformControls.detach();
     propTransformHelper.visible = false;
@@ -1130,6 +1136,8 @@ document.querySelector('#photo-scene-prop-select').addEventListener('change', ev
   if (selected) {
     propTransformControls.attach(selected);
     propTransformHelper.visible = true;
+    setScenePropTransformMode('translate');
+    syncScenePropTransformOptions();
   }
   syncPhotoScenePropControls();
 });
