@@ -113,11 +113,8 @@ const handTransitionTokens = new WeakMap();
  * Smoothly blends the selected hand pivots into a named pose.
  * A newer request on the same character supersedes an older transition.
  */
-export function transitionPhotoHandPose(root, poseName, side = 'both', durationMs = 180) {
+function transitionPhotoHandTarget(root, side, durationMs, applyTarget) {
   if (!root?.traverse) return Promise.resolve(0);
-  if (!POSES[poseName]) return Promise.reject(new RangeError(`Unknown hand pose: ${poseName}`));
-  if (!['left', 'right', 'both'].includes(side)) return Promise.reject(new RangeError(`Unknown hand side: ${side}`));
-
   const token = (handTransitionTokens.get(root) || 0) + 1;
   handTransitionTokens.set(root, token);
   const selectedPrefix = side === 'both' ? null : side === 'left' ? 'Left_' : 'Right_';
@@ -129,7 +126,8 @@ export function transitionPhotoHandPose(root, poseName, side = 'both', durationM
   });
 
   const from = joints.map(node => node.rotation.clone());
-  const changed = applyPhotoHandPose(root, poseName, side);
+  const result = applyTarget();
+  const changed = typeof result === 'number' ? result : result.changed;
   const to = joints.map(node => node.rotation.clone());
   joints.forEach((node, index) => node.rotation.copy(from[index]));
 
@@ -137,7 +135,7 @@ export function transitionPhotoHandPose(root, poseName, side = 'both', durationM
   if (!duration || typeof requestAnimationFrame !== 'function') {
     if (handTransitionTokens.get(root) !== token) return Promise.resolve(0);
     joints.forEach((node, index) => node.rotation.copy(to[index]));
-    return Promise.resolve(changed);
+    return Promise.resolve(result);
   }
 
   return new Promise(resolve => {
@@ -154,8 +152,19 @@ export function transitionPhotoHandPose(root, poseName, side = 'both', durationM
         );
       });
       if (progress < 1) requestAnimationFrame(tick);
-      else resolve(changed);
+      else resolve(result);
     };
     requestAnimationFrame(tick);
   });
+}
+
+export function transitionPhotoHandPose(root, poseName, side = 'both', durationMs = 180) {
+  if (!POSES[poseName]) return Promise.reject(new RangeError(`Unknown hand pose: ${poseName}`));
+  if (!['left', 'right', 'both'].includes(side)) return Promise.reject(new RangeError(`Unknown hand side: ${side}`));
+  return transitionPhotoHandTarget(root, side, durationMs, () => applyPhotoHandPose(root, poseName, side));
+}
+
+export function transitionPhotoHandGrip(root, object, side = 'both', durationMs = 180) {
+  if (!['left', 'right', 'both'].includes(side)) return Promise.reject(new RangeError(`Unknown hand side: ${side}`));
+  return transitionPhotoHandTarget(root, side, durationMs, () => applyPhotoHandGrip(root, object, side));
 }
