@@ -225,7 +225,16 @@ document.querySelector('#redo-edit').addEventListener('click', redoEdit);
 document.addEventListener('keydown', event => {
   const target = event.target;
   const typing = target instanceof HTMLElement && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName));
-  if (typing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if (typing) return;
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && photoSceneProps.has(selectedPhotoScenePropId)) {
+    const mode = ({ w: 'translate', e: 'rotate', r: 'scale' })[event.key.toLowerCase()];
+    if (mode) {
+      event.preventDefault();
+      setScenePropTransformMode(mode);
+      return;
+    }
+  }
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   if (event.key.toLowerCase() === 'z') {
     event.preventDefault();
     if (event.shiftKey) redoEdit(); else undoEdit();
@@ -994,7 +1003,7 @@ document.querySelector('#photo-scene-prop-select').addEventListener('change', ev
   const selected = photoSceneProps.get(selectedPhotoScenePropId);
   if (selected) {
     propTransformControls.attach(selected);
-    propTransformControls.visible = true;
+    propTransformHelper.visible = true;
   }
   syncPhotoScenePropControls();
 });
@@ -1003,16 +1012,41 @@ const scenePropModeButtons = {
   rotate: document.querySelector('#scene-prop-rotate'),
   scale: document.querySelector('#scene-prop-scale')
 };
-Object.entries(scenePropModeButtons).forEach(([mode, button]) => {
-  button.addEventListener('click', () => {
-    propTransformControls.setMode(mode);
-    Object.entries(scenePropModeButtons).forEach(([candidate, control]) => {
-      const active = candidate === mode;
-      control.classList.toggle('active', active);
-      control.setAttribute('aria-pressed', String(active));
-    });
+function setScenePropTransformMode(mode) {
+  if (!Object.hasOwn(scenePropModeButtons, mode)) return;
+  propTransformControls.setMode(mode);
+  Object.entries(scenePropModeButtons).forEach(([candidate, control]) => {
+    const active = candidate === mode;
+    control.classList.toggle('active', active);
+    control.setAttribute('aria-pressed', String(active));
   });
+}
+Object.entries(scenePropModeButtons).forEach(([mode, button]) => {
+  button.addEventListener('click', () => setScenePropTransformMode(mode));
 });
+let scenePropSnapEnabled = false;
+let scenePropLocalSpace = false;
+const snapButton = document.querySelector('#scene-prop-snap');
+const spaceButton = document.querySelector('#scene-prop-space');
+function syncScenePropTransformOptions() {
+  propTransformControls.setTranslationSnap(scenePropSnapEnabled ? 0.1 : null);
+  propTransformControls.setRotationSnap(scenePropSnapEnabled ? THREE.MathUtils.degToRad(15) : null);
+  propTransformControls.setScaleSnap(scenePropSnapEnabled ? 0.1 : null);
+  propTransformControls.setSpace(scenePropLocalSpace ? 'local' : 'world');
+  snapButton.classList.toggle('active', scenePropSnapEnabled);
+  snapButton.setAttribute('aria-pressed', String(scenePropSnapEnabled));
+  spaceButton.textContent = scenePropLocalSpace ? 'Local axes' : 'World axes';
+  spaceButton.setAttribute('aria-pressed', String(scenePropLocalSpace));
+}
+snapButton.addEventListener('click', () => {
+  scenePropSnapEnabled = !scenePropSnapEnabled;
+  syncScenePropTransformOptions();
+});
+spaceButton.addEventListener('click', () => {
+  scenePropLocalSpace = !scenePropLocalSpace;
+  syncScenePropTransformOptions();
+});
+syncScenePropTransformOptions();
 function updateSelectedPhotoScenePropFromControls() {
   const object = photoSceneProps.get(selectedPhotoScenePropId);
   if (!object) return;
