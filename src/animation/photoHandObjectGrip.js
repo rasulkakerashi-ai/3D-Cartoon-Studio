@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 /**
  * Parent a prop to a photo-built character wrist while preserving its world transform.
  * Optional centerAt places the measured geometry center at a wrist-local target.
