@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { applyPhotoHandPose, PHOTO_HAND_POSES } from '../src/animation/photoHandPoses.js';
+import { applyPhotoHandPose, transitionPhotoHandPose, PHOTO_HAND_POSES } from '../src/animation/photoHandPoses.js';
 
 function makeHumanHands() {
   const root = new THREE.Group();
@@ -52,4 +52,13 @@ test('hand pose application tolerates missing hands and rejects invalid presets'
   assert.equal(applyPhotoHandPose(new THREE.Group(), 'open'), 0);
   assert.throws(() => applyPhotoHandPose(makeHumanHands(), 'wave'), /Unknown hand pose/);
   assert.throws(() => applyPhotoHandPose(makeHumanHands(), 'open', 'center'), /Unknown hand side/);
+});
+
+
+test('hand pose transitions reach the target pose and isolate the requested side', async () => {
+  const root = makeHumanHands();
+  const changed = await transitionPhotoHandPose(root, 'grip', 'left', 0);
+  assert.equal(changed, 10);
+  assert.ok(root.getObjectByName('Left_Index_Finger_Base').rotation.z < -0.5);
+  assert.equal(root.getObjectByName('Right_Index_Finger_Base').rotation.z, 0);
 });
