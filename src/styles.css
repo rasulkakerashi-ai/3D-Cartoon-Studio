@@ -185,3 +185,6 @@
 .photo-scene-prop-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .photo-scene-prop-tools button { min-height: 30px; border: 1px solid var(--line, rgba(255,255,255,.14)); border-radius: 6px; background: rgba(255,255,255,.04); color: var(--text, #e8ebf2); }
 .photo-scene-prop-tools button.active { border-color: #83b8e9; background: #2c4660; color: #fff; }
+
+.photo-scene-prop-options { grid-template-columns: 1fr 1fr; }
+.photo-scene-prop-tools button:focus-visible { outline: 2px solid #83b8e9; outline-offset: 2px; }
