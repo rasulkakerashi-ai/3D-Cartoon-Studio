@@ -12,6 +12,7 @@ A lightweight, browser-based 3D cartoon animation editor built with Three.js.
 - GLB / glTF character import, including companion texture and buffer files.
 - Photo-assisted local character builder for human and animal styles, with editable pivots, reusable character packages and GLB export.
 - Photo-built human characters include editable wrist, finger, thumb and toe pivots, plus smooth Relax / Open / Fist / Point / Grip hand-pose presets.
+- Released hand props remain as selectable scene objects with editable position and yaw; timeline keyframes interpolate their position, rotation and scale, and JSON project files embed their GLB data.
 - Optional Tripo cloud image-to-3D generation with automatic humanoid / creature rigging and GLB download.
 - Imported skeleton inspection and joint rotation editing.
 - Imported animation clip selection and playback.
@@ -85,7 +86,7 @@ https://rasulkakerashi-ai.github.io/3D-Cartoon-Studio/
 
 ## Photo character hand interaction
 
-Photo-built human characters expose wrist and finger pivots, five smooth hand poses, and a prop-grip workflow. Choose the left or right hand, create a test cube or ball, or import a lightweight binary `.glb` prop (up to 20 MB) and hold a clone of it. The prop is parented to that wrist so it follows arm movement; Release reparents it to the scene while preserving its world transform. The size-aware grip pose adjusts finger curl from the prop's measured bounds. This is a practical attachment workflow, not a physical grasp solver: there is no collision detection, contact simulation, finger wrapping around arbitrary meshes, or automatic object placement/constraint solving yet. Held props are embedded in JSON project saves as binary GLB data and restored to the same wrist when the matching photo-built human character is loaded. This keeps the project self-contained, including imported props, but increases project-file size. The reusable character package remains focused on the character and does not include held props.
+Photo-built human characters expose wrist and finger pivots, five smooth hand poses, and a prop-grip workflow. Choose the left or right hand, create a test cube or ball, or import a lightweight binary `.glb` prop (up to 20 MB) and hold a clone of it. The prop is parented to that wrist so it follows arm movement; Release reparents it to the scene while preserving its world transform. The size-aware grip pose adjusts finger curl from the prop's measured bounds. This is a practical attachment workflow, not a physical grasp solver: there is no collision detection, contact simulation, finger wrapping around arbitrary meshes, or automatic object placement/constraint solving yet. Held props are embedded in JSON project saves as binary GLB data and restored to the same wrist when the matching photo-built human character is loaded. This keeps the project self-contained, including imported props, but increases project-file size. The reusable character package remains focused on the character and does not include held or released props. Scene props are embedded in editor project JSON and can increase file size.
 
 ## Roadmap
 
