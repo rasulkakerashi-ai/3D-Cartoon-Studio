@@ -394,8 +394,12 @@ function applyPhotoScenePropPose(before, after, alpha) {
   const first = before?.props || {};
   const second = after?.props || {};
   for (const [id, object] of photoSceneProps) {
-    const a = first[id] || second[id];
-    const b = second[id] || first[id];
+    const from = first[id];
+    const to = second[id];
+    if (!from && !to) { object.visible = false; continue; }
+    object.visible = Boolean(from) || alpha >= 1;
+    const a = from || to;
+    const b = to || from;
     if (!a || !b) continue;
     object.position.fromArray(a.position.map((value, index) => THREE.MathUtils.lerp(value, b.position[index], alpha)));
     object.scale.fromArray(a.scale.map((value, index) => THREE.MathUtils.lerp(value, b.scale[index], alpha)));
