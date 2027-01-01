@@ -952,6 +952,38 @@ document.querySelectorAll('[data-hand-pose]').forEach(button => {
 const handSideSelect = document.querySelector('#photo-hand-side');
 const photoHandPropInput = document.querySelector('#photo-hand-prop-file');
 const photoHandPropStatus = document.querySelector('#photo-hand-prop-status');
+document.querySelector('#photo-scene-prop-select').addEventListener('change', event => {
+  selectedPhotoScenePropId = event.target.value;
+  syncPhotoScenePropControls();
+});
+function updateSelectedPhotoScenePropFromControls() {
+  const object = photoSceneProps.get(selectedPhotoScenePropId);
+  if (!object) return;
+  ['x', 'y', 'z'].forEach((axis, index) => {
+    const value = Number(document.querySelector('#scene-prop-' + axis).value);
+    if (Number.isFinite(value)) object.position.setComponent(index, value);
+  });
+  const yaw = Number(document.querySelector('#scene-prop-yaw').value);
+  if (Number.isFinite(yaw)) object.rotation.y = THREE.MathUtils.degToRad(yaw);
+  if (autoKeyEnabled) recordKeyframeAtCurrentTime();
+}
+['x', 'y', 'z', 'yaw'].forEach(axis => {
+  document.querySelector('#scene-prop-' + axis).addEventListener('change', () => {
+    checkpointHistory();
+    updateSelectedPhotoScenePropFromControls();
+  });
+});
+document.querySelector('#remove-scene-prop').addEventListener('click', () => {
+  const object = photoSceneProps.get(selectedPhotoScenePropId);
+  if (!object) return;
+  checkpointHistory();
+  object.parent?.remove(object);
+  disposePhotoPropObject(object);
+  photoSceneProps.delete(selectedPhotoScenePropId);
+  selectedPhotoScenePropId = null;
+  updatePhotoScenePropEditor();
+  setStatus('Released scene prop removed');
+});
 document.querySelector('#import-photo-hand-prop').addEventListener('click', () => photoHandPropInput.click());
 photoHandPropInput.addEventListener('change', async () => {
   const file = photoHandPropInput.files?.[0];
